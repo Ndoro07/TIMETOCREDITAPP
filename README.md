@@ -1,19 +1,13 @@
 # Library Learning Services and Credits System
 
-INF3 university project, Phase 1: an HTML/CSS homepage, Express server, and read-only SQL Server connectivity check. No login, dashboards, role logic, sessions, password handling, or database migrations are implemented yet. bcryptjs and express-session are installed for later phases.
+INF3 university project, Phase 2: username/password login, server-side sessions, four protected role dashboards, and mandatory library membership checks. Phase 1's homepage and read-only `/test-db` endpoint are preserved. No service management, requests, educational-session scheduling, credit management, user creation or database migrations are implemented.
 
 ## Windows setup (VS Code / PowerShell)
 
 1. Install Node.js 24 LTS (Node 22 or later supported), Git, and Microsoft ODBC Driver 18 for SQL Server. Use matching 64-bit Node and ODBC installations. The native msnodesqlv8 dependency may require Visual Studio C++ Build Tools if a prebuilt binary is unavailable.
-2. Clone this repository and open its folder in VS Code.
-3. Run:
-
-   ```powershell
-   npm ci
-   Copy-Item .env.example .env
-   ```
-
-   Copy only if `.env` does not already exist. Edit `.env` for your machine:
+2. Clone the repository, check out `phase-2-authentication`, and open its folder in VS Code.
+3. Run `npm ci`. If you do not already have `.env`, run `Copy-Item .env.example .env`. Preserve any existing settings.
+4. Configure `.env`:
 
    ```dotenv
    PORT=3000
@@ -23,48 +17,71 @@ INF3 university project, Phase 1: an HTML/CSS homepage, Express server, and read
    DB_ODBC_DRIVER=ODBC Driver 18 for SQL Server
    DB_ENCRYPT=true
    DB_TRUST_SERVER_CERTIFICATE=true
+   SESSION_SECRET=
    ```
 
-4. Ensure your existing SQL Server Express service is running and the Windows account running VS Code/Node already has access to `TIMETOCREDITDB`. Windows Authentication uses this process account, not a SQL username/password. Do not add credentials to `.env`.
-5. Run `npm start` or `npm run dev` for automatic restart on backend file changes. Open `http://127.0.0.1:3000` locally.
-6. Open `http://127.0.0.1:3000/test-db` locally, or run:
+   Generate a secret locally with the following command and place its output after `SESSION_SECRET=` in your ignored `.env`. Do not share or commit it:
+
+   ```powershell
+   node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+   ```
+
+   The server requires at least 32 characters and refuses to start without this setting. Never use a sample secret. Windows Authentication uses the account running Node, not SQL credentials.
+5. Ensure the existing SQL Server Express service is running and your Windows account already has read access to the relevant `TIMETOCREDITDB` tables. Do not change records to make a test pass.
+6. Run `npm start`, or `npm run dev` for automatic restart on backend file changes. Open `http://127.0.0.1:3000` locally, then select the login link. Sign in using an existing **username**, not email, and its existing bcrypt password.
+7. To verify the actual connection independently, open `http://127.0.0.1:3000/test-db` or run:
 
    ```powershell
    Invoke-RestMethod http://127.0.0.1:3000/test-db
    ```
 
-   Expected success: `{"databaseName":"TIMETOCREDITDB"}`. This is the actual connected database name returned by SQL Server.
+   Expected success: `{"databaseName":"TIMETOCREDITDB"}`. No connection to your laptop is attempted during the automated cloud tests.
 
 `DB_SERVER` is the host only; `DB_INSTANCE` is the named instance. Together they select `LAPTOP-PK6NTIG6\SQLEXPRESS`. The ODBC driver name must exactly match an installed driver. Named-instance discovery can require SQL Server Browser and the instance's supported connection protocols. Diagnose these locally; do not expose SQL Server to the Internet for cloud testing.
 
-`DB_TRUST_SERVER_CERTIFICATE=true` is provided for a local SQL Express self-signed certificate. For a properly trusted certificate, use `false`. Encryption stays enabled. `.env` is ignored by Git; `.env.example` contains settings only.
+`DB_TRUST_SERVER_CERTIFICATE=true` is for local SQL Express with a self-signed certificate. Use `false` with a properly trusted certificate. Encryption stays enabled. `.env` and `node_modules` are ignored by Git. The cloud can start the homepage and login page with a local SESSION_SECRET, even without database settings; login and `/test-db` then report unavailable.
 
-## Database safety and scope
+## Authentication and library access
 
-The only application SQL statement is `SELECT DB_NAME() AS databaseName;`. No tables, views, records, or schema are created or changed. No existing table layout or SQL views are assumed. The connection is opened on demand and closed after each diagnostic request; the homepage does not need SQL Server. Connection and query timeouts are ten seconds each.
+The app reads the existing Persons, Itadmins, Operators, Volunteers, Library_users, Volunteers_libraries, Libraryusers_libraries and Libraries tables directly using parameterized SQL. It never creates views or changes tables, records or passwords. All application SQL is SELECT-only. The account must have exactly one matching role-table record and at least one valid Libraries membership; record counts alone prove neither.
 
-`/test-db` returns HTTP 503 with a generic message if configuration or connectivity fails; details appear in the local server console. The server binds to loopback for local development. This diagnostic is not intended for public deployment.
+- Admin and Operator dashboards show the single library assigned by their role row.
+- Volunteer and Library User dashboards show all valid registered libraries, with a backend-validated filter when more than one is available.
+- Unauthenticated dashboard requests redirect to login. Wrong-role dashboards and cross-library requests are rejected by the backend.
+- Missing/inconsistent roles or missing memberships produce a safe contact-administrator message after valid credentials. Invalid credentials, invalid hashes and ambiguous usernames produce the same generic login error. No automatic repairs are performed.
 
-Cloud development does not imply access to the laptop's Windows identity or SQL Server instance. A real Windows Authentication connection must be verified on the Windows laptop. No credentials or SQL permissions are provisioned by this project.
+Passwords must be correctly formatted bcrypt hashes with cost 4–15; input is limited to 72 UTF-8 bytes. Ten login attempts per IP per 15 minutes are allowed. The session ID is regenerated after login. Logout requires a session CSRF token and destroys the session. Role and membership records are reloaded on each protected request.
 
-## Checks
+See [the authorization contract](docs/AUTHORIZATION.md) for reusable helpers, future API rules and session security details. This local development app uses in-memory sessions and rate limits; sessions are lost on restart. A persistent/shared session store and HTTPS are needed before public deployment. Setting `NODE_ENV=production` requires HTTPS for Secure cookies; use normal development mode for local HTTP.
+
+## Automated checks
 
 ```powershell
 npm run check
 npm test
+npm audit --omit=dev
 ```
 
-The three HTTP tests cover the homepage/assets, successful database response using an injected stub, and a failed database response. They do not validate a real SQL Server connection. Follow step 6 on Windows for that integration check.
+Checks use isolated in-memory repository fixtures, real bcrypt comparisons, real Express routes and real server-side sessions. They never connect to SQL Server or modify the real database. They cover login for every role, invalid credentials/hashes, inconsistent roles, missing and multiple memberships, cross-library and wrong-role denial, session regeneration, CSRF, rate limiting, logout, membership revocation and record-level authorization helpers. Phase 1 HTTP tests remain included. Syntax checks include backend, frontend, scripts and tests.
+
+A separate Chromium smoke check with isolated fixtures verified login, password toggle, dashboard rendering and logout for all four roles, multi-library selection, and a 390px mobile layout. It did not connect to the laptop database.
+
+## Still verify on your Windows laptop
+
+1. `/test-db` reports `TIMETOCREDITDB` using Windows Authentication and your installed ODBC driver.
+2. An existing account for each role can log in if its bcrypt hash, role record and Libraries membership are valid. No account data is changed automatically if validation fails.
+3. Each dashboard displays the correct name, role and assigned/registered libraries. Test a multi-library account's selector if one exists.
+4. Manually change a dashboard URL to another role and `/api/dashboard?libraryId=...` to an unregistered library; both must be denied. Log out, then revisit a protected page; it must redirect to login.
+5. Check the responsive login/dashboard layout and password toggle in your browser. The isolated browser smoke check does not replace checking your actual data and Windows browser or a real SQL Server integration check.
 
 ## Structure
 
-- `frontend/`: static HTML and CSS.
-- `backend/server.js`: local server entry point.
-- `backend/app.js`: Express routes and static file serving.
-- `backend/config/environment.js`: environment loading and connection settings.
-- `backend/database/connection.js`: Windows Authentication connection and read-only query.
-- `test/`: HTTP tests using Node's built-in test runner.
-- `.env.example`: local configuration template.
-- `package.json` and `package-lock.json`: scripts and reproducible dependency versions.
-
-Future phases will implement authentication and library-scoped roles after inspecting the existing database structure, without assuming schema details.
+- `frontend/`: preserved homepage, login page, shared dashboard assets, CSS and vanilla JavaScript.
+- `backend/pages/`: dashboard HTML, served only through protected routes.
+- `backend/app.js`: Express routes, session configuration, login and logout.
+- `backend/config/`: environment-based Windows Authentication configuration.
+- `backend/database/`: read-only parameterized identity/membership queries and connection handling.
+- `backend/auth/`: identity resolution, role paths, library and individual-record authorization helpers.
+- `backend/middleware/`: fresh identity, role and CSRF checks.
+- `test/`: isolated HTTP/authentication/authorization tests.
+- `scripts/check.js`: portable JavaScript syntax checks.

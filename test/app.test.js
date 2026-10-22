@@ -4,7 +4,7 @@ const { once } = require('node:events');
 const { createApp } = require('../backend/app');
 
 async function serve(t, options) {
-  const server = createApp(options).listen(0, '127.0.0.1');
+  const server = createApp({ sessionSecret: 'test-only-secret-at-least-32-characters', ...options }).listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise((resolve) => server.close(resolve)));
   return `http://127.0.0.1:${server.address().port}`;

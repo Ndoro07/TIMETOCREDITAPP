@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard · Library Learning Services and Credits System</title>
+  <link rel="stylesheet" href="/auth.css"><script src="/dashboard.js" defer></script>
+</head>
+<body>
+  <header><a class="brand" href="/">Library Learning Services and Credits System</a><button id="logout" disabled>Log out</button></header>
+  <div class="dashboard-layout">
+    <aside aria-label="Dashboard navigation"><p class="eyebrow">Your library space</p><span aria-current="page">Overview</span><p id="role"></p></aside>
+    <main class="dashboard-content">
+      <p id="message" role="alert">Loading your library membership…</p>
+      <h1 id="welcome"></h1><h2 id="dashboard-title"></h2>
+      <section class="panel" id="membership" hidden>
+        <h2 id="library-heading">Your libraries</h2><ul id="libraries"></ul>
+        <div id="filter" hidden><label for="library">Filter by registered library</label><select id="library"></select></div>
+        <p id="selected-library" aria-live="polite"></p>
+      </section>
+      <p>Library management features will be added in a later phase.</p>
+    </main>
+  </div>
+</body>
+</html>

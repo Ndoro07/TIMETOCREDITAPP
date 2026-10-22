@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login · Library Learning Services and Credits System</title>
+  <link rel="stylesheet" href="auth.css"><script src="login.js" defer></script>
+</head>
+<body class="login-layout">
+  <main class="login-card">
+    <a class="brand" href="/">Library Learning Services and Credits System</a>
+    <p class="eyebrow">Learn. Share. Grow.</p><h1>Welcome back</h1>
+    <p>Sign in with your library username to continue.</p>
+    <form id="login-form">
+      <label for="username">Username</label>
+      <input id="username" name="username" autocomplete="username" maxlength="50" required>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <button type="button" id="toggle-password" class="secondary" aria-controls="password" aria-pressed="false">Show password</button>
+      <p id="error" role="alert"></p>
+      <button type="submit" id="submit" disabled>Log in</button>
+    </form>
+    <p class="muted">Need access? Contact your library administrator.</p>
+  </main>
+</body>
+</html>
