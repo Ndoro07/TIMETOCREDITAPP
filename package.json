@@ -1,13 +1,13 @@
 {
   "name": "timetocreditapp",
   "version": "1.0.0",
-  "description": "INF3 Library Learning Services and Credits System — Phase 1",
+  "description": "INF3 Library Learning Services and Credits System — Phase 2",
   "main": "backend/server.js",
   "scripts": {
     "start": "node backend/server.js",
     "dev": "node --watch backend/server.js",
     "test": "node --test",
-    "check": "node --check backend/server.js && node --check backend/app.js && node --check backend/config/environment.js && node --check backend/database/connection.js"
+    "check": "node scripts/check.js"
   },
   "repository": {
     "type": "git",
@@ -29,6 +29,7 @@
     "bcryptjs": "^3.0.3",
     "dotenv": "^18.0.9",
     "express": "^5.3.0",
+    "express-rate-limit": "^8.7.1",
     "express-session": "^1.19.0",
     "msnodesqlv8": "^6.0.0",
     "mssql": "^12.7.11"

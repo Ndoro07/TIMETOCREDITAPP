@@ -1,0 +1,47 @@
+# Backend authorization contract
+
+## Current identity resolution
+
+The session stores `personId` and a CSRF token, plus express-session's cookie metadata. No role, library membership, password, or password hash is trusted from the browser or cached in the session.
+
+Login checks `Persons.username` using a parameterized `VarChar(50)` query. Duplicate username matches are rejected. Password verification accepts bcrypt `$2a$`, `$2b$`, or `$2y$` hashes with cost 4–15; higher costs are rejected to bound server CPU use. Password input is limited to 72 UTF-8 bytes to avoid bcrypt's truncation ambiguity. Unknown usernames, wrong passwords, plaintext passwords, malformed hashes and unsupported hash costs all receive the same HTTP 401 response. No records or hashes are repaired automatically.
+
+After password verification, and again on every protected request, `loadIdentity` reads Persons, all four role tables, and memberships using a parameterized `Int` person ID. Exactly one role-table row across all four tables must exist and match Persons.role exactly. Multiple rows, conflicting roles, missing roles and unknown role names fail closed. Membership joins include Libraries, so orphan library IDs cannot grant access.
+
+- Admin: `Itadmins.library_id`, exactly one valid assigned library.
+- Operator: `Operators.library_id`, exactly one valid assigned library.
+- Volunteer: `Volunteers → Volunteers_libraries → Libraries`, one or more valid libraries.
+- Library User: `Library_users → Libraryusers_libraries → Libraries`, one or more valid libraries.
+
+Duplicate membership rows are collapsed for display. No valid library results in HTTP 403 with an administrator contact message. Invalid identities on a protected request destroy the session. Database failures return a generic HTTP 503 and grant no access. Role and membership revocation are checked on the next request. These reads do not change database records; as with any authorization read, they describe the database at the time of the read.
+
+## Protected routes
+
+- `GET /api/session`: obtains a CSRF token; returns only safe user fields if authenticated, revalidating membership first.
+- `POST /login`: rate limited (10 attempts per IP per 15 minutes), CSRF protected, session regenerated on success.
+- `POST /logout`: CSRF protected, destroys session and clears its cookie.
+- `GET /dashboard/admin`, `/dashboard/operator`, `/dashboard/volunteer`, `/dashboard/library-user`: require current identity and the corresponding role. Anonymous page requests redirect to `/login`; wrong roles get HTTP 403.
+- `GET /api/dashboard?libraryId=...`: authenticated and membership checked; omitted ID returns all accessible libraries. An explicit unregistered, malformed, repeated or out-of-range ID gets HTTP 403.
+
+Dashboard HTML is outside the public static directory. All private responses use `Cache-Control: no-store`. The frontend uses textContent when displaying database fields, never localStorage or client-supplied role claims. Multi-library selectors call the protected API, which independently validates the selection.
+
+## Rules for every future API
+
+No service, request, session, user-management or credit APIs exist in Phase 2. Do not add unprotected routes alongside the protected router in `backend/app.js`.
+
+1. Register new APIs inside `protectedApi`, after `apiIdentity`. This reloads session-derived identity and valid membership; mutations additionally require the session's `X-CSRF-Token`.
+2. Apply `requireRole` where an operation is role-specific.
+3. Validate any browser-supplied library ID with `authorizeLibrary(req.identity, value)`. Admins and Operators must derive the target library from `req.identity.libraries[0]`; a submitted selector never overrides that assignment.
+4. Parameterize SQL values. Filter list queries to authorized library IDs in SQL. Volunteers and Library Users must additionally have their role-specific visibility/ownership restrictions in those queries. Do not fetch an unrestricted list for frontend filtering.
+5. For individual records, load the record from the database by a parameterized ID, including its actual library and owner through the necessary joins. Pass this server-loaded record to `authorizeRecord`; never pass req.body as that record. Map database ownership to `owner_person_id` and approval to `status` explicitly after inspecting the real feature schema.
+6. Volunteers managing requests or scheduling sessions must use `ownerOnly: true` for their underlying service; scheduling also requires `approvedOnly: true`. Library Users browsing/requesting services must use `approvedOnly: true` and membership validation. Operators approving/rejecting must use their assigned library; Admin management targets must belong to their assigned library. Session eligibility, request ownership and credits require additional feature-specific checks when their schemas are known.
+7. A library check does not prove ownership, approval, session eligibility or credit entitlement. Join dependent records back to their service/library and validate all applicable rules. For future writes, perform authorization and the write in one transaction/conditional statement so changes cannot race the authorization check.
+8. Add allowed-access and tampered URL/body/record denial tests before shipping each new API.
+
+The tests exercise these helpers with isolated data for all four roles. They do not establish compatibility with uninspected service/request/session/credit tables or test the laptop database.
+
+## Session deployment scope
+
+This phase is a single-process local university development app. The default express-session MemoryStore loses sessions on restart and is not a production store. Login rate limits are also process-local. Use a shared session store and distributed limiter before deploying multiple processes or a public service. No SQL-backed session store is used because this project must not create or change database records.
+
+The session cookie is HttpOnly, SameSite=Strict, expires after 30 minutes, and is Secure when NODE_ENV=production. Use HTTPS and an appropriate session store before production; the current loopback HTTP startup is for local development. Do not set trust proxy without an explicit trusted reverse-proxy configuration. SESSION_SECRET must be a random value of at least 32 characters and must not be committed. Restart after changing it; existing sessions become invalid.
