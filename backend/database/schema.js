@@ -34,8 +34,8 @@ SELECT DB_NAME() AS database_name,
   HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'VIEW DEFINITION') AS can_view_definition;
 `;
 
-async function inspectSchema() {
-  return withConnection(async (pool) => {
+async function inspectSchema(connect = withConnection) {
+  return connect(async (pool) => {
     const result = await pool.request().query(SCHEMA_QUERY);
     const [columns, indexes, foreignKeys, checks, triggers, context] = result.recordsets;
     return { metadata_only: true, sql_definitions_omitted: true, exported_at: new Date().toISOString(), context: context[0], columns, indexes, foreignKeys, checks, triggers };

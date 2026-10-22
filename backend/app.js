@@ -6,6 +6,7 @@ const { randomBytes } = require('node:crypto');
 const path = require('node:path');
 const { getDatabaseName } = require('./database/connection');
 const defaultRepository = require('./database/identity');
+const { createAdminRouter } = require('./admin/routes');
 const { ROLE_PATHS, AccessError, validId, resolveIdentity, authorizeLibrary } = require('./auth/authorization');
 const { requireIdentity, requireRole, csrfProtection } = require('./middleware/access');
 
@@ -14,7 +15,7 @@ const BCRYPT_HASH = /^\$2[aby]\$(0[4-9]|1[0-5])\$[./A-Za-z0-9]{53}$/;
 const dummyHash = bcrypt.hashSync(randomBytes(32).toString('hex'), 10);
 
 function createApp({ readDatabaseName = getDatabaseName, repository = defaultRepository, logger = console,
-  sessionSecret = process.env.SESSION_SECRET, sessionStore, loginLimit = 10 } = {}) {
+  sessionSecret = process.env.SESSION_SECRET, sessionStore, loginLimit = 10, adminRepository } = {}) {
   if (typeof sessionSecret !== 'string' || sessionSecret.length < 32) throw new Error('Set SESSION_SECRET to at least 32 random characters in .env.');
   const app = express();
   app.disable('x-powered-by');
@@ -65,7 +66,7 @@ function createApp({ readDatabaseName = getDatabaseName, repository = defaultRep
     });
   });
   for (const [role, route] of Object.entries(ROLE_PATHS)) {
-    app.get(route, pageIdentity, requireRole(role), (_req, res) => res.sendFile(path.join(__dirname, 'pages/dashboard.html')));
+    app.get(route, pageIdentity, requireRole(role), (_req, res) => res.sendFile(path.join(__dirname, role === 'Admin' ? 'pages/admin.html' : 'pages/dashboard.html')));
   }
   // Every API placed in this router requires fresh session-derived identity and library membership.
   const protectedApi = express.Router();
@@ -76,6 +77,7 @@ function createApp({ readDatabaseName = getDatabaseName, repository = defaultRep
     res.json({ user: req.identity, selectedLibraryId: libraryId,
       libraries: libraryId ? req.identity.libraries.filter((l) => l.library_id === libraryId) : req.identity.libraries });
   });
+  protectedApi.use('/admin', createAdminRouter(adminRepository));
   // Future APIs must also authorize each database-loaded record and apply role/ownership/status rules.
   app.use('/api', protectedApi);
   app.get('/test-db', async (_req, res) => {

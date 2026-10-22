@@ -11,5 +11,5 @@ function check(directory) {
     }
   }
 }
-for (const directory of ['backend', 'frontend', 'test', 'scripts']) check(directory);
+for (const directory of ['backend', 'frontend', 'test', 'scripts', 'fixtures']) check(directory);
 console.log('JavaScript syntax checks passed.');

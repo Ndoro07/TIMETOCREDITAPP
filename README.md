@@ -1,11 +1,11 @@
 # Library Learning Services and Credits System
 
-INF3 university project, Phase 2: username/password login, server-side sessions, four protected role dashboards, and mandatory library membership checks. Phase 1's homepage and read-only `/test-db` endpoint are preserved. No service management, requests, educational-session scheduling, credit management, user creation or database migrations are implemented.
+INF3 university project: Phase 2 authentication plus the Phase 3 read-only Admin workspace. Includes protected dashboards, library membership enforcement, scoped oversight tables, reports and CSV export. Phase 1's homepage and `/test-db` endpoint are preserved. Full Phase 3 CRUD is pending actual SQL schema confirmation; no database writes are enabled. See [Admin functionality, schema inspection and remaining work](docs/ADMIN.md).
 
 ## Windows setup (VS Code / PowerShell)
 
 1. Install Node.js 24 LTS (Node 22 or later supported), Git, and Microsoft ODBC Driver 18 for SQL Server. Use matching 64-bit Node and ODBC installations. The native msnodesqlv8 dependency may require Visual Studio C++ Build Tools if a prebuilt binary is unavailable.
-2. Clone the repository, check out `phase-2-authentication`, and open its folder in VS Code.
+2. Clone the repository, check out `phase-3-admin`, and open its folder in VS Code.
 3. Run `npm ci`. If you do not already have `.env`, run `Copy-Item .env.example .env`. Preserve any existing settings.
 4. Configure `.env`:
 
@@ -41,9 +41,17 @@ INF3 university project, Phase 2: username/password login, server-side sessions,
 
 `DB_TRUST_SERVER_CERTIFICATE=true` is for local SQL Express with a self-signed certificate. Use `false` with a properly trusted certificate. Encryption stays enabled. `.env` and `node_modules` are ignored by Git. The cloud can start the homepage and login page with a local SESSION_SECRET, even without database settings; login and `/test-db` then report unavailable.
 
+## Phase 3 read-only Admin workspace
+
+The Admin dashboard now includes library-scoped counts, searchable/paginated oversight pages and reports. Open the hamburger menu to navigate; the sidebar closes after selection, on outside click and on Escape. Cities, Locations and Categories are explicitly global shared reference data. No unfinished Add/Edit/Delete links are shown.
+
+Run `npm run inspect-db -- --output schema-report.json` on your Windows laptop to produce structural metadata for the next stage. It reads only SQL metadata, exports no application rows or secret values, and omits SQL definition bodies/literals. Reports are ignored by Git. The command does not modify your database. Full steps and limitations are in [docs/ADMIN.md](docs/ADMIN.md).
+
+Session oversight is conditional on a confirmed, unambiguous foreign-key path from Online_sessions to Services; no Sessions_meetings columns are invented. Unsupported sessions show unavailable rather than fake counts.
+
 ## Authentication and library access
 
-The app reads the existing Persons, Itadmins, Operators, Volunteers, Library_users, Volunteers_libraries, Libraryusers_libraries and Libraries tables directly using parameterized SQL. It never creates views or changes tables, records or passwords. All application SQL is SELECT-only. The account must have exactly one matching role-table record and at least one valid Libraries membership; record counts alone prove neither.
+The app reads the existing Persons, Itadmins, Operators, Volunteers, Library_users, Volunteers_libraries, Libraryusers_libraries and Libraries tables directly using parameterized SQL. It never creates views or changes tables, records or passwords. All application SQL and the structural metadata inspection are SELECT-only. The account must have exactly one matching role-table record and at least one valid Libraries membership; record counts alone prove neither.
 
 - Admin and Operator dashboards show the single library assigned by their role row.
 - Volunteer and Library User dashboards show all valid registered libraries, with a backend-validated filter when more than one is available.
@@ -64,7 +72,7 @@ npm audit --omit=dev
 
 Checks use isolated in-memory repository fixtures, real bcrypt comparisons, real Express routes and real server-side sessions. They never connect to SQL Server or modify the real database. They cover login for every role, invalid credentials/hashes, inconsistent roles, missing and multiple memberships, cross-library and wrong-role denial, session regeneration, CSRF, rate limiting, logout, membership revocation and record-level authorization helpers. Phase 1 HTTP tests remain included. Syntax checks include backend, frontend, scripts and tests.
 
-A separate Chromium smoke check with isolated fixtures verified login, password toggle, dashboard rendering and logout for all four roles, multi-library selection, and a 390px mobile layout. It did not connect to the laptop database.
+The repeatable `npm run test:browser` Chromium smoke check uses isolated fixtures. Install its browser once with `npx playwright install chromium`. Phase 2 checks previously verified login, password toggle, dashboard rendering and logout for all four roles, multi-library selection, and a 390px mobile layout. It did not connect to the laptop database.
 
 ## Still verify on your Windows laptop
 
@@ -81,7 +89,9 @@ A separate Chromium smoke check with isolated fixtures verified login, password 
 - `backend/app.js`: Express routes, session configuration, login and logout.
 - `backend/config/`: environment-based Windows Authentication configuration.
 - `backend/database/`: read-only parameterized identity/membership queries and connection handling.
+- `backend/admin/`: scoped SQL repositories, protected read-only Admin routes and metadata-based session relationships.
 - `backend/auth/`: identity resolution, role paths, library and individual-record authorization helpers.
 - `backend/middleware/`: fresh identity, role and CSRF checks.
 - `test/`: isolated HTTP/authentication/authorization tests.
-- `scripts/check.js`: portable JavaScript syntax checks.
+- `scripts/`: portable JavaScript syntax checks, structural schema export and isolated browser checks.
+- `fixtures/`: test data, never used as an application fallback.
