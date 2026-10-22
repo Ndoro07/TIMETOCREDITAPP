@@ -1,0 +1,1220 @@
+{
+  "database": "TIMETOCREDITDB",
+  "reviewed_export": "2026-10-22T21:13:24.913Z",
+  "columns": [
+    {
+      "schema_name": "dbo",
+      "table_name": "Cities",
+      "column_name": "city_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": false,
+      "is_identity": true,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Cities",
+      "column_name": "city_name",
+      "type_name": "varchar",
+      "max_length": 50,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Itadmins",
+      "column_name": "itadmin_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": false,
+      "is_identity": true,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Itadmins",
+      "column_name": "person_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Itadmins",
+      "column_name": "library_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Libraries",
+      "column_name": "library_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": false,
+      "is_identity": true,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Libraries",
+      "column_name": "library_name",
+      "type_name": "varchar",
+      "max_length": 100,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Libraries",
+      "column_name": "contact_no",
+      "type_name": "varchar",
+      "max_length": 10,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Libraries",
+      "column_name": "location_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Libraries",
+      "column_name": "email",
+      "type_name": "varchar",
+      "max_length": 50,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Libraries",
+      "column_name": "street",
+      "type_name": "varchar",
+      "max_length": 50,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Library_users",
+      "column_name": "luid",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": false,
+      "is_identity": true,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Library_users",
+      "column_name": "person_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Libraryusers_libraries",
+      "column_name": "llid",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": false,
+      "is_identity": true,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Libraryusers_libraries",
+      "column_name": "luid",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Libraryusers_libraries",
+      "column_name": "library_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Libraryusers_libraries",
+      "column_name": "membership_no",
+      "type_name": "varchar",
+      "max_length": 10,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Libraryusers_libraries",
+      "column_name": "credit_balance",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Locations",
+      "column_name": "location_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": false,
+      "is_identity": true,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Locations",
+      "column_name": "city_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Locations",
+      "column_name": "location_name",
+      "type_name": "varchar",
+      "max_length": 50,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Online_sessions",
+      "column_name": "session_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": false,
+      "is_identity": true,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Online_sessions",
+      "column_name": "session_date",
+      "type_name": "varchar",
+      "max_length": 20,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Online_sessions",
+      "column_name": "start_time",
+      "type_name": "varchar",
+      "max_length": 15,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Online_sessions",
+      "column_name": "end_time",
+      "type_name": "varchar",
+      "max_length": 15,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Online_sessions",
+      "column_name": "platform",
+      "type_name": "varchar",
+      "max_length": 200,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Online_sessions",
+      "column_name": "join_link",
+      "type_name": "varchar",
+      "max_length": 1050,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Online_sessions",
+      "column_name": "session_title",
+      "type_name": "varchar",
+      "max_length": 150,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Online_sessions",
+      "column_name": "note",
+      "type_name": "varchar",
+      "max_length": 300,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Online_sessions",
+      "column_name": "status_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Operators",
+      "column_name": "operator_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": false,
+      "is_identity": true,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Operators",
+      "column_name": "person_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Operators",
+      "column_name": "library_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Persons",
+      "column_name": "person_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": false,
+      "is_identity": true,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Persons",
+      "column_name": "first_name",
+      "type_name": "varchar",
+      "max_length": 100,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Persons",
+      "column_name": "last_name",
+      "type_name": "varchar",
+      "max_length": 100,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Persons",
+      "column_name": "email",
+      "type_name": "varchar",
+      "max_length": 100,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Persons",
+      "column_name": "username",
+      "type_name": "varchar",
+      "max_length": 50,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Persons",
+      "column_name": "phone",
+      "type_name": "varchar",
+      "max_length": 15,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Persons",
+      "column_name": "created_at",
+      "type_name": "varchar",
+      "max_length": 30,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Persons",
+      "column_name": "location_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Persons",
+      "column_name": "street",
+      "type_name": "varchar",
+      "max_length": 50,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Persons",
+      "column_name": "password",
+      "type_name": "varchar",
+      "max_length": 255,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Persons",
+      "column_name": "role",
+      "type_name": "varchar",
+      "max_length": 30,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Service_categories",
+      "column_name": "category_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": false,
+      "is_identity": true,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Service_categories",
+      "column_name": "category_name",
+      "type_name": "varchar",
+      "max_length": 155,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Service_categories",
+      "column_name": "description",
+      "type_name": "varchar",
+      "max_length": 1050,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Service_requests",
+      "column_name": "request_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": false,
+      "is_identity": true,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Service_requests",
+      "column_name": "service_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Service_requests",
+      "column_name": "luid",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Service_requests",
+      "column_name": "request_reason",
+      "type_name": "varchar",
+      "max_length": 155,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Service_requests",
+      "column_name": "request_date",
+      "type_name": "varchar",
+      "max_length": 15,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Service_requests",
+      "column_name": "status_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Service_requests",
+      "column_name": "note",
+      "type_name": "varchar",
+      "max_length": 200,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Services",
+      "column_name": "service_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": false,
+      "is_identity": true,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Services",
+      "column_name": "service_name",
+      "type_name": "varchar",
+      "max_length": 100,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Services",
+      "column_name": "description",
+      "type_name": "varchar",
+      "max_length": 300,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Services",
+      "column_name": "time_credit",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Services",
+      "column_name": "category_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Services",
+      "column_name": "status_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Services",
+      "column_name": "created_at",
+      "type_name": "varchar",
+      "max_length": 15,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Services",
+      "column_name": "note",
+      "type_name": "varchar",
+      "max_length": 150,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Services",
+      "column_name": "vlid",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Statuses",
+      "column_name": "status_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": false,
+      "is_identity": true,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Statuses",
+      "column_name": "status_name",
+      "type_name": "varchar",
+      "max_length": 50,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Statuses",
+      "column_name": "description",
+      "type_name": "varchar",
+      "max_length": 255,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Transaction_types",
+      "column_name": "ttid",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": false,
+      "is_identity": true,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Transaction_types",
+      "column_name": "type_name",
+      "type_name": "varchar",
+      "max_length": 50,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Transactions",
+      "column_name": "transaction_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": false,
+      "is_identity": true,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Transactions",
+      "column_name": "request_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Transactions",
+      "column_name": "credit_amount",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Transactions",
+      "column_name": "transaction_date",
+      "type_name": "varchar",
+      "max_length": 15,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Transactions",
+      "column_name": "ttid",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Transactions",
+      "column_name": "operator_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Transactions",
+      "column_name": "status_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Volunteers",
+      "column_name": "volunteer_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": false,
+      "is_identity": true,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Volunteers",
+      "column_name": "person_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Volunteers_libraries",
+      "column_name": "vlid",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": false,
+      "is_identity": true,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Volunteers_libraries",
+      "column_name": "volunteer_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Volunteers_libraries",
+      "column_name": "library_id",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Volunteers_libraries",
+      "column_name": "membership_no",
+      "type_name": "varchar",
+      "max_length": 10,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Volunteers_libraries",
+      "column_name": "credit_balance",
+      "type_name": "int",
+      "max_length": 4,
+      "is_nullable": true,
+      "is_identity": false,
+      "is_computed": false
+    }
+  ],
+  "primaryKeys": [
+    {
+      "schema_name": "dbo",
+      "table_name": "Cities",
+      "column_name": "city_id",
+      "key_ordinal": 1
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Itadmins",
+      "column_name": "itadmin_id",
+      "key_ordinal": 1
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Libraries",
+      "column_name": "library_id",
+      "key_ordinal": 1
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Library_users",
+      "column_name": "luid",
+      "key_ordinal": 1
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Libraryusers_libraries",
+      "column_name": "llid",
+      "key_ordinal": 1
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Locations",
+      "column_name": "location_id",
+      "key_ordinal": 1
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Online_sessions",
+      "column_name": "session_id",
+      "key_ordinal": 1
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Operators",
+      "column_name": "operator_id",
+      "key_ordinal": 1
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Persons",
+      "column_name": "person_id",
+      "key_ordinal": 1
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Service_categories",
+      "column_name": "category_id",
+      "key_ordinal": 1
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Service_requests",
+      "column_name": "request_id",
+      "key_ordinal": 1
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Services",
+      "column_name": "service_id",
+      "key_ordinal": 1
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Statuses",
+      "column_name": "status_id",
+      "key_ordinal": 1
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Transaction_types",
+      "column_name": "ttid",
+      "key_ordinal": 1
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Transactions",
+      "column_name": "transaction_id",
+      "key_ordinal": 1
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Volunteers",
+      "column_name": "volunteer_id",
+      "key_ordinal": 1
+    },
+    {
+      "schema_name": "dbo",
+      "table_name": "Volunteers_libraries",
+      "column_name": "vlid",
+      "key_ordinal": 1
+    }
+  ],
+  "foreignKeys": [
+    {
+      "source_schema": "dbo",
+      "source_table": "Itadmins",
+      "source_column": "library_id",
+      "target_schema": "dbo",
+      "target_table": "Libraries",
+      "target_column": "library_id",
+      "delete_action": "NO_ACTION",
+      "update_action": "NO_ACTION",
+      "is_disabled": false,
+      "is_not_trusted": false
+    },
+    {
+      "source_schema": "dbo",
+      "source_table": "Itadmins",
+      "source_column": "person_id",
+      "target_schema": "dbo",
+      "target_table": "Persons",
+      "target_column": "person_id",
+      "delete_action": "NO_ACTION",
+      "update_action": "NO_ACTION",
+      "is_disabled": false,
+      "is_not_trusted": false
+    },
+    {
+      "source_schema": "dbo",
+      "source_table": "Libraries",
+      "source_column": "location_id",
+      "target_schema": "dbo",
+      "target_table": "Locations",
+      "target_column": "location_id",
+      "delete_action": "NO_ACTION",
+      "update_action": "NO_ACTION",
+      "is_disabled": false,
+      "is_not_trusted": false
+    },
+    {
+      "source_schema": "dbo",
+      "source_table": "Library_users",
+      "source_column": "person_id",
+      "target_schema": "dbo",
+      "target_table": "Persons",
+      "target_column": "person_id",
+      "delete_action": "NO_ACTION",
+      "update_action": "NO_ACTION",
+      "is_disabled": false,
+      "is_not_trusted": false
+    },
+    {
+      "source_schema": "dbo",
+      "source_table": "Libraryusers_libraries",
+      "source_column": "library_id",
+      "target_schema": "dbo",
+      "target_table": "Libraries",
+      "target_column": "library_id",
+      "delete_action": "NO_ACTION",
+      "update_action": "NO_ACTION",
+      "is_disabled": false,
+      "is_not_trusted": false
+    },
+    {
+      "source_schema": "dbo",
+      "source_table": "Libraryusers_libraries",
+      "source_column": "luid",
+      "target_schema": "dbo",
+      "target_table": "Library_users",
+      "target_column": "luid",
+      "delete_action": "NO_ACTION",
+      "update_action": "NO_ACTION",
+      "is_disabled": false,
+      "is_not_trusted": false
+    },
+    {
+      "source_schema": "dbo",
+      "source_table": "Locations",
+      "source_column": "city_id",
+      "target_schema": "dbo",
+      "target_table": "Cities",
+      "target_column": "city_id",
+      "delete_action": "NO_ACTION",
+      "update_action": "NO_ACTION",
+      "is_disabled": false,
+      "is_not_trusted": false
+    },
+    {
+      "source_schema": "dbo",
+      "source_table": "Online_sessions",
+      "source_column": "status_id",
+      "target_schema": "dbo",
+      "target_table": "Statuses",
+      "target_column": "status_id",
+      "delete_action": "NO_ACTION",
+      "update_action": "NO_ACTION",
+      "is_disabled": false,
+      "is_not_trusted": false
+    },
+    {
+      "source_schema": "dbo",
+      "source_table": "Operators",
+      "source_column": "library_id",
+      "target_schema": "dbo",
+      "target_table": "Libraries",
+      "target_column": "library_id",
+      "delete_action": "NO_ACTION",
+      "update_action": "NO_ACTION",
+      "is_disabled": false,
+      "is_not_trusted": false
+    },
+    {
+      "source_schema": "dbo",
+      "source_table": "Operators",
+      "source_column": "person_id",
+      "target_schema": "dbo",
+      "target_table": "Persons",
+      "target_column": "person_id",
+      "delete_action": "NO_ACTION",
+      "update_action": "NO_ACTION",
+      "is_disabled": false,
+      "is_not_trusted": false
+    },
+    {
+      "source_schema": "dbo",
+      "source_table": "Persons",
+      "source_column": "location_id",
+      "target_schema": "dbo",
+      "target_table": "Locations",
+      "target_column": "location_id",
+      "delete_action": "NO_ACTION",
+      "update_action": "NO_ACTION",
+      "is_disabled": false,
+      "is_not_trusted": false
+    },
+    {
+      "source_schema": "dbo",
+      "source_table": "Service_requests",
+      "source_column": "service_id",
+      "target_schema": "dbo",
+      "target_table": "Services",
+      "target_column": "service_id",
+      "delete_action": "NO_ACTION",
+      "update_action": "NO_ACTION",
+      "is_disabled": false,
+      "is_not_trusted": false
+    },
+    {
+      "source_schema": "dbo",
+      "source_table": "Service_requests",
+      "source_column": "status_id",
+      "target_schema": "dbo",
+      "target_table": "Statuses",
+      "target_column": "status_id",
+      "delete_action": "NO_ACTION",
+      "update_action": "NO_ACTION",
+      "is_disabled": false,
+      "is_not_trusted": false
+    },
+    {
+      "source_schema": "dbo",
+      "source_table": "Service_requests",
+      "source_column": "luid",
+      "target_schema": "dbo",
+      "target_table": "Library_users",
+      "target_column": "luid",
+      "delete_action": "NO_ACTION",
+      "update_action": "NO_ACTION",
+      "is_disabled": false,
+      "is_not_trusted": false
+    },
+    {
+      "source_schema": "dbo",
+      "source_table": "Services",
+      "source_column": "category_id",
+      "target_schema": "dbo",
+      "target_table": "Service_categories",
+      "target_column": "category_id",
+      "delete_action": "NO_ACTION",
+      "update_action": "NO_ACTION",
+      "is_disabled": false,
+      "is_not_trusted": false
+    },
+    {
+      "source_schema": "dbo",
+      "source_table": "Services",
+      "source_column": "status_id",
+      "target_schema": "dbo",
+      "target_table": "Statuses",
+      "target_column": "status_id",
+      "delete_action": "NO_ACTION",
+      "update_action": "NO_ACTION",
+      "is_disabled": false,
+      "is_not_trusted": false
+    },
+    {
+      "source_schema": "dbo",
+      "source_table": "Services",
+      "source_column": "vlid",
+      "target_schema": "dbo",
+      "target_table": "Volunteers_libraries",
+      "target_column": "vlid",
+      "delete_action": "NO_ACTION",
+      "update_action": "NO_ACTION",
+      "is_disabled": false,
+      "is_not_trusted": false
+    },
+    {
+      "source_schema": "dbo",
+      "source_table": "Transactions",
+      "source_column": "operator_id",
+      "target_schema": "dbo",
+      "target_table": "Operators",
+      "target_column": "operator_id",
+      "delete_action": "NO_ACTION",
+      "update_action": "NO_ACTION",
+      "is_disabled": false,
+      "is_not_trusted": false
+    },
+    {
+      "source_schema": "dbo",
+      "source_table": "Transactions",
+      "source_column": "request_id",
+      "target_schema": "dbo",
+      "target_table": "Service_requests",
+      "target_column": "request_id",
+      "delete_action": "NO_ACTION",
+      "update_action": "NO_ACTION",
+      "is_disabled": false,
+      "is_not_trusted": false
+    },
+    {
+      "source_schema": "dbo",
+      "source_table": "Transactions",
+      "source_column": "status_id",
+      "target_schema": "dbo",
+      "target_table": "Statuses",
+      "target_column": "status_id",
+      "delete_action": "NO_ACTION",
+      "update_action": "NO_ACTION",
+      "is_disabled": false,
+      "is_not_trusted": false
+    },
+    {
+      "source_schema": "dbo",
+      "source_table": "Transactions",
+      "source_column": "ttid",
+      "target_schema": "dbo",
+      "target_table": "Transaction_types",
+      "target_column": "ttid",
+      "delete_action": "NO_ACTION",
+      "update_action": "NO_ACTION",
+      "is_disabled": false,
+      "is_not_trusted": false
+    },
+    {
+      "source_schema": "dbo",
+      "source_table": "Volunteers_libraries",
+      "source_column": "library_id",
+      "target_schema": "dbo",
+      "target_table": "Libraries",
+      "target_column": "library_id",
+      "delete_action": "NO_ACTION",
+      "update_action": "NO_ACTION",
+      "is_disabled": false,
+      "is_not_trusted": false
+    },
+    {
+      "source_schema": "dbo",
+      "source_table": "Volunteers_libraries",
+      "source_column": "volunteer_id",
+      "target_schema": "dbo",
+      "target_table": "Volunteers",
+      "target_column": "volunteer_id",
+      "delete_action": "NO_ACTION",
+      "update_action": "NO_ACTION",
+      "is_disabled": false,
+      "is_not_trusted": false
+    },
+    {
+      "source_schema": "dbo",
+      "source_table": "Volunteers",
+      "source_column": "person_id",
+      "target_schema": "dbo",
+      "target_table": "Persons",
+      "target_column": "person_id",
+      "delete_action": "NO_ACTION",
+      "update_action": "NO_ACTION",
+      "is_disabled": false,
+      "is_not_trusted": false
+    }
+  ]
+}

@@ -10,12 +10,12 @@ const { createAdminRouter } = require('./admin/routes');
 const { ROLE_PATHS, AccessError, validId, resolveIdentity, authorizeLibrary } = require('./auth/authorization');
 const { requireIdentity, requireRole, csrfProtection } = require('./middleware/access');
 
-const BCRYPT_HASH = /^\$2[aby]\$(0[4-9]|1[0-5])\$[./A-Za-z0-9]{53}$/;
+const { BCRYPT_HASH, credentialTag } = require('./auth/credentials');
 // Use comparable work even for unknown accounts; no dummy credential is stored in the database.
 const dummyHash = bcrypt.hashSync(randomBytes(32).toString('hex'), 10);
 
 function createApp({ readDatabaseName = getDatabaseName, repository = defaultRepository, logger = console,
-  sessionSecret = process.env.SESSION_SECRET, sessionStore, loginLimit = 10, adminRepository } = {}) {
+  sessionSecret = process.env.SESSION_SECRET, sessionStore, loginLimit = 10, adminRepository, adminService } = {}) {
   if (typeof sessionSecret !== 'string' || sessionSecret.length < 32) throw new Error('Set SESSION_SECRET to at least 32 random characters in .env.');
   const app = express();
   app.disable('x-powered-by');
@@ -24,13 +24,13 @@ function createApp({ readDatabaseName = getDatabaseName, repository = defaultRep
       'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" });
     next();
   });
-  app.use(express.json({ limit: '4kb' }));
+  app.use(express.json({ limit: '16kb' }));
   app.use(session({ name: 'library.sid', secret: sessionSecret, store: sessionStore,
     resave: false, saveUninitialized: false,
     cookie: { httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production', maxAge: 30 * 60 * 1000 } }));
   app.use(['/api', '/login', '/logout', '/dashboard'], (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
-  const apiIdentity = requireIdentity(repository);
-  const pageIdentity = requireIdentity(repository, { page: true });
+  const apiIdentity = requireIdentity(repository,{sessionSecret});
+  const pageIdentity = requireIdentity(repository, { page: true, sessionSecret });
 
   app.get('/api/session', async (req, res, next) => {
     req.session.csrfToken ||= randomBytes(32).toString('hex');
@@ -51,9 +51,12 @@ function createApp({ readDatabaseName = getDatabaseName, repository = defaultRep
     const supported = person && typeof person.password === 'string' && BCRYPT_HASH.test(person.password);
     const matches = await bcrypt.compare(password, supported ? person.password : dummyHash);
     if (!supported || !matches || !validId(person.person_id)) return invalid();
-    const identity = resolveIdentity(await repository.loadIdentity(person.person_id));
+    const current = await repository.loadIdentity(person.person_id);
+    const identity = resolveIdentity(current);
+    if (current.persons[0].password !== person.password) return invalid();
     await new Promise((resolve, reject) => req.session.regenerate((error) => error ? reject(error) : resolve()));
     req.session.personId = identity.person_id;
+    req.session.credentialTag = credentialTag(person.password,sessionSecret);
     req.session.csrfToken = randomBytes(32).toString('hex');
     await new Promise((resolve, reject) => req.session.save((error) => error ? reject(error) : resolve()));
     res.json({ redirect: identity.dashboard });
@@ -77,7 +80,7 @@ function createApp({ readDatabaseName = getDatabaseName, repository = defaultRep
     res.json({ user: req.identity, selectedLibraryId: libraryId,
       libraries: libraryId ? req.identity.libraries.filter((l) => l.library_id === libraryId) : req.identity.libraries });
   });
-  protectedApi.use('/admin', createAdminRouter(adminRepository));
+  protectedApi.use('/admin', createAdminRouter(adminRepository,adminService,sessionSecret));
   // Future APIs must also authorize each database-loaded record and apply role/ownership/status rules.
   app.use('/api', protectedApi);
   app.get('/test-db', async (_req, res) => {

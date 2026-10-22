@@ -13,7 +13,7 @@ async function findByUsername(username) {
 async function loadIdentity(personId) {
   return withConnection(async (pool, sql) => {
     const result = await pool.request().input('personId', sql.Int, personId).query(`
-      SELECT person_id, first_name, role FROM Persons WHERE person_id = @personId;
+      SELECT person_id, first_name, role, password FROM Persons WHERE person_id = @personId;
       SELECT 'Admin' AS role, itadmin_id AS role_id FROM Itadmins WHERE person_id = @personId
       UNION ALL SELECT 'Operator', operator_id FROM Operators WHERE person_id = @personId
       UNION ALL SELECT 'Volunteer', volunteer_id FROM Volunteers WHERE person_id = @personId

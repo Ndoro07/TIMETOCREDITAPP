@@ -1,4 +1,9 @@
 const express = require('express');
+const { rateLimit } = require('express-rate-limit');
+const { randomBytes } = require('node:crypto');
+const { credentialTag } = require('../auth/credentials');
+const { createAdminService } = require('./service');
+const { REFERENCES, fields } = require('./validation');
 const { AccessError, validId, authorizeLibrary } = require('../auth/authorization');
 const { requireRole } = require('../middleware/access');
 const { createAdminRepository } = require('./repository');
@@ -46,7 +51,7 @@ function reportCsv(report) {
   if (!report.sessionAvailability.available) rows.push(['sessionsByStatus','Unavailable: ' + report.sessionAvailability.reason]);
   return '\uFEFF' + rows.map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
-function createAdminRouter(repository = createAdminRepository()) {
+function createAdminRouter(repository = createAdminRepository(), service = createAdminService(), sessionSecret) {
   const router = express.Router();
   router.use(requireRole('Admin'));
   router.use((req, _res, next) => {
@@ -54,6 +59,34 @@ function createAdminRouter(repository = createAdminRepository()) {
     if (req.query.libraryId !== undefined) authorizeLibrary(req.identity, req.query.libraryId);
     next();
   });
+  const context = (req) => ({personId:req.identity.person_id,libraryId:req.adminLibraryId});
+  const recordId = (value) => { const id=validId(value); if (!id) throw new AccessError('Invalid record ID.',400); return id; };
+  router.post('/users',async(req,res)=>res.status(201).json(await service.createUser(context(req),req.body)));
+  router.post('/users/register',rateLimit({windowMs:15*60*1000,limit:20,standardHeaders:'draft-8',legacyHeaders:false,
+    message:{error:'Too many registration attempts. Try again later.'}}),async(req,res)=>res.status(201).json(await service.registerExisting(context(req),req.body)));
+  router.put('/users/:id',async(req,res)=>res.json(await service.updateUser(context(req),recordId(req.params.id),req.body)));
+  router.delete('/users/:id',async(req,res)=>{fields(req.body || {},[]);res.json(await service.removeUser(context(req),recordId(req.params.id)));});
+  router.put('/library',async(req,res)=>res.json(await service.updateLibrary(context(req),req.body)));
+  router.put('/profile',async(req,res)=>res.json(await service.updateProfile(context(req),req.body)));
+  router.post('/profile/password',rateLimit({windowMs:15*60*1000,limit:5,standardHeaders:'draft-8',legacyHeaders:false,
+    message:{error:'Too many password attempts. Try again later.'}}),async(req,res)=>{
+    const personId=req.identity.person_id;
+    const {hash}=await service.changePassword(context(req),req.body);
+    try {
+      await new Promise((resolve,reject)=>req.session.regenerate((error)=>error?reject(error):resolve()));
+      req.session.personId=personId;req.session.credentialTag=credentialTag(hash,sessionSecret);req.session.csrfToken=randomBytes(32).toString('hex');
+      await new Promise((resolve,reject)=>req.session.save((error)=>error?reject(error):resolve()));
+      res.json({message:'Password changed. Other sessions will require login on their next protected request.',csrfToken:req.session.csrfToken});
+    } catch {
+      req.session?.destroy(()=>{});res.clearCookie('library.sid',{path:'/'});
+      res.status(503).json({error:'Your password was changed, but this session could not be renewed. Log in with your new password.'});
+    }
+  });
+  for (const resource of Object.keys(REFERENCES)) {
+    router.post('/'+resource,async(req,res)=>res.status(201).json(await service.saveReference(context(req),resource,null,req.body)));
+    router.put('/'+resource+'/:id',async(req,res)=>res.json(await service.saveReference(context(req),resource,recordId(req.params.id),req.body)));
+    router.delete('/'+resource+'/:id',async(req,res)=>{fields(req.body || {},[]);res.json(await service.removeReference(context(req),resource,recordId(req.params.id)));});
+  }
   router.get('/dashboard', async (req, res) => res.json(await repository.dashboard(req.adminLibraryId)));
   router.get('/library', async (req, res) => res.json(await repository.library(req.adminLibraryId)));
   router.get('/profile', async (req, res) => res.json(await repository.profile(req.identity.person_id)));
@@ -76,7 +109,7 @@ function createAdminRouter(repository = createAdminRepository()) {
     res.json({ record: result.rows[0], scope: result.scope });
   });
   router.use((req, res) => {
-    if (!['GET','HEAD','OPTIONS'].includes(req.method)) return res.status(405).set('Allow', 'GET, HEAD').json({ error: 'Admin writes are not implemented: actual keys, identity properties and constraints must be reviewed first. No data has changed.' });
+    if (!['GET','HEAD','OPTIONS'].includes(req.method)) return res.status(405).set('Allow', 'GET, HEAD').json({ error: 'This operation is not permitted for the Admin role. No data has changed.' });
     res.status(404).json({ error: 'Admin endpoint not found.' });
   });
   return router;

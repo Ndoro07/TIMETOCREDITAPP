@@ -17,7 +17,7 @@ function fixtures(role = 'Admin', libraryId = 1) {
   const reports = { usersByRole: [{ label: 'Library User', value: 1 }], servicesByStatus: [{ label: 'Approved', value: 1 }], requestsByStatus: [{ label: 'Pending', value: 1 }], sessionsByStatus: [{ label: 'Approved', value: 1 }], creditBalances: [{ label: 'Library User', value: 7, memberships: 1 }], transactionsByType: [{ label: 'Earned', value: 2, transactions: 1 }], sessionAvailability: { available: true } };
   const identityRepository = {
     async findByUsername(username) { return username === 'admin-test' ? [{ person_id: 5, password }] : []; },
-    async loadIdentity() { return { persons: [{ person_id: 5, first_name: 'Alex', role }], roles: [{ role, role_id: 5 }], memberships: [{ role, role_id: 5, library_id: libraryId, library_name: `Library ${libraryId}` }] }; },
+    async loadIdentity() { return { persons: [{ person_id: 5, first_name: 'Alex', role, password }], roles: [{ role, role_id: 5 }], memberships: [{ role, role_id: 5, library_id: libraryId, library_name: `Library ${libraryId}` }] }; },
   };
   const adminRepository = {
     async list(resource, assigned, options) {

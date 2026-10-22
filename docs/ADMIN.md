@@ -1,87 +1,110 @@
-# Phase 3 Admin workspace — read-only stage
+# Phase 3 Admin module
 
-The read-only Admin stage is implemented while actual SQL Server metadata is pending. Full Phase 3 is not complete: database writes must not be designed against unconfirmed identity columns, keys, foreign keys, uniqueness scopes, checks or triggers. There are no enabled write APIs or unfinished Add/Edit/Delete controls in this stage.
+The supported Admin CRUD module uses the verified TIMETOCREDITDB metadata supplied from the Windows laptop. The application does not create tables, views, indexes, constraints or databases, migrate records, repair existing data or rewrite existing passwords automatically. Tests use isolated fixtures and fake SQL adapters, never the laptop database.
 
-## Available functionality
+## Implemented functionality
 
-| Area | Current functionality | Scope |
+| Area | Functionality and scope |
+| --- | --- |
+| Dashboard | SQL-derived library counts and recent services, with working quick actions |
+| Users | Scoped list/detail/search/role filter/pagination; add Library User, Volunteer or Operator; edit an exclusively local profile; remove safe memberships/assignments |
+| Existing members | Register a known Volunteer/Library User at the assigned library using exact username, confirmed email and role; no global-person directory |
+| Library | View/edit only the Admin's assigned library's name, contact number, email, street and location |
+| Cities | Global Admin-only create/view/search/edit/delete, blocking deletion when Locations reference the City |
+| Locations | Global Admin-only create/view/search/edit/delete, valid existing City required; deletion blocked by Persons/Libraries references |
+| Categories | Global Admin-only create/view/search/edit/delete; deletion blocked by Services references |
+| Services/Requests | Library-scoped, searchable, filterable, paginated read-only oversight and details |
+| Credit balances/Transactions | Library-scoped read-only balances/history; no manual credit adjustment or transaction creation |
+| Reports | Scoped member, service/request status, balance and transaction summaries; section filter and spreadsheet-safe CSV export |
+| Profile | View/edit own permitted personal details; current-password-verified password change |
+| Navigation | Desktop/mobile hamburger, submenus, active-page highlighting, auto-close after selection, outside click/Escape; forms retain values when toggling navigation |
+
+View and Manage reference pages share components: View provides inspection, Manage adds working write actions. Forms have labels, Save/Cancel, loading/error/success states and duplicate-submit protection. Removal uses confirmation dialogs. Successful writes refresh the current table/details and session-derived library/profile identity; dashboard/report data is reloaded on navigation. No fake application records or counts are used as fallbacks.
+
+## Verified schema and remaining constraints
+
+The reviewed structural contract is in `backend/database/admin-schema.json`; it contains metadata only, not application rows or password values. It confirms:
+
+- All primary keys are int IDENTITY. Inserts omit IDs and retrieve them with OUTPUT INSERTED.
+- Existing foreign keys are enabled/trusted and use NO_ACTION. There are no check constraints or triggers in the supplied report.
+- Only primary-key uniqueness exists. Usernames, membership pairs/numbers and reference names have no database unique constraints.
+- Most non-key columns permit NULL. The app deliberately requires meaningful identity/contact/location inputs for new accounts and edits instead of silently creating incomplete data.
+- Text is varchar with fixed lengths. The SQL adapter checks database-code-page round trips and byte length before storing strings; unsupported characters are rejected rather than replaced/truncated. Library contact numbers are limited to 10 characters, email to 50 and street to 50. Person phone allows 15; category name 155 and description 1050.
+
+Before each write transaction, a metadata guard checks database identity, full metadata visibility, column definitions, primary keys, foreign keys, and enabled checks/triggers against the reviewed contract. Structural drift or missing metadata access blocks writes with HTTP 503. No automatic schema correction is performed.
+
+### Online sessions cannot be associated safely
+
+The actual report contains no Sessions_meetings table. Online_sessions has only a Statuses foreign key and no relationship to Services or Service_requests. The application cannot safely attribute sessions to a library. Session views and report/count fields therefore say unavailable (null counts, never fake zero). It does not expose every library's sessions or invent a link. Session oversight can only become available after a separately authorized schema design/change supplies a trustworthy relationship; Phase 3 does not make such a change.
+
+## Transactions, concurrency and uniqueness
+
+Admin writes run in SQL Server SERIALIZABLE transactions and obtain the transaction-owned `TIMETOCREDITAPP:admin-writes` application lock. Reads used for authority, duplicate detection, allocation and dependency checks use UPDLOCK/HOLDLOCK. Admin role consistency and the assigned library are rechecked inside the same transaction as the change. Related person, role and membership inserts commit together; errors roll back.
+
+Membership numbers are allocated globally across both membership tables as MEM001 through MEM999. Allocation trims/case-normalizes existing numbers when checking collisions, starts new balances at zero and reports HTTP 409 when all 999 numbers are occupied. Removed numbers can be reused only after their safe membership deletion; global person records remain. Existing duplicate/bad numbers are preserved, not repaired. Membership pairs, usernames and City/Category names are also checked under these locks; Location names are unique per City in application-managed writes.
+
+These protections coordinate this application's writes, including multiple server processes using the same lock. The existing database still has no corresponding unique constraints: direct SQL clients or other applications can later introduce duplicates. Login rejects ambiguous usernames, and writes fail safely on conflicting or inconsistent existing data. Adding database constraints would be a separate schema task and is not performed here. Lock contention/deadlocks return retryable errors rather than partial data.
+
+## User and membership policies
+
+- New users are limited to Library User, Volunteer and Operator. Admin account creation/reassignment is not exposed.
+- New passwords require at least 12 characters, a letter and a digit, at most 72 UTF-8 bytes, and matching confirmation. New hashes use bcrypt cost 12.
+- Existing-member registration uses exact username, email and role plus explicit identity confirmation; it requires an unambiguous username and consistent role record. It creates only the missing local membership and preserves the person's existing profile, password, registrations and balances. No unrelated account details are returned by a broad search. Registration attempts are rate limited.
+- Ordinary user edits cannot change role, password, person ID, assigned library or membership credits. Only a non-Admin account exclusively assigned/registered at this library can have global Persons fields edited. Shared profiles return HTTP 409; their owner needs a separately authorized personal-profile process. Volunteer/Library User self-profile editing is outside this phase.
+- Removing a Volunteer/Library User deletes only this library's membership. A balance must be exactly zero; null/unknown and nonzero balances block removal. Services referencing a volunteer membership block deletion. Local or unresolvable Service_requests block Library User membership removal. Other-library history is preserved.
+- Operator removal deletes only the local Operators assignment and is blocked by any historical Transactions reference. The global Persons record remains. An Operator removed this way cannot log in without a valid role assignment; automatic account conversion or reassignment is not supported.
+- Removing the last safe membership leaves the global person/role records intact; subsequent login is denied until valid membership is restored. Existing-member registration can restore a Volunteer/Library User membership using the normal confirmation flow.
+- No global Persons deletion, cascading history deletion, library deletion/reassignment, or another Admin's profile editing is exposed.
+
+## Password changes and sessions
+
+Only the current Admin can change their password, with the current password verified and new/confirmation values validated. The current session ID and CSRF token rotate after success. Sessions hold only person ID, CSRF token, cookie metadata and an HMAC credential fingerprint; no password or password hash is stored in a session or returned to the browser.
+
+Protected requests compare the fingerprint against the freshly loaded database credential. Old sessions, including other devices, must log in on their next protected request after a password change. Already-running requests are not retroactively canceled. If the database password commits but session renewal fails, the response explicitly instructs login using the new password. Session-store and SQL commits are not a distributed transaction.
+
+Sessions and rate limits remain in memory for local development. Restart loses sessions. A shared production session store, distributed rate limiting and HTTPS are deployment work; the app does not create SQL session tables. Credential fingerprinting also invalidates older pre-upgrade sessions safely. See docs/AUTHORIZATION.md for middleware rules.
+
+## APIs
+
+All routes are under `/api/admin`, require fresh identity and Admin role, and reject cross-library selectors. Mutations additionally require X-CSRF-Token.
+
+| Method | Path | Behavior |
 | --- | --- | --- |
-| Dashboard | SQL-derived member, volunteer, operator, service and request counts; recent services | Assigned library |
-| Users | Search, role filter, pagination, scoped list and details | Assigned library; no other Admin profiles |
-| Library | Contact information, location and city | Assigned library only |
-| Cities, Locations, Categories | Search, pagination and details | Global shared reference data, Admin only |
-| Services | Search, status filter and details including volunteer, category and time credits | Via Services.vlid → Volunteers_libraries.library_id |
-| Requests | Search, status filter and requester/service details | Via request → service → volunteer membership |
-| Online sessions | Search, status filter, details and counts when actual foreign keys establish an unambiguous path to Services | Discovered from metadata, then scoped through volunteer membership |
-| Credit balances | Search, role filter and membership balances | Assigned library memberships only |
-| Transactions | Search, status filter and transaction details | Via transaction → request → service → volunteer membership |
-| Reports | Members by role, services/requests/sessions by status, balances by member role, transaction credits by type; section filter and CSV export | Assigned library |
-| My Profile | View the current Admin's own permitted personal details | Session-derived person ID |
-| Navigation | Hamburger toggle, native expandable submenus, active-page highlighting, auto-close, outside click and Escape; search state preserved when toggling | Desktop and mobile |
+| POST | /users | Create person, role and local membership/assignment atomically |
+| POST | /users/register | Register a known existing Volunteer/Library User |
+| PUT / DELETE | /users/:personId | Update permitted personal details / remove local membership safely |
+| GET / PUT | /library | Read/update assigned library only |
+| GET / PUT | /profile | Read/update authenticated Admin only |
+| POST | /profile/password | Verify current password, change password and renew session |
+| GET / POST | /cities, /locations, /categories | List/create shared references |
+| GET / PUT / DELETE | /cities/:id, /locations/:id, /categories/:id | Detail/update/safe delete |
+| GET | /dashboard, /services, /requests, /sessions, /balances, /transactions, /reports, /reports.csv | Preserved scoped oversight/reporting |
 
-There is no data fallback in the application. Fixtures are under `fixtures/` and imported only by tests/browser checks. Production pages use the real protected SQL-backed APIs. A database error produces a message and retry action, not invented records or counts.
+List/detail APIs retain library predicates; shared references are explicitly global. Browser-supplied IDs do not establish authority. Identifiers come from a fixed schema contract; values are parameterized. Unexpected writable fields are rejected. Unsupported Admin workflow writes return 405. Validation errors return 400, unavailable/out-of-scope records 404, dependency/uniqueness/shared-profile conflicts 409, and schema/access/backend failures safe 503 responses.
 
-Approved/pending counts recognize the existing status names Approved/Pending case-insensitively with surrounding spaces removed. If those names do not exist, the counts are unavailable rather than falsely zero; reports still group by actual status names. Counts of users, volunteers and operators use distinct role/person IDs. Balance reports summarize membership balances; transaction totals are grouped by type and do not claim to reconstruct an account ledger.
-
-## Read-only SQL metadata export on Windows
-
-From the project directory in PowerShell:
+## Exact Windows setup and safe validation
 
 ```powershell
 git fetch origin
 git switch phase-3-admin
 git pull --ff-only
 npm ci
-# Keep your existing .env. Configure Windows Authentication as described in README.md.
-npm run inspect-db -- --output schema-report.json
-```
-
-The command requires access to the existing `TIMETOCREDITDB` using the configured Windows account. It does not require SESSION_SECRET because it does not start the web server. It refuses to overwrite an existing output file; choose another `schema-report*.json` filename when exporting again. These reports are ignored by Git.
-
-The export queries only SQL Server's `sys.*` metadata catalogs and DB_NAME/HAS_PERMS_BY_NAME. It does not query application rows, run migrations, grant permissions, execute trigger bodies, or execute INSERT, UPDATE, DELETE, ALTER, CREATE or DROP statements. It never exports connection configuration, environment variables, password values, password hashes or user records.
-
-The JSON includes schema/table/column names, data types, sizes, nullability, identity/computed/default-presence flags, key/index columns and uniqueness/filter flags, foreign-key mappings and referential actions, check-constraint names/flags, trigger names/flags, the connected database name and a metadata-visibility flag. A column named `password` can appear as a column name; its values are never selected. No trigger bodies, check/default expressions or filtered-index expressions are exported because arbitrary SQL expressions could contain sensitive literals. These omissions are explicitly flagged in the report. Additional non-sensitive constraint details may need review before implementing writes.
-
-Provide the generated structural JSON metadata to continue schema review. If `can_view_definition` is not 1, metadata visibility is incomplete and must be resolved with the database owner; the script never changes permissions. Empty metadata is not proof that tables or constraints do not exist.
-
-## Session relationships
-
-The supplied Online_sessions columns do not include service/request/library IDs. The application therefore inspects actual metadata rather than inventing `Sessions_meetings` columns. It groups real foreign keys, including composite mappings, and considers enabled, trusted paths between Online_sessions and Services through the allowed Online_sessions, Sessions_meetings, Service_requests and Services tables.
-
-Exactly one visible path is required. Missing, disabled, untrusted or ambiguous relationships cause sessions to be reported as unavailable. An unavailable count is null, never zero. Metadata read failure does not disable the other dashboard counts. Session records are selected DISTINCT after joining the confirmed path to Services.vlid and the Admin's library. Shared sessions can appear if linked to this library, but meeting links, participant lists and unrelated service/request details are not exposed. Session scheduling remains a Volunteer responsibility.
-
-## Security and current write policy
-
-All `/api/admin/*` routes are behind fresh Phase 2 identity/membership resolution and an Admin role check. The library ID is derived from Itadmins via that identity. Explicit unregistered `libraryId` filters are denied. Individual scoped records are selected inside the same library predicate; other-library IDs return 404. Profile identity cannot be changed through browser parameters. Shared-reference reads are explicitly labeled global.
-
-List queries use parameterized search, filters, IDs and pagination; resource names are selected from a fixed whitelist. Browser values cannot supply SQL identifiers. Reports/CSV use the same scoped repository. CSV cells neutralize spreadsheet formulas and escape quotes. Cache-Control: no-store applies throughout. Existing CSRF checks still run before any Admin mutation request; valid-CSRF mutation attempts currently return 405 and change nothing.
-
-User details are read-only. In particular, shared Persons details cannot be overwritten by one library Admin. No broad global-person search or existing-member registration is exposed before a privacy-preserving identity-confirmation flow is implemented.
-
-## Deferred until schema confirmation
-
-- New-user transactions and existing-member registration.
-- Concurrent MEM001–MEM999 membership-number allocation and confirmed uniqueness scope.
-- Safe membership/Operator-assignment removal and historical-reference checks.
-- User-detail edits with a shared-profile ownership policy.
-- Assigned-library updates.
-- Shared City/Location/Category create/update/delete with reference checks.
-- Own-profile edits and current-password-verified password changes.
-- Transaction rollback and concurrent-write integration tests for those operations.
-
-No credit edits, credit transactions, service approvals, request decisions or session scheduling will be added to the Admin role. Those oversight areas remain read-only in the full module too.
-
-## Tests and Windows validation
-
-```powershell
+# Preserve your configured .env; generate SESSION_SECRET only if not already configured.
 npm run check
 npm test
 npm audit --omit=dev
-# One-time install for the optional browser checks:
+# Browser checks run against isolated in-memory fixtures, never SQL Server:
 npx playwright install chromium
 npm run test:browser
+npm run test:browser:writes
 ```
 
-The Node tests use isolated fixtures and injected database adapters. They exercise authentication, scope enforcement, Admin lists/details/reports, CSV protection, input validation, write rejection and session-relationship discovery. SQL-text/parameter contract checks verify intended predicates and separation of values; they are not SQL Server syntax/execution tests. No test connects to or writes to the live database. Browser tests start a separate local Express instance with isolated fixtures; screenshots are written to a temporary directory. On a machine with system Chromium, BROWSER_EXECUTABLE can select that binary instead of downloading a browser.
+Keep the existing Windows Authentication configuration in .env: DB_SERVER=LAPTOP-PK6NTIG6, DB_INSTANCE=SQLEXPRESS, DB_NAME=TIMETOCREDITDB and the installed Microsoft ODBC driver. The Windows process account needs the intended SELECT/INSERT/UPDATE/DELETE access, full VIEW DEFINITION visibility and permission to use sp_getapplock. The app never grants permissions. All database values remain local; do not paste credentials into chat or source control.
 
-On Windows, after exporting metadata, start the application with your existing .env and SESSION_SECRET. Verify `/test-db` reports TIMETOCREDITDB, log in with a valid existing Admin, and compare the read-only counts/tables/reports to the library's real records. Check that other-library record IDs and libraryId filters are denied, non-Admin accounts cannot access Admin APIs, and CSV contains only the assigned library's aggregates. Verify session availability against the exported relationships. There are no database-write integration tests or live-SQL validation results in the cloud.
+Run `npm start`, verify `/test-db` reports TIMETOCREDITDB, and inspect library-scoped pages with an existing valid Admin. Compare real counts and library membership data without changing records. Verify another library's IDs/selectors and non-Admin accounts are denied. The schema metadata report confirmed structure, not successful live SQL write execution.
+
+To validate actual SQL writes safely before using them with important data, use a separate SQL Server instance containing a restored disposable copy named TIMETOCREDITDB and point .env to that instance. The schema guard intentionally expects that database name. No automated script creates this copy or modifies the original database. Exercise explicit Add/Edit/Remove actions in the copy, including dependencies, duplicate usernames/memberships, rollback failures and password/session renewal. Use the laptop database only for the user's intended manual changes after review.
+
+Tests include real Express sessions, bcrypt, authorization policies and transaction behavior with isolated models; SQL adapter tests use a fake driver to verify parameterization, identity retrieval, lock/commit/rollback orchestration, schema drift and varchar encoding rejection. They do not execute T-SQL on a live SQL Server. Browser checks exercise all forms, validation, cancel/confirmation, duplicate-submit protection, automatic refresh, global CRUD, profile/password edits and navigation at desktop/mobile sizes. No automated development/test command connects to or changes the laptop database.
+
+The read-only `npm run inspect-db -- --output schema-report.json` command remains available. It exports structural catalogs without application rows or password values, omits SQL definition bodies/literals, refuses to overwrite existing files, and ignores schema-report*.json in Git.

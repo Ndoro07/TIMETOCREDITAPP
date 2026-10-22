@@ -1,0 +1,133 @@
+const { withConnection } = require('../database/connection');
+const { SCHEMA_QUERY } = require('../database/schema');
+const contract = require('../database/admin-schema.json');
+const { AccessError } = require('../auth/authorization');
+
+const writable = new Set(['Persons','Operators','Volunteers','Library_users','Volunteers_libraries','Libraryusers_libraries','Libraries','Cities','Locations','Service_categories']);
+const metadata = new Map();
+for (const column of contract.columns) {
+  if (!metadata.has(column.table_name)) metadata.set(column.table_name, new Map());
+  metadata.get(column.table_name).set(column.column_name, column);
+}
+const primaryKey = (table) => contract.primaryKeys.find((key) => key.table_name === table).column_name;
+function tableSql(table) {
+  if (!metadata.has(table)) throw new Error('Unknown storage table');
+  return `[dbo].[${table}]`;
+}
+function columnSql(table, column) {
+  if (!metadata.get(table)?.has(column)) throw new Error('Unknown storage column');
+  return `[${column}]`;
+}
+function assertSchema(recordsets) {
+  const [columns, indexes, foreignKeys, checks, triggers, context] = recordsets;
+  const fail = () => { throw new AccessError('Database structure has changed or metadata access is incomplete. Admin writes require schema review.', 503); };
+  if (context?.[0]?.database_name !== contract.database || context[0].can_view_definition !== 1) fail();
+  for (const table of metadata.keys()) {
+    const expected = contract.columns.filter((c) => c.table_name === table);
+    const actual = columns.filter((c) => c.table_name === table);
+    if (expected.length !== actual.length || expected.some((c) => !actual.some((a) => Object.keys(c).every((key) => a[key] === c[key])))) fail();
+  }
+  const actualKeys = indexes.filter((i) => i.is_primary_key).map((i) => Object.fromEntries(['schema_name','table_name','column_name','key_ordinal'].map((key) => [key,i[key]])));
+  if (actualKeys.length !== contract.primaryKeys.length || contract.primaryKeys.some((key) => !actualKeys.some((actual) => JSON.stringify(actual) === JSON.stringify(key)))) fail();
+  if (foreignKeys.length !== contract.foreignKeys.length || contract.foreignKeys.some((fk) => !foreignKeys.some((actual) => Object.keys(fk).every((key) => actual[key] === fk[key])))) fail();
+  if (checks.some((c) => !c.is_disabled) || triggers.some((t) => !t.is_disabled)) fail();
+}
+function sqlError(error) {
+  if (error instanceof AccessError) return error;
+  if ([547,2601,2627].includes(error.number)) return new AccessError('The change conflicts with an existing record or historical reference. Nothing was saved.',409);
+  if (error.number === 1205) return new AccessError('Another update conflicted with this request. Please try again.',409);
+  return new AccessError('The database operation could not be completed. Nothing was saved.',503);
+}
+
+function createSqlWriteStore(connect = withConnection) {
+  return {
+    async transaction(work) {
+      return connect(async (pool, sql) => {
+        const transaction = new sql.Transaction(pool);
+        let completed = false;
+        transaction.on('rollback', () => { completed = true; });
+        await transaction.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);
+        try {
+          async function execute(text, parameters = {}) {
+            const request = new sql.Request(transaction);
+            for (const [key, value] of Object.entries(parameters)) {
+              request.input(key, typeof value === 'number' ? sql.Int : sql.NVarChar(sql.MAX), value);
+            }
+            return (await request.query(text)).recordsets;
+          }
+          const lock = await execute(`DECLARE @result int;
+            EXEC @result=sys.sp_getapplock @Resource=N'TIMETOCREDITAPP:admin-writes',@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=10000;
+            SELECT @result AS result;`);
+          if (lock[0][0].result < 0) throw new AccessError('Another administrator is saving. Please retry.',409);
+          assertSchema(await execute(SCHEMA_QUERY));
+          function whereClause(table, where, insensitive = false) {
+            const parameters = {};
+            const terms = Object.entries(where).map(([column,value], index) => {
+              const name = `where${index}`; parameters[name] = value;
+              return insensitive && typeof value === 'string' ? `LOWER(LTRIM(RTRIM(${columnSql(table,column)})))=LOWER(@${name})` : `${columnSql(table,column)}=@${name}`;
+            });
+            if (!terms.length) return { text: '1=1', parameters };
+            return { text: terms.join(' AND '), parameters };
+          }
+          async function validateStrings(table, values) {
+            for (const [column,value] of Object.entries(values)) {
+              const definition = metadata.get(table)?.get(column);
+              if (!definition || definition.is_identity || definition.is_computed) throw new Error('Invalid writable column');
+              if (typeof value === 'string' && definition.type_name === 'varchar') {
+                const [rows] = await execute('SELECT CONVERT(nvarchar(max),CONVERT(varchar(max),@value)) AS roundtrip,DATALENGTH(CONVERT(varchar(max),@value)) AS bytes;', { value });
+                if (rows[0].roundtrip !== value || rows[0].bytes > definition.max_length) throw new AccessError(`${column.replace(/_/g,' ')} exceeds the database length or character encoding.`,400);
+              }
+            }
+          }
+          const store = {
+            async select(table, where = {}, insensitive = false) {
+              const filter = whereClause(table,where,insensitive);
+              return (await execute(`SELECT * FROM ${tableSql(table)} WITH (UPDLOCK,HOLDLOCK) WHERE ${filter.text};`,filter.parameters))[0];
+            },
+            async insert(table, values) {
+              if (!writable.has(table) || table === 'Libraries') throw new Error('Table does not permit Admin inserts');
+              await validateStrings(table, values);
+              const entries = Object.entries(values);
+              const columns = entries.map(([column]) => columnSql(table,column)).join(',');
+              const parameters = Object.fromEntries(entries.map(([,value],index) => [`value${index}`,value]));
+              const [rows] = await execute(`INSERT INTO ${tableSql(table)} (${columns}) OUTPUT INSERTED.${columnSql(table,primaryKey(table))} AS id VALUES (${entries.map((_,i) => `@value${i}`).join(',')});`,parameters);
+              return rows[0].id;
+            },
+            async update(table, id, values) {
+              if (!['Persons','Libraries','Cities','Locations','Service_categories'].includes(table)) throw new Error('Table does not permit Admin updates');
+              if (table === 'Persons' && Object.keys(values).some((key) => !['first_name','last_name','username','email','phone','location_id','street','password'].includes(key))) throw new Error('Person role and identity updates are prohibited');
+              await validateStrings(table,values);
+              const entries = Object.entries(values);
+              const parameters = { id, ...Object.fromEntries(entries.map(([,value],i) => [`value${i}`,value])) };
+              await execute(`UPDATE ${tableSql(table)} SET ${entries.map(([column],i) => `${columnSql(table,column)}=@value${i}`).join(',')} WHERE ${columnSql(table,primaryKey(table))}=@id;`,parameters);
+            },
+            async remove(table,id) {
+              if (!['Operators','Volunteers_libraries','Libraryusers_libraries','Cities','Locations','Service_categories'].includes(table)) throw new Error('Deletion is prohibited for this table');
+              await execute(`DELETE FROM ${tableSql(table)} WHERE ${columnSql(table,primaryKey(table))}=@id;`,{id});
+            },
+            async referenced(table,id) {
+              for (const fk of contract.foreignKeys.filter((item) => item.target_table === table)) {
+                if ((await store.select(fk.source_table,{ [fk.source_column]: id })).length) return true;
+              }
+              return false;
+            },
+            async userRequestsAtLibrary(luid,libraryId) {
+              const [rows] = await execute(`SELECT TOP(1) r.request_id FROM dbo.Service_requests r WITH (UPDLOCK,HOLDLOCK)
+                LEFT JOIN dbo.Services s WITH (UPDLOCK,HOLDLOCK) ON s.service_id=r.service_id
+                LEFT JOIN dbo.Volunteers_libraries v WITH (UPDLOCK,HOLDLOCK) ON v.vlid=s.vlid
+                WHERE r.luid=@luid AND (v.library_id=@libraryId OR v.library_id IS NULL);`,{luid,libraryId});
+              return rows.length > 0;
+            },
+          };
+          const result = await work(store);
+          await transaction.commit(); completed = true;
+          return result;
+        } catch (error) {
+          if (!completed) { try { await transaction.rollback(); } catch { /* Preserve the original operation failure. */ } }
+          throw sqlError(error);
+        }
+      });
+    },
+  };
+}
+module.exports = { createSqlWriteStore, assertSchema };

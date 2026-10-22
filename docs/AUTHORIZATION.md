@@ -2,7 +2,7 @@
 
 ## Current identity resolution
 
-The session stores `personId` and a CSRF token, plus express-session's cookie metadata. No role, library membership, password, or password hash is trusted from the browser or cached in the session.
+The session stores `personId`, a CSRF token and a secret-keyed credential fingerprint, plus express-session's cookie metadata. No role, library membership, password, or password hash is trusted from the browser or cached in the session. Protected requests compare the credential fingerprint to the current database password hash; password changes invalidate previous sessions on their next protected request.
 
 Login checks `Persons.username` using a parameterized `VarChar(50)` query. Duplicate username matches are rejected. Password verification accepts bcrypt `$2a$`, `$2b$`, or `$2y$` hashes with cost 4–15; higher costs are rejected to bound server CPU use. Password input is limited to 72 UTF-8 bytes to avoid bcrypt's truncation ambiguity. Unknown usernames, wrong passwords, plaintext passwords, malformed hashes and unsupported hash costs all receive the same HTTP 401 response. No records or hashes are repaired automatically.
 
@@ -27,7 +27,7 @@ Dashboard HTML is outside the public static directory. All private responses use
 
 ## Rules for every future API
 
-No service, request, session, user-management or credit APIs exist in Phase 2. Do not add unprotected routes alongside the protected router in `backend/app.js`.
+Admin user/membership, assigned-library, shared-reference and profile writes now exist in Phase 3, behind the same protected router. Service/request/session/credit workflow writes are not implemented. See docs/ADMIN.md for the complete Admin transaction and shared-profile policies. Do not add unprotected routes alongside the protected router in `backend/app.js`.
 
 1. Register new APIs inside `protectedApi`, after `apiIdentity`. This reloads session-derived identity and valid membership; mutations additionally require the session's `X-CSRF-Token`.
 2. Apply `requireRole` where an operation is role-specific.
@@ -45,3 +45,5 @@ The tests exercise these helpers with isolated data for all four roles. They do 
 This phase is a single-process local university development app. The default express-session MemoryStore loses sessions on restart and is not a production store. Login rate limits are also process-local. Use a shared session store and distributed limiter before deploying multiple processes or a public service. No SQL-backed session store is used because this project must not create or change database records.
 
 The session cookie is HttpOnly, SameSite=Strict, expires after 30 minutes, and is Secure when NODE_ENV=production. Use HTTPS and an appropriate session store before production; the current loopback HTTP startup is for local development. Do not set trust proxy without an explicit trusted reverse-proxy configuration. SESSION_SECRET must be a random value of at least 32 characters and must not be committed. Restart after changing it; existing sessions become invalid.
+
+Admin writes recheck role/library authority inside SERIALIZABLE transactions using a transaction-owned application lock and a reviewed schema contract. Password changes rotate the current session/CSRF and return no hashes. Global Cities/Locations/Categories management is the explicit shared-reference exception; all other Admin operations remain scoped.

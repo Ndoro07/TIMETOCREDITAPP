@@ -125,7 +125,7 @@ function createAdminRepository({ query = runQuery, inspect = inspectSchema } = {
     let sessions = null;
     if (plan.available) sessions = (await query(`SELECT COUNT(*) AS total FROM (${plan.source}) scoped;`, { libraryId }))[0][0].total;
     return { counts: { ...results[0][0], online_sessions: sessions }, recentServices: results[1],
-      sessionAvailability: { available: plan.available, reason: plan.reason }, managementAvailable: false };
+      sessionAvailability: { available: plan.available, reason: plan.reason }, managementAvailable: true };
   }
   async function reports(libraryId) {
     const result = await query(`

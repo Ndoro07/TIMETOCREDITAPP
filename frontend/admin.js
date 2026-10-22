@@ -9,6 +9,9 @@ const state = new Map();
 let identity;
 let csrfToken;
 let generation = 0;
+let flashMessage = '';
+let editorRequest = 0;
+
 
 const pages = {
   dashboard: { title: 'Admin dashboard', description: 'An overview of learning, membership and activity at your library.' },
@@ -25,12 +28,20 @@ const pages = {
   reports: { title: 'Library reports', description: 'Library-scoped summaries based on current database records.' },
   profile: { title: 'My profile', description: 'Your account information and library assignment.' },
 };
+Object.assign(pages, {
+  'add-user': {title:'Add user',description:'Create an account and registration at your assigned library.',form:'user'},
+  'register-member': {title:'Register existing member',description:'Register a known Volunteer or Library User without changing their existing account.',form:'register'},
+  'manage-library': {title:'Manage library',description:'Update contact and location details for your assigned library.',form:'library'},
+  'edit-profile': {title:'Edit my profile',description:'Update your own account details. Your role and library assignment stay protected.',form:'profile'},
+  'change-password': {title:'Change password',description:'Verify your current password to choose a new one.',form:'password'},
+});
+for (const resource of ['cities','locations','categories']) pages['manage-'+resource]={...pages[resource],title:'Manage '+resource,resource,manage:true};
 const navigation = [
-  ['⌂','Dashboard',[['Dashboard','dashboard']]], ['♙','Users',[['Manage Users','users']]],
-  ['▥','Libraries',[['View Library','library']]], ['◎','Cities & Locations',[['View Cities','cities'],['View Locations','locations']]],
-  ['▦','Service Categories',[['View Categories','categories']]], ['≡','Services',[['View Services','services'],['View Service Requests','requests']]],
+  ['⌂','Dashboard',[['Dashboard','dashboard']]], ['♙','Users',[['Manage Users','users'],['Add User','add-user'],['Register Existing Member','register-member']]],
+  ['▥','Libraries',[['View Library','library'],['Manage Library','manage-library']]], ['◎','Cities & Locations',[['View Cities','cities'],['Manage Cities','manage-cities'],['View Locations','locations'],['Manage Locations','manage-locations']]],
+  ['▦','Service Categories',[['View Categories','categories'],['Manage Categories','manage-categories']]], ['≡','Services',[['View Services','services'],['View Service Requests','requests']]],
   ['◷','Online Sessions',[['View Sessions','sessions']]], ['↔','Time Credits',[['View Credit Balances','balances'],['View Transactions','transactions']]],
-  ['▤','Reports',[['Library Reports','reports']]], ['○','My Profile',[['View Profile','profile']]], ['↪','Logout',[['Logout','logout']]],
+  ['▤','Reports',[['Library Reports','reports']]], ['○','My Profile',[['View Profile','profile'],['Edit Profile','edit-profile'],['Change Password','change-password']]], ['↪','Logout',[['Logout','logout']]],
 ];
 function element(tag, text, className) {
   const item = document.createElement(tag);
@@ -53,6 +64,8 @@ document.addEventListener('click', (event) => {
 });
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !sidebar.hidden) setNavigation(false, true); });
 document.querySelector('#close-dialog').addEventListener('click', () => dialog.close());
+dialog.addEventListener('close', () => { if (!dialog.open) document.querySelector('#record-details').replaceChildren(); });
+dialog.addEventListener('cancel', (event) => { if (dialog.dataset.busy === 'true') event.preventDefault(); });
 
 for (const [icon, group, links] of navigation) {
   const details = element('details');
@@ -71,11 +84,12 @@ for (const [icon, group, links] of navigation) {
   document.querySelector('#navigation').append(details);
 }
 function currentPage() { return location.hash.slice(1) || 'dashboard'; }
-async function api(route) {
-  const response = await fetch(`/api/admin/${route}`);
+async function api(route, method = 'GET', body) {
+  const response = await fetch(`/api/admin/${route}`, { method, headers: method === 'GET' ? {} : {'Content-Type':'application/json','X-CSRF-Token':csrfToken}, body: body === undefined ? undefined : JSON.stringify(body) });
   if (response.status === 401) { location.assign('/login'); throw new Error('Your session has ended. Please log in.'); }
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || 'The requested information is unavailable.');
+  if (data.csrfToken) csrfToken = data.csrfToken;
   return data;
 }
 function detailGrid(record) {
@@ -85,13 +99,13 @@ function detailGrid(record) {
   }
   return list;
 }
-function table(rows, columns, onView) {
+function table(rows, columns, onView, rowActions) {
   const scroll = element('div', undefined, 'table-scroll');
   scroll.tabIndex = 0; scroll.setAttribute('role', 'region'); scroll.setAttribute('aria-label', 'Data table');
   const grid = element('table');
   const head = element('thead'); const heading = element('tr');
   for (const column of columns) { const cell = element('th', label(column)); cell.scope = 'col'; heading.append(cell); }
-  if (onView) { const cell = element('th', 'Actions'); cell.scope = 'col'; heading.append(cell); }
+  if (onView || rowActions) { const cell = element('th', 'Actions'); cell.scope = 'col'; heading.append(cell); }
   head.append(heading); grid.append(head);
   const body = element('tbody');
   for (const row of rows) {
@@ -103,15 +117,17 @@ function table(rows, columns, onView) {
       } else td.textContent = display(row[column]);
       tr.append(td);
     }
-    if (onView) {
-      const td = element('td'); const button = element('button', 'View', 'text-button');
+    if (onView || rowActions) {
+      const td = element('td'); td.className='row-actions'; const button = element('button', 'View', 'text-button');
       button.setAttribute('aria-label', `View record ${row.id}`);
       button.addEventListener('click', async () => {
         button.disabled = true;
         try { await onView(row); } catch (error) { notification.textContent = error.message; }
         finally { button.disabled = false; }
       });
-      td.append(button); tr.append(td);
+      if (onView) td.append(button);
+      if (rowActions) rowActions(td,row);
+      tr.append(td);
     }
     body.append(tr);
   }
@@ -132,8 +148,8 @@ function filters(page, options) {
   const fieldLabel = element('label', 'Search'); fieldLabel.htmlFor = 'search';
   const input = element('input'); input.id = 'search'; input.name = 'search'; input.type = 'search'; input.maxLength = 100; input.value = options.search || ''; input.placeholder = `Search ${pages[page].title.toLowerCase()}…`;
   search.append(fieldLabel, input); form.append(search);
-  if (['users','balances'].includes(page)) addSelect(form, 'Roles', 'role', ['Library User','Volunteer','Operator'].filter((role) => page !== 'balances' || role !== 'Operator'), options.role);
-  if (['services','requests','sessions','transactions'].includes(page)) {
+  if (['users','balances'].includes(pages[page].resource || page)) addSelect(form, 'Roles', 'role', ['Library User','Volunteer','Operator'].filter((role) => page !== 'balances' || role !== 'Operator'), options.role);
+  if (['services','requests','sessions','transactions'].includes(pages[page].resource || page)) {
     const field = element('div'); const statusLabel = element('label', 'Status name'); statusLabel.htmlFor = 'status';
     const status = element('input'); status.id = 'status'; status.name = 'status'; status.placeholder = 'Any status'; status.maxLength = 100; status.value = options.status || '';
     field.append(statusLabel, status); form.append(field);
@@ -152,7 +168,8 @@ function filters(page, options) {
 async function renderList(page, run) {
   const options = state.get(page) || { page: 1 };
   const params = new URLSearchParams(Object.entries(options).filter(([,value]) => value !== ''));
-  const data = await api(`${page}?${params}`);
+  const resource=pages[page].resource || page;
+  const data = await api(`${resource}?${params}`);
   if (run !== generation) return;
   content.replaceChildren();
   if (pages[page].global) content.append(info('Global reference data — these records are shared by every library.'));
@@ -160,12 +177,12 @@ async function renderList(page, run) {
   const box = panel(pages[page].title); box.append(filters(page, options));
   if (!data.rows.length) box.append(element('p', options.search || options.status || options.role ? 'No records match these filters.' : 'No records to display.', 'empty'));
   else box.append(table(page === 'users' ? data.rows.map((row) => ({ ...row, library: identity.libraries[0].library_name })) : data.rows, pages[page].columns, pages[page].detail ? async (row) => {
-    const detail = await api(`${page}/${row.id}`);
+    const detail = await api(`${resource}/${row.id}`);
     document.querySelector('#dialog-title').textContent = `${pages[page].title} · record ${row.id}`;
     const details = document.querySelector('#record-details'); details.replaceChildren();
-    if (page === 'users') details.append(info(detail.record.library_count > 1 ? 'This person belongs to multiple libraries. Global personal details must not be silently changed by one library.' : 'Account editing is unavailable until database configuration review is complete.'));
+    if (page === 'users') details.append(info(detail.record.library_count > 1 ? 'This person belongs to multiple libraries. Global personal details must not be silently changed by one library.' : 'Only this library’s membership can be removed; global account records and history are preserved.'));
     details.append(detailGrid(detail.record)); dialog.showModal();
-  } : null));
+  } : null, page === 'users' || pages[page].manage ? (td,row) => managementActions(td,resource,row) : null));
   const pagination = element('div', undefined, 'pagination');
   pagination.append(element('span', `${data.total} record${data.total === 1 ? '' : 's'} · page ${data.page} of ${Math.max(1, Math.ceil(data.total / data.pageSize))}`));
   const controls = element('div');
@@ -231,15 +248,17 @@ async function render() {
   document.querySelector('#breadcrumb-page').textContent = definition.title;
   document.querySelector('#page-description').textContent = definition.description;
   document.querySelector('#scope').textContent = definition.global ? 'Global · shared by all libraries' : identity.libraries[0].library_name;
-  document.querySelector('#page-actions').replaceChildren(); notification.textContent = '';
+  document.querySelector('#page-actions').replaceChildren(); notification.textContent = flashMessage; notification.className = flashMessage ? 'success' : ''; flashMessage='';
   content.setAttribute('aria-busy','true'); content.replaceChildren(element('p','Loading records…','loading')); title.focus({ preventScroll: true });
   try {
-    if (page === 'dashboard') await renderDashboard(run);
+    if (definition.form) await renderFormPage(page,run);
+    else if (page === 'dashboard') await renderDashboard(run);
     else if (page === 'reports') await renderReports(run);
     else if (page === 'library' || page === 'profile') {
       const data = await api(page); if (run !== generation) return;
       const box = panel(definition.title); box.append(detailGrid(data)); content.replaceChildren(box);
     } else await renderList(page, run);
+    if (run === generation) pageActions(page);
   } catch (error) {
     if (run !== generation) return;
     notification.textContent = error.message;
@@ -268,3 +287,124 @@ window.addEventListener('hashchange', render);
     await render();
   } catch (error) { notification.textContent = error.message; content.replaceChildren(); content.setAttribute('aria-busy','false'); }
 })();
+
+function action(text,callback,className='secondary') {
+  const button=element('button',text,className);button.type='button';button.addEventListener('click',callback);return button;
+}
+function pageActions(page) {
+  const target=document.querySelector('#page-actions');
+  const link=(text,destination)=>{const item=element('a',text,'button');item.href='#'+destination;target.append(item);};
+  if(page==='users'){link('Add user','add-user');link('Register existing member','register-member');}
+  if(['cities','locations','categories'].includes(page))link('Manage',`manage-${page}`);
+  if(pages[page].manage)target.append(action('Add '+({cities:'city',locations:'location',categories:'category'}[pages[page].resource]),()=>openEditor(pages[page].resource)));
+  if(page==='library')link('Edit library','manage-library');
+  if(page==='profile'){link('Edit profile','edit-profile');link('Change password','change-password');}
+}
+async function refreshSession() {
+  const response=await fetch('/api/session');const data=await response.json();
+  if(!response.ok||!data.user){location.assign('/login');throw new Error('Please log in again.');}
+  identity=data.user;csrfToken=data.csrfToken;document.querySelector('#sidebar-library').textContent=identity.libraries[0].library_name;
+}
+async function saved(message,destination) {
+  if(dialog.open)dialog.close();
+  await refreshSession();flashMessage=message;
+  if(destination&&destination!==currentPage())location.hash=destination;
+  else await render();
+}
+async function optionsFor(resource) {
+  const rows=[];let page=1;
+  while(true){const data=await api(`${resource}?page=${page}&pageSize=100`);rows.push(...data.rows);if(rows.length>=data.total)break;if(!data.rows.length)throw new Error('Reference options could not be loaded.');page++;}
+  return rows.map((row)=>({value:row.id,label:resource==='cities'?row.city_name:`${row.location_name} — ${row.city_name || 'No city'}`}));
+}
+const personalFields=[
+  {name:'first_name',label:'First name',max:100},{name:'last_name',label:'Last name',max:100},
+  {name:'username',label:'Username',max:50},{name:'email',label:'Email',type:'email',max:100},
+  {name:'phone',label:'Phone',type:'tel',max:15},{name:'location_id',label:'Location',lookup:'locations'},
+  {name:'street',label:'Street',max:50},
+];
+const passwordFields=[{name:'password',label:'New password',type:'password',min:12,max:72,hint:'At least 12 characters, including a letter and a number. Maximum 72 UTF-8 bytes.'},{name:'confirm_password',label:'Confirm password',type:'password',min:12,max:72}];
+async function buildForm(fields,values,onSubmit,onCancel,{global=false,warning}={}) {
+  const form=element('form',undefined,'editor-form');
+  if(global)form.append(info('Shared reference data: changes affect every library.'));
+  if(warning)form.append(info(warning));
+  const grid=element('div',undefined,'form-grid');
+  for(const field of fields){
+    const wrapper=element('div');const caption=element('label',field.label);const fieldId='edit-'+field.name;caption.htmlFor=fieldId;
+    let input;
+    if(field.lookup||field.choices){input=element('select');input.add(new Option('Choose '+field.label.toLowerCase(),''));for(const option of(field.choices||await optionsFor(field.lookup)))input.add(new Option(option.label,option.value));}
+    else if(field.type==='textarea')input=element('textarea');
+    else {input=element('input');input.type=field.type||'text';}
+    input.id=fieldId;input.name=field.name;input.required=!field.optional;
+    if(field.max)input.maxLength=field.max;if(field.min)input.minLength=field.min;
+    if(field.type==='password')input.autocomplete=field.name==='current_password'?'current-password':'new-password';
+    if(field.type==='checkbox'){input.required=true;input.checked=false;}else input.value=values[field.name]??'';
+    wrapper.append(caption,input);if(field.hint)wrapper.append(element('p',field.hint,'field-hint'));grid.append(wrapper);
+  }
+  form.append(grid);
+  const error=element('p',undefined,'form-error');error.setAttribute('role','alert');error.tabIndex=-1;
+  const controls=element('div',undefined,'form-actions');const save=element('button','Save');save.type='submit';
+  const cancel=action('Cancel',onCancel);controls.append(cancel,save);form.append(error,controls);
+  form.addEventListener('submit',async(event)=>{
+    event.preventDefault();if(!form.reportValidity())return;
+    const data=Object.fromEntries(new FormData(form));
+    for(const field of fields){if(field.lookup)data[field.name]=Number(data[field.name]);if(field.type==='checkbox')data[field.name]=form.elements[field.name].checked;}
+    if(data.password!==undefined&&data.password!==data.confirm_password){error.textContent='Passwords do not match.';return;}
+    save.disabled=true;cancel.disabled=true;error.textContent='';
+    if (dialog.contains(form)) { dialog.dataset.busy='true'; document.querySelector('#close-dialog').disabled=true; }
+    try{await onSubmit(data);}catch(failure){error.textContent=failure.message;error.focus();}finally{save.disabled=false;cancel.disabled=false;dialog.dataset.busy='false';document.querySelector('#close-dialog').disabled=false;}
+  });
+  return form;
+}
+async function renderFormPage(page,run) {
+  let fields,values={},endpoint,method='PUT',destination;
+  if(page==='add-user'){
+    fields=[...personalFields,{name:'role',label:'Role',choices:['Library User','Volunteer','Operator'].map((role)=>({value:role,label:role}))},...passwordFields];endpoint='users';method='POST';destination='users';
+  }else if(page==='register-member'){
+    fields=[{name:'username',label:'Exact existing username',max:50},{name:'email',label:'Confirmed account email',type:'email',max:100},{name:'role',label:'Membership role',choices:['Library User','Volunteer'].map((role)=>({value:role,label:role}))},{name:'confirmed',label:'I have confirmed these identity details with the member',type:'checkbox'}];endpoint='users/register';method='POST';destination='users';
+  }else if(page==='manage-library'){
+    values=await api('library');fields=[{name:'library_name',label:'Library name',max:100},{name:'contact_no',label:'Contact number',type:'tel',max:10},{name:'email',label:'Email',type:'email',max:50},{name:'street',label:'Street',max:50},{name:'location_id',label:'Location',lookup:'locations'}];endpoint='library';destination='library';
+  }else if(page==='edit-profile'){
+    values=await api('profile');fields=personalFields;endpoint='profile';destination='profile';
+  }else{
+    fields=[{name:'current_password',label:'Current password',type:'password',max:72},...passwordFields];endpoint='profile/password';method='POST';destination='profile';
+  }
+  const form=await buildForm(fields,values,async(data)=>{
+    const result=await api(endpoint,method,data);
+    await saved(result.message||`Saved successfully${result.membership_no?' · '+result.membership_no:''}.`,destination);
+  },()=>{location.hash=destination;},{warning:page==='register-member'?'Use details the member has supplied. There is no global directory search. Existing accounts, passwords and other-library balances will be preserved.':undefined});
+  if(run!==generation)return;
+  const box=panel(pages[page].title);box.append(form);content.replaceChildren(box);
+}
+async function openEditor(resource,row) {
+  const request=++editorRequest, requestedPage=currentPage();
+  try{
+    let values=row?(await api(`${resource}/${row.id}`)).record:{};
+    if(resource==='users'&&values.library_count!==1)throw new Error('Shared profiles cannot be edited by one library.');
+    let fields=personalFields;
+    if(resource==='cities')fields=[{name:'city_name',label:'City name',max:50}];
+    if(resource==='locations')fields=[{name:'location_name',label:'Location name',max:50},{name:'city_id',label:'City',lookup:'cities'}];
+    if(resource==='categories')fields=[{name:'category_name',label:'Category name',max:155},{name:'description',label:'Description',type:'textarea',max:1050,optional:true}];
+    const form=await buildForm(fields,values,async(data)=>{
+      await api(resource+(row?'/'+row.id:''),row?'PUT':'POST',data);await saved('Changes saved successfully.');
+    },()=>dialog.close(),{global:resource!=='users'});
+    if(request!==editorRequest || requestedPage!==currentPage())return;
+    document.querySelector('#dialog-title').textContent=(row?'Edit ':'Add ')+(resource==='users'?'user':resource==='cities'?'city':resource==='locations'?'location':'category');
+    document.querySelector('#record-details').replaceChildren(form);dialog.showModal();
+  }catch(error){notification.textContent=error.message;notification.className='';}
+}
+function confirmRemoval(resource,row) {
+  document.querySelector('#dialog-title').textContent=resource==='users'?'Remove user from library?':'Delete shared record?';
+  const details=document.querySelector('#record-details');details.replaceChildren();
+  details.append(info(resource==='users'?'Only this library’s membership or Operator assignment will be removed. Global person records, other registrations, credits and historical records are preserved. Referenced or nonzero-balance memberships cannot be removed.':'This shared reference is used across all libraries. Deletion is permitted only if no records reference it.'));
+  const error=element('p',undefined,'form-error');error.setAttribute('role','alert');error.tabIndex=-1;
+  const controls=element('div',undefined,'form-actions');const cancel=action('Cancel',()=>dialog.close());
+  const confirm=action(resource==='users'?'Remove from library':'Delete',async()=>{
+    confirm.disabled=true;cancel.disabled=true;dialog.dataset.busy='true';document.querySelector('#close-dialog').disabled=true;
+    try{const result=await api(`${resource}/${row.id}`,'DELETE');await saved(result.message||'Record deleted.');}
+    catch(failure){error.textContent=failure.message;}finally{confirm.disabled=false;cancel.disabled=false;dialog.dataset.busy='false';document.querySelector('#close-dialog').disabled=false;}
+  },'danger');controls.append(cancel,confirm);details.append(error,controls);dialog.showModal();
+}
+function managementActions(cell,resource,row) {
+  if(resource!=='users'||row.library_count===1)cell.append(action('Edit',()=>openEditor(resource,row),'text-button'));
+  cell.append(action(resource==='users'?'Remove':'Delete',()=>confirmRemoval(resource,row),'text-button danger-text'));
+}

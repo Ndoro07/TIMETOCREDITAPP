@@ -97,9 +97,9 @@ test('balances and reports do not expose unrelated-library balances; CSV export 
   const text = await csv.text(); assert.match(text, /'=HYPERLINK/); assert(!text.includes('1000'));
   assert.equal((await c.request('/api/admin/reports.csv?libraryId=2')).status, 403);
 });
-test('unverified writes are unavailable and CSRF checks still run first', async (t) => {
+test('unsupported workflow writes stay unavailable and CSRF checks still run first', async (t) => {
   const c = await client(t); await c.login();
-  for (const [method, path] of [['POST','users'],['POST','users/register'],['DELETE','users/10'],['PATCH','library'],['POST','cities'],['PATCH','locations/1'],['DELETE','categories/1'],['POST','profile/password'],['PATCH','services/1'],['POST','transactions']]) {
+  for (const [method, path] of [['PATCH','library'],['PATCH','locations/1'],['PATCH','services/1'],['POST','transactions'],['POST','sessions']]) {
     assert.equal((await c.request('/api/admin/' + path, method, { libraryId: 2 }, 'wrong')).status, 403);
     const result = await c.request('/api/admin/' + path, method, { libraryId: 2 });
     assert.equal(result.status, 405); assert.match((await result.json()).error, /No data has changed/);

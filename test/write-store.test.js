@@ -1,0 +1,37 @@
+const{test}=require('node:test');const assert=require('node:assert/strict');const contract=require('../backend/database/admin-schema.json');
+const{createSqlWriteStore,assertSchema}=require('../backend/admin/write-store');
+function metadata(){return[structuredClone(contract.columns),contract.primaryKeys.map((k)=>({...k,is_primary_key:true})),structuredClone(contract.foreignKeys),[],[],[{database_name:'TIMETOCREDITDB',can_view_definition:1}]];}
+test('write guard accepts the reviewed schema and rejects drift, incomplete visibility, triggers and changed FKs',()=>{
+ assert.doesNotThrow(()=>assertSchema(metadata()));
+ for(const mutate of[(m)=>m[0].pop(),(m)=>m[2][0].delete_action='CASCADE',(m)=>m[4].push({is_disabled:false}),(m)=>m[5][0].can_view_definition=0]){const m=metadata();mutate(m);assert.throws(()=>assertSchema(m),/schema review/);}
+});
+function fakeConnection({failInsert=false,encodingFailure=false}={}){
+ const log=[];let transaction;
+ const sql={ISOLATION_LEVEL:{SERIALIZABLE:'serializable'},Int:'int',MAX:'max',NVarChar:(length)=>'nvarchar:'+length};
+ sql.Transaction=class{constructor(){transaction=this;}on(){}async begin(level){log.push(['begin',level]);}async commit(){log.push(['commit']);}async rollback(){log.push(['rollback']);}};
+ sql.Request=class{constructor(tx){assert.equal(tx,transaction);this.parameters={};}input(name,type,value){this.parameters[name]=value;return this;}async query(text){log.push(['query',text,this.parameters]);
+  if(text.includes('sp_getapplock'))return{recordsets:[[{result:0}]]};
+  if(text.includes('sys.columns'))return{recordsets:metadata()};
+  if(text.includes('AS roundtrip'))return{recordsets:[[{roundtrip:encodingFailure?'?':this.parameters.value,bytes:this.parameters.value.length}]]};
+  if(text.startsWith('INSERT')){if(failInsert)throw Object.assign(new Error('private sql detail'),{number:547});return{recordsets:[[{id:123}]]};}
+  return{recordsets:[[]]};
+ }};return{log,connect:async(work)=>work({},sql)};
+}
+test('SQL transaction uses parameterized values, a transaction-owned application lock and identity OUTPUT',async()=>{
+ const f=fakeConnection(),store=createSqlWriteStore(f.connect);const id=await store.transaction((tx)=>tx.insert('Cities',{city_name:"Example'; --"}));assert.equal(id,123);
+ assert.deepEqual(f.log[0],['begin','serializable']);assert.deepEqual(f.log.at(-1),['commit']);const insert=f.log.find((r)=>r[0]==='query'&&r[1].startsWith('INSERT'));
+ assert.match(insert[1],/OUTPUT INSERTED\.\[city_id\]/);assert(!insert[1].includes("Example'"));assert.equal(insert[2].value0,"Example'; --");
+ assert(f.log.some((r)=>r[1]?.includes("@LockOwner='Transaction'")));
+});
+test('SQL mutation failure rolls back and returns a safe constraint error',async()=>{
+ const f=fakeConnection({failInsert:true}),store=createSqlWriteStore(f.connect);await assert.rejects(store.transaction((tx)=>tx.insert('Cities',{city_name:'Example'})),/historical reference/);assert.deepEqual(f.log.at(-1),['rollback']);assert(!f.log.some((r)=>r[0]==='commit'));
+});
+test('unrepresentable varchar input is rejected and rolled back before INSERT',async()=>{
+ const f=fakeConnection({encodingFailure:true}),store=createSqlWriteStore(f.connect);await assert.rejects(store.transaction((tx)=>tx.insert('Cities',{city_name:'Unicode name'})),/character encoding/);assert(!f.log.some((r)=>r[1]?.startsWith('INSERT')));assert.deepEqual(f.log.at(-1),['rollback']);
+});
+
+test('SQL storage prohibits global-person deletion, library creation and credit/role edits',async()=>{
+ for(const work of[(tx)=>tx.remove('Persons',5),(tx)=>tx.insert('Libraries',{library_name:'Not allowed'}),(tx)=>tx.update('Volunteers_libraries',1,{credit_balance:99}),(tx)=>tx.update('Persons',5,{role:'Operator'})]){
+  const f=fakeConnection();await assert.rejects(createSqlWriteStore(f.connect).transaction(work),/Nothing was saved/);assert(!f.log.some((r)=>/^\s*(INSERT|UPDATE|DELETE)\b/.test(r[1])));assert.deepEqual(f.log.at(-1),['rollback']);
+ }
+});
