@@ -1,17 +1,17 @@
 const{test}=require('node:test');const assert=require('node:assert/strict');const contract=require('../backend/database/admin-schema.json');
 const{createSqlWriteStore,assertSchema}=require('../backend/admin/write-store');
-function metadata(){return[structuredClone(contract.columns),contract.primaryKeys.map((k)=>({...k,is_primary_key:true})),structuredClone(contract.foreignKeys),[],[],[{database_name:'TIMETOCREDITDB',can_view_definition:1}]];}
+function metadata(){return[structuredClone(contract.columns).map((column)=>({...column,collation_name:column.type_name==='varchar'?'SQL_Latin1_General_CP1_CI_AS':null})),contract.primaryKeys.map((k)=>({...k,is_primary_key:true})),structuredClone(contract.foreignKeys),[],[],[{database_name:'TIMETOCREDITDB',can_view_definition:1}]];}
 test('write guard accepts the reviewed schema and rejects drift, incomplete visibility, triggers and changed FKs',()=>{
  assert.doesNotThrow(()=>assertSchema(metadata()));
  for(const mutate of[(m)=>m[0].pop(),(m)=>m[2][0].delete_action='CASCADE',(m)=>m[4].push({is_disabled:false}),(m)=>m[5][0].can_view_definition=0]){const m=metadata();mutate(m);assert.throws(()=>assertSchema(m),/schema review/);}
 });
-function fakeConnection({failInsert=false,encodingFailure=false}={}){
+function fakeConnection({failInsert=false,encodingFailure=false,invalidCollation=false}={}){
  const log=[];let transaction;
  const sql={ISOLATION_LEVEL:{SERIALIZABLE:'serializable'},Int:'int',MAX:'max',NVarChar:(length)=>'nvarchar:'+length};
  sql.Transaction=class{constructor(){transaction=this;}on(){}async begin(level){log.push(['begin',level]);}async commit(){log.push(['commit']);}async rollback(){log.push(['rollback']);}};
  sql.Request=class{constructor(tx){assert.equal(tx,transaction);this.parameters={};}input(name,type,value){this.parameters[name]=value;return this;}async query(text){log.push(['query',text,this.parameters]);
   if(text.includes('sp_getapplock'))return{recordsets:[[{result:0}]]};
-  if(text.includes('sys.columns'))return{recordsets:metadata()};
+  if(text.includes('sys.columns')){const result=metadata();if(invalidCollation)for(const column of result[0])column.collation_name='invalid;SQL';return{recordsets:result};}
   if(text.includes('AS roundtrip'))return{recordsets:[[{roundtrip:encodingFailure?'?':this.parameters.value,bytes:this.parameters.value.length}]]};
   if(text.startsWith('INSERT')){if(failInsert)throw Object.assign(new Error('private sql detail'),{number:547});return{recordsets:[[{id:123}]]};}
   return{recordsets:[[]]};
@@ -34,4 +34,9 @@ test('SQL storage prohibits global-person deletion, library creation and credit/
  for(const work of[(tx)=>tx.remove('Persons',5),(tx)=>tx.insert('Libraries',{library_name:'Not allowed'}),(tx)=>tx.update('Volunteers_libraries',1,{credit_balance:99}),(tx)=>tx.update('Persons',5,{role:'Operator'})]){
   const f=fakeConnection();await assert.rejects(createSqlWriteStore(f.connect).transaction(work),/Nothing was saved/);assert(!f.log.some((r)=>/^\s*(INSERT|UPDATE|DELETE)\b/.test(r[1])));assert.deepEqual(f.log.at(-1),['rollback']);
  }
+});
+
+test('varchar conversion uses validated target-column collation metadata',async()=>{
+ const f=fakeConnection();await createSqlWriteStore(f.connect).transaction((tx)=>tx.insert('Cities',{city_name:'Example'}));assert(f.log.some((r)=>r[1]?.includes('@value COLLATE SQL_Latin1_General_CP1_CI_AS')));
+ const invalid=fakeConnection({invalidCollation:true});await assert.rejects(createSqlWriteStore(invalid.connect).transaction((tx)=>tx.insert('Cities',{city_name:'Example'})),/encoding metadata/);assert(!invalid.log.some((r)=>r[1]?.startsWith('INSERT')));
 });

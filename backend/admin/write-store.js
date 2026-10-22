@@ -59,7 +59,9 @@ function createSqlWriteStore(connect = withConnection) {
             EXEC @result=sys.sp_getapplock @Resource=N'TIMETOCREDITAPP:admin-writes',@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=10000;
             SELECT @result AS result;`);
           if (lock[0][0].result < 0) throw new AccessError('Another administrator is saving. Please retry.',409);
-          assertSchema(await execute(SCHEMA_QUERY));
+          const observed = await execute(SCHEMA_QUERY);
+          assertSchema(observed);
+          const collations = new Map(observed[0].map((column) => [`${column.table_name}.${column.column_name}`,column.collation_name]));
           function whereClause(table, where, insensitive = false) {
             const parameters = {};
             const terms = Object.entries(where).map(([column,value], index) => {
@@ -74,7 +76,9 @@ function createSqlWriteStore(connect = withConnection) {
               const definition = metadata.get(table)?.get(column);
               if (!definition || definition.is_identity || definition.is_computed) throw new Error('Invalid writable column');
               if (typeof value === 'string' && definition.type_name === 'varchar') {
-                const [rows] = await execute('SELECT CONVERT(nvarchar(max),CONVERT(varchar(max),@value)) AS roundtrip,DATALENGTH(CONVERT(varchar(max),@value)) AS bytes;', { value });
+                const collation = collations.get(`${table}.${column}`);
+                if (typeof collation !== 'string' || !/^[A-Za-z0-9_]+$/.test(collation)) throw new AccessError('Column encoding metadata requires review before saving.',503);
+                const [rows] = await execute(`SELECT CONVERT(nvarchar(max),CONVERT(varchar(max),@value COLLATE ${collation})) AS roundtrip,DATALENGTH(CONVERT(varchar(max),@value COLLATE ${collation})) AS bytes;`, { value });
                 if (rows[0].roundtrip !== value || rows[0].bytes > definition.max_length) throw new AccessError(`${column.replace(/_/g,' ')} exceeds the database length or character encoding.`,400);
               }
             }

@@ -29,7 +29,7 @@ The reviewed structural contract is in `backend/database/admin-schema.json`; it 
 - Existing foreign keys are enabled/trusted and use NO_ACTION. There are no check constraints or triggers in the supplied report.
 - Only primary-key uniqueness exists. Usernames, membership pairs/numbers and reference names have no database unique constraints.
 - Most non-key columns permit NULL. The app deliberately requires meaningful identity/contact/location inputs for new accounts and edits instead of silently creating incomplete data.
-- Text is varchar with fixed lengths. The SQL adapter checks database-code-page round trips and byte length before storing strings; unsupported characters are rejected rather than replaced/truncated. Library contact numbers are limited to 10 characters, email to 50 and street to 50. Person phone allows 15; category name 155 and description 1050.
+- Text is varchar with fixed lengths. The SQL adapter checks target-column collation/code-page round trips and byte length before storing strings; unsupported characters are rejected rather than replaced/truncated. Library contact numbers are limited to 10 characters, email to 50 and street to 50. Person phone allows 15; category name 155 and description 1050.
 
 Before each write transaction, a metadata guard checks database identity, full metadata visibility, column definitions, primary keys, foreign keys, and enabled checks/triggers against the reviewed contract. Structural drift or missing metadata access blocks writes with HTTP 503. No automatic schema correction is performed.
 

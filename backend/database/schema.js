@@ -2,7 +2,7 @@ const { withConnection } = require('./connection');
 
 const SCHEMA_QUERY = `
 SELECT s.name AS schema_name, t.name AS table_name, c.name AS column_name,
-  ty.name AS type_name, c.max_length, c.precision, c.scale, c.is_nullable,
+  ty.name AS type_name, c.collation_name, c.max_length, c.precision, c.scale, c.is_nullable,
   c.is_identity, c.is_computed, dc.name AS default_constraint, CASE WHEN c.default_object_id=0 THEN 0 ELSE 1 END AS has_default
 FROM sys.tables t JOIN sys.schemas s ON s.schema_id=t.schema_id
 JOIN sys.columns c ON c.object_id=t.object_id JOIN sys.types ty ON ty.user_type_id=c.user_type_id
