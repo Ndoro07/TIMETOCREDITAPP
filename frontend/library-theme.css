@@ -1,0 +1,9 @@
+:root {
+  --navy: #142c50;
+  --cream: #f7f3eb;
+  --surface: #fffdf8;
+  --gold: #b69a63;
+  --gold-ink: #725d35;
+  --header-height: 80px;
+}
+.library-logo { width: 38px; height: 38px; vertical-align: middle; }

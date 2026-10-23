@@ -1,11 +1,11 @@
 # Library Learning Services and Credits System
 
-INF3 university project, Phase 2: username/password login, server-side sessions, four protected role dashboards, and mandatory library membership checks. Phase 1's homepage and read-only `/test-db` endpoint are preserved. No service management, requests, educational-session scheduling, credit management, user creation or database migrations are implemented.
+INF3 university project with session-based authentication, mandatory library membership and the Phase 3 Admin management module. Includes authorized user/membership management, assigned-library editing, shared-reference CRUD, own-profile/password changes, scoped oversight and CSV reports. No database migrations are run. See [Admin functionality, policies and limitations](docs/ADMIN.md).
 
 ## Windows setup (VS Code / PowerShell)
 
 1. Install Node.js 24 LTS (Node 22 or later supported), Git, and Microsoft ODBC Driver 18 for SQL Server. Use matching 64-bit Node and ODBC installations. The native msnodesqlv8 dependency may require Visual Studio C++ Build Tools if a prebuilt binary is unavailable.
-2. Clone the repository, check out `phase-2-authentication`, and open its folder in VS Code.
+2. Clone the repository, check out `phase-3-admin`, and open its folder in VS Code.
 3. Run `npm ci`. If you do not already have `.env`, run `Copy-Item .env.example .env`. Preserve any existing settings.
 4. Configure `.env`:
 
@@ -27,7 +27,7 @@ INF3 university project, Phase 2: username/password login, server-side sessions,
    ```
 
    The server requires at least 32 characters and refuses to start without this setting. Never use a sample secret. Windows Authentication uses the account running Node, not SQL credentials.
-5. Ensure the existing SQL Server Express service is running and your Windows account already has read access to the relevant `TIMETOCREDITDB` tables. Do not change records to make a test pass.
+5. Ensure the existing SQL Server Express service is running and your Windows account already has read access to the relevant `TIMETOCREDITDB` tables. Authorized management also needs the intended write permissions, full metadata visibility and application-lock access described in docs/ADMIN.md. Do not change records to make a test pass.
 6. Run `npm start`, or `npm run dev` for automatic restart on backend file changes. Open `http://127.0.0.1:3000` locally, then select the login link. Sign in using an existing **username**, not email, and its existing bcrypt password.
 7. To verify the actual connection independently, open `http://127.0.0.1:3000/test-db` or run:
 
@@ -41,16 +41,24 @@ INF3 university project, Phase 2: username/password login, server-side sessions,
 
 `DB_TRUST_SERVER_CERTIFICATE=true` is for local SQL Express with a self-signed certificate. Use `false` with a properly trusted certificate. Encryption stays enabled. `.env` and `node_modules` are ignored by Git. The cloud can start the homepage and login page with a local SESSION_SECRET, even without database settings; login and `/test-db` then report unavailable.
 
+## Phase 3 Admin module
+
+The navy, cream and muted-gold Admin workspace has a responsive hamburger sidebar that closes after selection, outside click or Escape. The sidebar scrollbar is hidden while wheel, keyboard and touch scrolling remain enabled; Logout stays in the header. Services and Service Requests are available between Service Categories and Online Sessions. Use Manage Users/Add User/Register Existing Member, the assigned-library form, shared-reference View/Manage pages and own-profile/password forms. Saves refresh the current view; removals use confirmation dialogs and preserve history. Backend authorization uses the current session's assigned library.
+
+The supplied schema metadata is captured as a structural contract. Every write transaction verifies that contract, rechecks Admin authority and uses serialized duplicate/dependency checks. Global person records, other-library memberships and credits are never deleted as part of membership removal. Shared profiles cannot be silently edited by one library. Cities, Locations and Categories are explicitly global.
+
+The actual schema has no Sessions_meetings table or session-to-service/request relationship, so library-scoped session data/counts remain unavailable. No relationship is invented. Services, requests, credits and transactions remain read-only oversight. See [docs/ADMIN.md](docs/ADMIN.md) for the full operation matrix and exact Windows/test procedure.
+
 ## Authentication and library access
 
-The app reads the existing Persons, Itadmins, Operators, Volunteers, Library_users, Volunteers_libraries, Libraryusers_libraries and Libraries tables directly using parameterized SQL. It never creates views or changes tables, records or passwords. All application SQL is SELECT-only. The account must have exactly one matching role-table record and at least one valid Libraries membership; record counts alone prove neither.
+The app reads the existing Persons, Itadmins, Operators, Volunteers, Library_users, Volunteers_libraries, Libraryusers_libraries and Libraries tables directly using parameterized SQL. It never creates views, changes table structures or repairs data automatically. Explicit authorized Admin actions can now create/update accounts, update passwords and safely remove permitted memberships or unused references. Metadata inspection remains read-only; automated tests never connect to the live database. The account must have exactly one matching role-table record and at least one valid Libraries membership; record counts alone prove neither.
 
 - Admin and Operator dashboards show the single library assigned by their role row.
 - Volunteer and Library User dashboards show all valid registered libraries, with a backend-validated filter when more than one is available.
 - Unauthenticated dashboard requests redirect to login. Wrong-role dashboards and cross-library requests are rejected by the backend.
 - Missing/inconsistent roles or missing memberships produce a safe contact-administrator message after valid credentials. Invalid credentials, invalid hashes and ambiguous usernames produce the same generic login error. No automatic repairs are performed.
 
-Passwords must be correctly formatted bcrypt hashes with cost 4–15; input is limited to 72 UTF-8 bytes. Ten login attempts per IP per 15 minutes are allowed. The session ID is regenerated after login. Logout requires a session CSRF token and destroys the session. Role and membership records are reloaded on each protected request.
+Passwords must be correctly formatted bcrypt hashes with cost 4–15; input is limited to 72 UTF-8 bytes. Ten login attempts per IP per 15 minutes are allowed. The session ID is regenerated after login. Password changes rotate the current session and revoke other sessions on their next protected request using an HMAC credential fingerprint. Logout requires a session CSRF token and destroys the session. Role and membership records are reloaded on each protected request.
 
 See [the authorization contract](docs/AUTHORIZATION.md) for reusable helpers, future API rules and session security details. This local development app uses in-memory sessions and rate limits; sessions are lost on restart. A persistent/shared session store and HTTPS are needed before public deployment. Setting `NODE_ENV=production` requires HTTPS for Secure cookies; use normal development mode for local HTTP.
 
@@ -60,11 +68,15 @@ See [the authorization contract](docs/AUTHORIZATION.md) for reusable helpers, fu
 npm run check
 npm test
 npm audit --omit=dev
+npx playwright install chromium
+npm run test:browser
+npm run test:browser:writes
+npm run test:browser:sidebar
 ```
 
-Checks use isolated in-memory repository fixtures, real bcrypt comparisons, real Express routes and real server-side sessions. They never connect to SQL Server or modify the real database. They cover login for every role, invalid credentials/hashes, inconsistent roles, missing and multiple memberships, cross-library and wrong-role denial, session regeneration, CSRF, rate limiting, logout, membership revocation and record-level authorization helpers. Phase 1 HTTP tests remain included. Syntax checks include backend, frontend, scripts and tests.
+Checks use isolated in-memory repository fixtures, real bcrypt comparisons, real Express routes and real server-side sessions. They never connect to SQL Server or modify the real database. They cover login for every role, invalid credentials/hashes, inconsistent roles, missing and multiple memberships, cross-library and wrong-role denial, session regeneration, CSRF, rate limiting, logout, membership revocation and record-level authorization helpers. Admin tests additionally cover user/reference CRUD, exact-identity registration, shared-profile policy, safe removal, concurrency, number exhaustion, rollback, SQL adapter guards and credential-session revocation. Phase 1 HTTP tests remain included. Syntax checks include backend, frontend, scripts and tests.
 
-A separate Chromium smoke check with isolated fixtures verified login, password toggle, dashboard rendering and logout for all four roles, multi-library selection, and a 390px mobile layout. It did not connect to the laptop database.
+The repeatable `npm run test:browser` Chromium smoke check uses isolated fixtures. Install its browser once with `npx playwright install chromium`. Phase 2 checks previously verified login, password toggle, dashboard rendering and logout for all four roles, multi-library selection, and a 390px mobile layout. It did not connect to the laptop database.
 
 ## Still verify on your Windows laptop
 
@@ -74,14 +86,19 @@ A separate Chromium smoke check with isolated fixtures verified login, password 
 4. Manually change a dashboard URL to another role and `/api/dashboard?libraryId=...` to an unregistered library; both must be denied. Log out, then revisit a protected page; it must redirect to login.
 5. Check the responsive login/dashboard layout and password toggle in your browser. The isolated browser smoke check does not replace checking your actual data and Windows browser or a real SQL Server integration check.
 
+For actual SQL write validation, use a disposable restored copy on a separate SQL Server instance named `TIMETOCREDITDB`, as described in docs/ADMIN.md. The cloud tests and browser fixtures do not execute live T-SQL.
+
 ## Structure
 
 - `frontend/`: preserved homepage, login page, shared dashboard assets, CSS and vanilla JavaScript.
 - `backend/pages/`: dashboard HTML, served only through protected routes.
 - `backend/app.js`: Express routes, session configuration, login and logout.
+- `backend/database/admin-schema.json`: reviewed structural schema contract, with no user records.
 - `backend/config/`: environment-based Windows Authentication configuration.
-- `backend/database/`: read-only parameterized identity/membership queries and connection handling.
+- `backend/database/`: parameterized identity/membership reads, metadata inspection and connection handling.
+- `backend/admin/`: scoped read repositories, transactional write store, validation, management policies, protected Admin routes and session-relationship discovery.
 - `backend/auth/`: identity resolution, role paths, library and individual-record authorization helpers.
 - `backend/middleware/`: fresh identity, role and CSRF checks.
 - `test/`: isolated HTTP/authentication/authorization tests.
-- `scripts/check.js`: portable JavaScript syntax checks.
+- `scripts/`: portable JavaScript syntax checks, structural schema export and isolated browser checks.
+- `fixtures/`: test data, never used as an application fallback.

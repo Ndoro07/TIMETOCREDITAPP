@@ -10,7 +10,7 @@ const hash = bcrypt.hashSync(password, 4);
 const library = (id) => ({ library_id: id, library_name: `Library ${id}` });
 function fixture(role = 'Admin', ids = [1]) {
   return {
-    persons: [{ person_id: 10, first_name: 'Alex', role }],
+    persons: [{ person_id: 10, first_name: 'Alex', role, password: hash }],
     roles: [{ role, role_id: 20 }],
     memberships: ids.map((id) => ({ role, role_id: 20, ...library(id) })),
   };

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin · Library Learning Services and Credits System</title>
+  <link rel="stylesheet" href="/admin.css"><script src="/admin.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <button id="nav-toggle" class="icon-button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">☰</button>
+    <a href="/" class="brand"><span class="brand-mark" aria-hidden="true">L</span><span>Library Learning<span class="brand-subtitle">Services & Credits System</span></span></a>
+    <span class="header-role">Administration</span><button id="logout" class="secondary" disabled>Log out</button>
+  </header>
+  <button id="nav-backdrop" aria-label="Close navigation" tabindex="-1" hidden></button>
+  <aside id="sidebar" hidden aria-label="Admin navigation"><div class="sidebar-heading">WORKSPACE <span id="sidebar-library"></span></div><nav id="navigation"></nav></aside>
+  <main id="main">
+    <div class="breadcrumb">Workspace <span aria-hidden="true">/</span> <span id="breadcrumb-page">Dashboard</span></div>
+    <div class="page-heading"><div><p id="scope" class="scope">Assigned library</p><h1 id="page-title" tabindex="-1">Admin dashboard</h1><p id="page-description" class="muted"></p></div><div id="page-actions"></div></div>
+
+    <p id="notification" role="status" aria-live="polite"></p>
+    <section id="content" aria-busy="true"><p class="loading">Loading your workspace…</p></section>
+  </main>
+  <dialog id="record-dialog" aria-labelledby="dialog-title"><div class="dialog-heading"><h2 id="dialog-title">Record details</h2><button id="close-dialog" class="secondary">Close</button></div><div id="record-details"></div></dialog>
+</body>
+</html>

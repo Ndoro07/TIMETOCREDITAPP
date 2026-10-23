@@ -1,13 +1,17 @@
 {
   "name": "timetocreditapp",
   "version": "1.0.0",
-  "description": "INF3 Library Learning Services and Credits System — Phase 2",
+  "description": "INF3 Library Learning Services and Credits System — Admin management and library-scoped oversight",
   "main": "backend/server.js",
   "scripts": {
     "start": "node backend/server.js",
     "dev": "node --watch backend/server.js",
     "test": "node --test",
-    "check": "node scripts/check.js"
+    "check": "node scripts/check.js",
+    "inspect-db": "node scripts/inspect-db.js",
+    "test:browser": "node scripts/browser-check.js",
+    "test:browser:writes": "node scripts/browser-admin-writes.js",
+    "test:browser:sidebar": "node scripts/browser-sidebar.js"
   },
   "repository": {
     "type": "git",
@@ -33,5 +37,8 @@
     "express-session": "^1.19.0",
     "msnodesqlv8": "^6.0.0",
     "mssql": "^12.7.11"
+  },
+  "devDependencies": {
+    "playwright": "^1.64.1"
   }
 }
