@@ -1,6 +1,7 @@
 const content = document.querySelector('#content');
 const notification = document.querySelector('#notification');
 const sidebar = document.querySelector('#sidebar');
+sidebar.tabIndex = 0;
 const toggle = document.querySelector('#nav-toggle');
 const backdrop = document.querySelector('#nav-backdrop');
 const title = document.querySelector('#page-title');
@@ -20,8 +21,8 @@ const pages = {
   cities: { title: 'Cities', description: 'Shared city reference data used across all libraries.', global: true, columns: ['city_name'], detail: true },
   locations: { title: 'Locations', description: 'Shared locations and their associated cities.', global: true, columns: ['location_name','city_name'], detail: true },
   categories: { title: 'Service categories', description: 'Shared learning and volunteer service categories.', global: true, columns: ['category_name','description'], detail: true },
-  services: { title: 'Services', description: 'Read-only oversight. Volunteers offer services; Operators approve or reject them.', columns: ['service_name','category_name','volunteer','status_name','time_credit'], detail: true },
-  requests: { title: 'Service requests', description: 'Requests for services offered at your library. Volunteers manage request decisions.', columns: ['service_name','requester','request_date','status_name'], detail: true },
+  services: { title: 'Services', description: 'Read-only oversight. Volunteers offer services; Operators approve or reject them.', columns: ['service_name','category_name','volunteer','description','time_credit','status_name','created_at'], detail: true },
+  requests: { title: 'Service requests', description: 'Requests for services offered at your library. Volunteers manage request decisions.', columns: ['requester','service_name','request_reason','request_date','status_name','volunteer'], detail: true },
   sessions: { title: 'Online sessions', description: 'Read-only session oversight, available when the database confirms a link to your library.', columns: ['session_title','session_date','start_time','end_time','platform','status_name'], detail: true },
   balances: { title: 'Credit balances', description: 'Current membership balances in your library. Manual credit adjustments are not available.', columns: ['first_name','last_name','role','membership_no','credit_balance'] },
   transactions: { title: 'Transactions', description: 'Credit history associated with service requests at your library.', columns: ['transaction_date','service_name','credit_amount','type_name','operator','status_name'], detail: true },
@@ -37,11 +38,11 @@ Object.assign(pages, {
 });
 for (const resource of ['cities','locations','categories']) pages['manage-'+resource]={...pages[resource],title:'Manage '+resource,resource,manage:true};
 const navigation = [
-  ['⌂','Dashboard',[['Dashboard','dashboard']]], ['♙','Users',[['Manage Users','users'],['Add User','add-user'],['Register Existing Member','register-member']]],
-  ['▥','Libraries',[['View Library','library'],['Manage Library','manage-library']]], ['◎','Cities & Locations',[['View Cities','cities'],['Manage Cities','manage-cities'],['View Locations','locations'],['Manage Locations','manage-locations']]],
-  ['▦','Service Categories',[['View Categories','categories'],['Manage Categories','manage-categories']]], ['≡','Services',[['View Services','services'],['View Service Requests','requests']]],
-  ['◷','Online Sessions',[['View Sessions','sessions']]], ['↔','Time Credits',[['View Credit Balances','balances'],['View Transactions','transactions']]],
-  ['▤','Reports',[['Library Reports','reports']]], ['○','My Profile',[['View Profile','profile'],['Edit Profile','edit-profile'],['Change Password','change-password']]], ['↪','Logout',[['Logout','logout']]],
+  ['home','Dashboard',[['Dashboard','dashboard']]], ['users','Users',[['Manage Users','users'],['Add User','add-user'],['Register Existing Member','register-member']]],
+  ['library','Libraries',[['View Library','library'],['Manage Library','manage-library']]], ['location','Cities & Locations',[['View Cities','cities'],['Manage Cities','manage-cities'],['View Locations','locations'],['Manage Locations','manage-locations']]],
+  ['categories','Service Categories',[['View Categories','categories'],['Manage Categories','manage-categories']]], ['services','Services',[['View Services','services'],['View Service Requests','requests']]],
+  ['sessions','Online Sessions',[['View Sessions','sessions']]], ['credits','Time Credits',[['View Credit Balances','balances'],['View Transactions','transactions']]],
+  ['reports','Reports',[['Library Reports','reports']]], ['profile','My Profile',[['View Profile','profile'],['Edit Profile','edit-profile'],['Change Password','change-password']]],
 ];
 function element(tag, text, className) {
   const item = document.createElement(tag);
@@ -70,7 +71,9 @@ dialog.addEventListener('cancel', (event) => { if (dialog.dataset.busy === 'true
 for (const [icon, group, links] of navigation) {
   const details = element('details');
   const summary = element('summary');
-  const glyph = element('span', icon, 'nav-icon'); glyph.setAttribute('aria-hidden', 'true');
+  const glyph = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  glyph.classList.add('nav-icon'); glyph.setAttribute('viewBox','0 0 24 24'); glyph.setAttribute('aria-hidden','true'); glyph.setAttribute('focusable','false');
+  const use = document.createElementNS('http://www.w3.org/2000/svg','use'); use.setAttribute('href',`/library-icons.svg#${icon}`); glyph.append(use);
   summary.append(glyph, document.createTextNode(group)); details.append(summary);
   for (const [text, page] of links) {
     const link = element('a', text); link.href = `#${page}`; link.dataset.page = page;
@@ -88,7 +91,7 @@ async function api(route, method = 'GET', body) {
   const response = await fetch(`/api/admin/${route}`, { method, headers: method === 'GET' ? {} : {'Content-Type':'application/json','X-CSRF-Token':csrfToken}, body: body === undefined ? undefined : JSON.stringify(body) });
   if (response.status === 401) { location.assign('/login'); throw new Error('Your session has ended. Please log in.'); }
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'The requested information is unavailable.');
+  if (!response.ok) { const error=new Error(data.error || 'The requested information is unavailable.'); error.status=response.status; throw error; }
   if (data.csrfToken) csrfToken = data.csrfToken;
   return data;
 }
@@ -165,11 +168,24 @@ function filters(page, options) {
   reset.addEventListener('click', () => { state.set(page, { page: 1 }); render(); });
   return form;
 }
+async function requestVolunteers(rows) {
+  const ids=[...new Set(rows.filter((row)=>!row.volunteer && Number.isInteger(row.service_id)).map((row)=>row.service_id))];
+  const volunteers=new Map(); let cursor=0;
+  await Promise.all(Array.from({length:Math.min(4,ids.length)},async()=>{
+    while(cursor<ids.length){
+      const id=ids[cursor++];
+      try { const {record}=await api(`services/${encodeURIComponent(id)}`); volunteers.set(id,record.volunteer); }
+      catch(error) { if(error.status!==404) throw error; }
+    }
+  }));
+  return rows.map((row)=>({...row,volunteer:row.volunteer || volunteers.get(row.service_id) || null}));
+}
 async function renderList(page, run) {
   const options = state.get(page) || { page: 1 };
   const params = new URLSearchParams(Object.entries(options).filter(([,value]) => value !== ''));
   const resource=pages[page].resource || page;
   const data = await api(`${resource}?${params}`);
+  if (resource === 'requests') data.rows = await requestVolunteers(data.rows);
   if (run !== generation) return;
   content.replaceChildren();
   if (pages[page].global) content.append(info('Global reference data — these records are shared by every library.'));
@@ -178,6 +194,7 @@ async function renderList(page, run) {
   if (!data.rows.length) box.append(element('p', options.search || options.status || options.role ? 'No records match these filters.' : 'No records to display.', 'empty'));
   else box.append(table(page === 'users' ? data.rows.map((row) => ({ ...row, library: identity.libraries[0].library_name })) : data.rows, pages[page].columns, pages[page].detail ? async (row) => {
     const detail = await api(`${resource}/${row.id}`);
+    if (resource === 'requests') [detail.record] = await requestVolunteers([detail.record]);
     document.querySelector('#dialog-title').textContent = `${pages[page].title} · record ${row.id}`;
     const details = document.querySelector('#record-details'); details.replaceChildren();
     if (page === 'users') details.append(info(detail.record.library_count > 1 ? 'This person belongs to multiple libraries. Global personal details must not be silently changed by one library.' : 'Only this library’s membership can be removed; global account records and history are preserved.'));

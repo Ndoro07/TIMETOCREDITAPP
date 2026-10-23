@@ -37,7 +37,7 @@ test('all Admin endpoints require authentication', async (t) => {
 for (const role of ['Operator','Volunteer','Library User']) {
   test(`${role} cannot read Admin endpoints, including shared references`, async (t) => {
     const c = await client(t, role); await c.login();
-    for (const path of ['dashboard','users','cities','locations','categories','reports.csv','profile']) {
+    for (const path of ['dashboard','users','services','requests','cities','locations','categories','reports.csv','profile']) {
       assert.equal((await c.request(`/api/admin/${path}`)).status, 403, path);
     }
     assert.equal(c.calls.length, 0);
@@ -109,4 +109,14 @@ test('unsupported workflow writes stay unavailable and CSRF checks still run fir
 test('spreadsheet formula injection and quoting are handled in report exports', () => {
   for (const value of ['=1+1','+cmd','-cmd','@SUM(A1)','  =2','\t=2']) assert.match(csvCell(value), /^"'/);
   assert.equal(csvCell('a,"b"'), '"a,""b"""');
+});
+
+test('Admin service and request oversight cannot create, approve, reject, edit or delete workflow records', async (t) => {
+  const c = await client(t); await c.login();
+  for (const resource of ['services','requests']) {
+    for (const [method,path] of [['POST',resource],['PUT',resource+'/1'],['PATCH',resource+'/1'],['DELETE',resource+'/1'],['POST',resource+'/1/approve'],['POST',resource+'/1/reject']]) {
+      assert.equal((await c.request('/api/admin/'+path,method,{status:'Approved'})).status,405,method+' '+path);
+    }
+  }
+  assert.equal(c.calls.length,0);
 });

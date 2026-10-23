@@ -5,8 +5,8 @@ function fixtures(role = 'Admin', libraryId = 1) {
   const calls = [];
   const records = {
     users: [{ id: 10, first_name: 'Alice', last_name: 'Member', username: 'alice', role: 'Library User', library_id: 1, membership_no: 'MEM001', library_count: 2 }, { id: 99, first_name: 'Private', username: 'other-library', role: 'Volunteer', library_id: 2 }],
-    services: [{ id: 1, service_name: 'Mathematics', category_name: 'Learning', volunteer: 'Alex', status_name: 'Approved', time_credit: 2, library_id: 1 }, { id: 99, service_name: 'Other private service', library_id: 2 }],
-    requests: [{ id: 1, service_name: 'Mathematics', requester: 'Alice', request_reason: 'Revision', status_name: 'Pending', library_id: 1 }, { id: 99, request_reason: 'Private', library_id: 2 }],
+    services: [{ id: 1, service_name: 'Mathematics', category_name: 'Learning', volunteer: 'Alex', description: 'Individual mathematics support', created_at: '2026-10-22', status_name: 'Approved', time_credit: 2, library_id: 1 }, { id: 99, service_name: 'Other private service', library_id: 2 }],
+    requests: [{ id: 1, service_name: 'Mathematics', service_id: 1, requester: 'Alice', request_date: '2026-10-23', request_reason: 'Revision', status_name: 'Pending', library_id: 1 }, { id: 99, request_reason: 'Private', library_id: 2 }],
     sessions: [{ id: 1, session_title: 'Revision hour', platform: 'Teams', session_date: '2026-10-22', start_time: '12:00', end_time: '13:00', status_name: 'Approved', library_id: 1 }, { id: 99, session_title: 'Private', library_id: 2 }],
     balances: [{ id: 'Library User:1', first_name: 'Alice', role: 'Library User', membership_no: 'MEM001', credit_balance: 7, library_id: 1 }, { id: 'Library User:99', credit_balance: 1000, library_id: 2 }],
     transactions: [{ id: 1, service_name: 'Mathematics', credit_amount: 2, type_name: 'Earned', status_name: 'Approved', library_id: 1 }, { id: 99, credit_amount: 1000, library_id: 2 }],

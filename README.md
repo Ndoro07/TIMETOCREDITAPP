@@ -43,7 +43,7 @@ INF3 university project with session-based authentication, mandatory library mem
 
 ## Phase 3 Admin module
 
-The navy-and-white Admin workspace has a responsive hamburger sidebar that closes after selection, outside click or Escape. Use Manage Users/Add User/Register Existing Member, the assigned-library form, shared-reference View/Manage pages and own-profile/password forms. Saves refresh the current view; removals use confirmation dialogs and preserve history. Backend authorization uses the current session's assigned library.
+The navy, cream and muted-gold Admin workspace has a responsive hamburger sidebar that closes after selection, outside click or Escape. The sidebar scrollbar is hidden while wheel, keyboard and touch scrolling remain enabled; Logout stays in the header. Services and Service Requests are available between Service Categories and Online Sessions. Use Manage Users/Add User/Register Existing Member, the assigned-library form, shared-reference View/Manage pages and own-profile/password forms. Saves refresh the current view; removals use confirmation dialogs and preserve history. Backend authorization uses the current session's assigned library.
 
 The supplied schema metadata is captured as a structural contract. Every write transaction verifies that contract, rechecks Admin authority and uses serialized duplicate/dependency checks. Global person records, other-library memberships and credits are never deleted as part of membership removal. Shared profiles cannot be silently edited by one library. Cities, Locations and Categories are explicitly global.
 
@@ -71,6 +71,7 @@ npm audit --omit=dev
 npx playwright install chromium
 npm run test:browser
 npm run test:browser:writes
+npm run test:browser:sidebar
 ```
 
 Checks use isolated in-memory repository fixtures, real bcrypt comparisons, real Express routes and real server-side sessions. They never connect to SQL Server or modify the real database. They cover login for every role, invalid credentials/hashes, inconsistent roles, missing and multiple memberships, cross-library and wrong-role denial, session regeneration, CSRF, rate limiting, logout, membership revocation and record-level authorization helpers. Admin tests additionally cover user/reference CRUD, exact-identity registration, shared-profile policy, safe removal, concurrency, number exhaustion, rollback, SQL adapter guards and credential-session revocation. Phase 1 HTTP tests remain included. Syntax checks include backend, frontend, scripts and tests.
