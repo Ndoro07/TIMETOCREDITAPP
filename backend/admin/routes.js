@@ -1,7 +1,6 @@
 const express = require('express');
 const { rateLimit } = require('express-rate-limit');
-const { randomBytes } = require('node:crypto');
-const { credentialTag } = require('../auth/credentials');
+const { renewPasswordSession } = require('../auth/renew-password-session');
 const { createAdminService } = require('./service');
 const { REFERENCES, fields } = require('./validation');
 const { AccessError, validId, authorizeLibrary } = require('../auth/authorization');
@@ -46,7 +45,7 @@ function reportCsv(report) {
   const rows = [['report','group','value','memberships','transactions']];
   for (const [key, records] of Object.entries(report)) {
     if (!Array.isArray(records)) continue;
-    for (const record of records) rows.push([key, record.label, record.value, record.memberships, record.transactions]);
+    for (const record of records) rows.push([key, key === 'usersByRole' && record.label === 'Operator' ? 'Librarian' : record.label, record.value, record.memberships, record.transactions]);
   }
   if (!report.sessionAvailability.available) rows.push(['sessionsByStatus','Unavailable: ' + report.sessionAvailability.reason]);
   return '\uFEFF' + rows.map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
@@ -72,15 +71,7 @@ function createAdminRouter(repository = createAdminRepository(), service = creat
     message:{error:'Too many password attempts. Try again later.'}}),async(req,res)=>{
     const personId=req.identity.person_id;
     const {hash}=await service.changePassword(context(req),req.body);
-    try {
-      await new Promise((resolve,reject)=>req.session.regenerate((error)=>error?reject(error):resolve()));
-      req.session.personId=personId;req.session.credentialTag=credentialTag(hash,sessionSecret);req.session.csrfToken=randomBytes(32).toString('hex');
-      await new Promise((resolve,reject)=>req.session.save((error)=>error?reject(error):resolve()));
-      res.json({message:'Password changed. Other sessions will require login on their next protected request.',csrfToken:req.session.csrfToken});
-    } catch {
-      req.session?.destroy(()=>{});res.clearCookie('library.sid',{path:'/'});
-      res.status(503).json({error:'Your password was changed, but this session could not be renewed. Log in with your new password.'});
-    }
+    await renewPasswordSession(req,res,hash,personId,sessionSecret);
   });
   for (const resource of Object.keys(REFERENCES)) {
     router.post('/'+resource,async(req,res)=>res.status(201).json(await service.saveReference(context(req),resource,null,req.body)));

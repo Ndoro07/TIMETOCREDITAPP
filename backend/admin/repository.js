@@ -83,7 +83,7 @@ function createAdminRepository({ query = runQuery, inspect = inspectSchema } = {
     if (!source) throw new Error('Unknown Admin resource');
     const filters = [`(@search='' OR CHARINDEX(@search,CONCAT(${SEARCH_COLUMNS[resource].map((name) => `COALESCE(CONVERT(nvarchar(max),${name}),''),' '`).join(',')}))>0)`];
     if (options.role) filters.push('role=@role');
-    if (options.status) filters.push('status_name=@status');
+    if (options.status) filters.push('LOWER(LTRIM(RTRIM(status_name)))=LOWER(@status)');
     if (options.cityId) filters.push('city_id=@cityId');
     const params = { libraryId, search: options.search || '', offset: (options.page - 1) * options.pageSize, pageSize: options.pageSize };
     for (const name of ['role','status','cityId']) if (options[name]) params[name] = options[name];
@@ -149,4 +149,4 @@ function createAdminRepository({ query = runQuery, inspect = inspectSchema } = {
   }
   return { list, library, profile, dashboard, reports };
 }
-module.exports = { createAdminRepository };
+module.exports = { createAdminRepository, runQuery };

@@ -20,7 +20,7 @@ function columnSql(table, column) {
 }
 function assertSchema(recordsets) {
   const [columns, indexes, foreignKeys, checks, triggers, context] = recordsets;
-  const fail = () => { throw new AccessError('Database structure has changed or metadata access is incomplete. Admin writes require schema review.', 503); };
+  const fail = () => { throw new AccessError('Database structure has changed or metadata access is incomplete. Writes require schema review.', 503); };
   if (context?.[0]?.database_name !== contract.database || context[0].can_view_definition !== 1) fail();
   for (const table of metadata.keys()) {
     const expected = contract.columns.filter((c) => c.table_name === table);
@@ -39,7 +39,8 @@ function sqlError(error) {
   return new AccessError('The database operation could not be completed. Nothing was saved.',503);
 }
 
-function createSqlWriteStore(connect = withConnection) {
+function createSqlWriteStore(connect = withConnection, { capability = 'admin' } = {}) {
+  if (!['admin','operator'].includes(capability)) throw new Error('Unknown write capability');
   return {
     async transaction(work) {
       return connect(async (pool, sql) => {
@@ -58,7 +59,7 @@ function createSqlWriteStore(connect = withConnection) {
           const lock = await execute(`DECLARE @result int;
             EXEC @result=sys.sp_getapplock @Resource=N'TIMETOCREDITAPP:admin-writes',@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=10000;
             SELECT @result AS result;`);
-          if (lock[0][0].result < 0) throw new AccessError('Another administrator is saving. Please retry.',409);
+          if (lock[0][0].result < 0) throw new AccessError('Another library update is being saved. Please retry.',409);
           const observed = await execute(SCHEMA_QUERY);
           assertSchema(observed);
           const collations = new Map(observed[0].map((column) => [`${column.table_name}.${column.column_name}`,column.collation_name]));
@@ -89,7 +90,7 @@ function createSqlWriteStore(connect = withConnection) {
               return (await execute(`SELECT * FROM ${tableSql(table)} WITH (UPDLOCK,HOLDLOCK) WHERE ${filter.text};`,filter.parameters))[0];
             },
             async insert(table, values) {
-              if (!writable.has(table) || table === 'Libraries') throw new Error('Table does not permit Admin inserts');
+              if (capability !== 'admin' || !writable.has(table) || table === 'Libraries') throw new Error('Table does not permit Admin inserts');
               await validateStrings(table, values);
               const entries = Object.entries(values);
               const columns = entries.map(([column]) => columnSql(table,column)).join(',');
@@ -98,7 +99,7 @@ function createSqlWriteStore(connect = withConnection) {
               return rows[0].id;
             },
             async update(table, id, values) {
-              if (!['Persons','Libraries','Cities','Locations','Service_categories'].includes(table)) throw new Error('Table does not permit Admin updates');
+              if ((capability === 'operator' && table !== 'Persons') || !['Persons','Libraries','Cities','Locations','Service_categories'].includes(table)) throw new Error('Table does not permit Admin updates');
               if (table === 'Persons' && Object.keys(values).some((key) => !['first_name','last_name','username','email','phone','location_id','street','password'].includes(key))) throw new Error('Person role and identity updates are prohibited');
               await validateStrings(table,values);
               const entries = Object.entries(values);
@@ -106,8 +107,16 @@ function createSqlWriteStore(connect = withConnection) {
               await execute(`UPDATE ${tableSql(table)} SET ${entries.map(([column],i) => `${columnSql(table,column)}=@value${i}`).join(',')} WHERE ${columnSql(table,primaryKey(table))}=@id;`,parameters);
             },
             async remove(table,id) {
-              if (!['Operators','Volunteers_libraries','Libraryusers_libraries','Cities','Locations','Service_categories'].includes(table)) throw new Error('Deletion is prohibited for this table');
+              if (capability !== 'admin' || !['Operators','Volunteers_libraries','Libraryusers_libraries','Cities','Locations','Service_categories'].includes(table)) throw new Error('Deletion is prohibited for this table');
               await execute(`DELETE FROM ${tableSql(table)} WHERE ${columnSql(table,primaryKey(table))}=@id;`,{id});
+            },
+            async decideService(serviceId,libraryId,pendingStatusId,targetStatusId) {
+              if (capability !== 'operator') throw new Error('Service decisions require Librarian capability');
+              const [rows] = await execute(`UPDATE s SET status_id=@targetStatusId OUTPUT INSERTED.service_id AS id
+                FROM dbo.Services s JOIN dbo.Volunteers_libraries v ON v.vlid=s.vlid
+                WHERE s.service_id=@serviceId AND v.library_id=@libraryId AND s.status_id=@pendingStatusId;`,
+              {serviceId,libraryId,pendingStatusId,targetStatusId});
+              if (rows.length !== 1) throw new AccessError('The service changed before your decision. Refresh and try again.',409);
             },
             async referenced(table,id) {
               for (const fk of contract.foreignKeys.filter((item) => item.target_table === table)) {

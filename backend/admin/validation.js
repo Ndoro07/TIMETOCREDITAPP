@@ -30,7 +30,7 @@ function personal(body, extra = []) {
 }
 function newPerson(body) {
   const result = personal(body,['role','password','confirm_password']);
-  if (!ROLES.includes(body.role)) fail('Choose Library User, Volunteer or Operator.');
+  if (!ROLES.includes(body.role)) fail('Choose Library User, Volunteer or Librarian.');
   return { ...result, role: body.role, password: password(body) };
 }
 function library(body) {

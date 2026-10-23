@@ -8,12 +8,13 @@ async function load() {
   if (!response.ok) throw new Error(data.error);
   if (!data.user) { window.location.assign('/login'); return; }
   const user = data.user;
+  const roleCaption = user.role === 'Operator' ? 'Librarian' : user.role;
   if (window.location.pathname !== user.dashboard) { window.location.assign(user.dashboard); return; }
   csrfToken = data.csrfToken;
   document.querySelector('#welcome').textContent = `Welcome back, ${user.first_name}`;
-  document.querySelector('#dashboard-title').textContent = `${user.role} Dashboard`;
-  document.querySelector('#role').textContent = user.role;
-  document.title = `${user.role} Dashboard · Library Learning Services and Credits System`;
+  document.querySelector('#dashboard-title').textContent = `${roleCaption} Dashboard`;
+  document.querySelector('#role').textContent = roleCaption;
+  document.title = `${roleCaption} Dashboard · Library Learning Services and Credits System`;
   document.querySelector('#library-heading').textContent = ['Admin', 'Operator'].includes(user.role) ? 'Assigned library' : 'Registered libraries';
   const list = document.querySelector('#libraries');
   for (const library of user.libraries) {

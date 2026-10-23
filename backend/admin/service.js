@@ -1,4 +1,5 @@
 const bcrypt = require('bcryptjs');
+const { createProfileOperations } = require('../auth/profile-service');
 const { AccessError } = require('../auth/authorization');
 const validation = require('./validation');
 const { createSqlWriteStore } = require('./write-store');
@@ -93,7 +94,7 @@ function createAdminService(store = createSqlWriteStore()) {
       return run(context,async (tx) => {
         const target=await member(tx,context,personId);
         if (target.role === 'Operator') {
-          if (await tx.referenced('Operators',target.local.operator_id)) conflict('This Operator has historical transactions and cannot be removed.');
+          if (await tx.referenced('Operators',target.local.operator_id)) conflict('This Librarian has historical transactions and cannot be removed.');
           await tx.remove('Operators',target.local.operator_id);
         } else {
           if (target.local.credit_balance !== 0) conflict('Membership removal requires a confirmed zero credit balance. Existing credits are preserved.');
@@ -127,22 +128,7 @@ function createAdminService(store = createSqlWriteStore()) {
         await tx.remove(spec.table,id); return {id};
       });
     },
-    async updateProfile(context,body) {
-      const data=validation.personal(body);
-      return run(context,async (tx)=>{await locationExists(tx,data.location_id);await uniqueUsername(tx,data.username,context.personId);await tx.update('Persons',context.personId,data);return {person_id:context.personId};});
-    },
-    async changePassword(context,body) {
-      validation.fields(body,['current_password','password','confirm_password']);
-      const password=validation.password(body);
-      if (typeof body.current_password!=='string' || Buffer.byteLength(body.current_password,'utf8')>72) throw new AccessError('The current password is incorrect.',400);
-      return run(context,async(tx)=>{
-        const person=await one(tx,'Persons',{person_id:context.personId});
-        if (!/^\$2[aby]\$(0[4-9]|1[0-5])\$[./A-Za-z0-9]{53}$/.test(person.password || '') || !await bcrypt.compare(body.current_password,person.password)) throw new AccessError('The current password is incorrect.',400);
-        if (await bcrypt.compare(password,person.password)) throw new AccessError('Choose a new password different from your current password.',400);
-        const hash=await bcrypt.hash(password,12); await tx.update('Persons',context.personId,{password:hash});
-        return {hash}; // Internal only: the router must never serialize this result.
-      });
-    },
+    ...createProfileOperations(run),
   };
 }
 module.exports={createAdminService,allocateNumber};

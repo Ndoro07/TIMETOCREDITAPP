@@ -47,3 +47,10 @@ This phase is a single-process local university development app. The default exp
 The session cookie is HttpOnly, SameSite=Strict, expires after 30 minutes, and is Secure when NODE_ENV=production. Use HTTPS and an appropriate session store before production; the current loopback HTTP startup is for local development. Do not set trust proxy without an explicit trusted reverse-proxy configuration. SESSION_SECRET must be a random value of at least 32 characters and must not be committed. Restart after changing it; existing sessions become invalid.
 
 Admin writes recheck role/library authority inside SERIALIZABLE transactions using a transaction-owned application lock and a reviewed schema contract. Password changes rotate the current session/CSRF and return no hashes. Global Cities/Locations/Categories management is the explicit shared-reference exception; all other Admin operations remain scoped.
+
+
+## Phase 4 Librarian APIs
+
+`/api/operator` preserves the internal Operator role mapping, with Librarian captions in the interface. Every endpoint uses the freshly resolved `Operators.library_id`. Read APIs are dashboard, services, requests, members, volunteers, sessions, reports/CSV, own profile and read-only location choices needed by the profile form. Member/detail IDs are local membership `llid`; Volunteer/detail IDs are `vlid`. Parameterized SQL retains the library predicate on both list and ID lookups. Other-library selectors fail with 403 and other-library record IDs with 404.
+
+Only `POST /services/:id/approve`, `POST /services/:id/reject`, `PUT /profile` and `POST /profile/password` can write. All require CSRF; the transaction revalidates role and assigned library. Service decisions recheck Pending and scope in the final UPDATE and preserve all other fields/history. Sessions remain unavailable until a reviewed relationship establishes ownership; metadata failure never falls back to unscoped session reads. See [Librarian policies and session limitation](LIBRARIAN.md).
