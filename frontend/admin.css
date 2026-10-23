@@ -104,3 +104,9 @@ button.danger-text { background: #fceff1; color: #99303a; }
 #sidebar-library, nav a, nav summary { overflow-wrap: anywhere; }
 
 nav summary { font-size: .78rem; font-weight: 650; letter-spacing: .045em; text-transform: uppercase; }
+
+/* Both workspaces use the same navigation, including the direct Librarian dashboard link. */
+nav .nav-direct { display: flex; align-items: center; gap: .75rem; padding: .85rem .8rem; font-size: .78rem; font-weight: 650; letter-spacing: .045em; text-transform: uppercase; }
+nav details.active > summary { color: #fff; background: #203b5d; }
+.stat-link { color: inherit; text-decoration: none; }
+.stat-link:hover { border-color: var(--gold); }

@@ -5,7 +5,7 @@ test('write guard accepts the reviewed schema and rejects drift, incomplete visi
  assert.doesNotThrow(()=>assertSchema(metadata()));
  for(const mutate of[(m)=>m[0].pop(),(m)=>m[2][0].delete_action='CASCADE',(m)=>m[4].push({is_disabled:false}),(m)=>m[5][0].can_view_definition=0]){const m=metadata();mutate(m);assert.throws(()=>assertSchema(m),/schema review/);}
 });
-function fakeConnection({failInsert=false,encodingFailure=false,invalidCollation=false}={}){
+function fakeConnection({failInsert=false,encodingFailure=false,invalidCollation=false,decisionChanged=false,decisionFailure=false}={}){
  const log=[];let transaction;
  const sql={ISOLATION_LEVEL:{SERIALIZABLE:'serializable'},Int:'int',MAX:'max',NVarChar:(length)=>'nvarchar:'+length};
  sql.Transaction=class{constructor(){transaction=this;}on(){}async begin(level){log.push(['begin',level]);}async commit(){log.push(['commit']);}async rollback(){log.push(['rollback']);}};
@@ -13,6 +13,7 @@ function fakeConnection({failInsert=false,encodingFailure=false,invalidCollation
   if(text.includes('sp_getapplock'))return{recordsets:[[{result:0}]]};
   if(text.includes('sys.columns')){const result=metadata();if(invalidCollation)for(const column of result[0])column.collation_name='invalid;SQL';return{recordsets:result};}
   if(text.includes('AS roundtrip'))return{recordsets:[[{roundtrip:encodingFailure?'?':this.parameters.value,bytes:this.parameters.value.length}]]};
+  if(text.startsWith('UPDATE s SET status_id')){if(decisionFailure)throw Object.assign(new Error('private failure'),{number:1205});return{recordsets:[decisionChanged?[]:[{id:2}]]};}
   if(text.startsWith('INSERT')){if(failInsert)throw Object.assign(new Error('private sql detail'),{number:547});return{recordsets:[[{id:123}]]};}
   return{recordsets:[[]]};
  }};return{log,connect:async(work)=>work({},sql)};
@@ -39,4 +40,22 @@ test('SQL storage prohibits global-person deletion, library creation and credit/
 test('varchar conversion uses validated target-column collation metadata',async()=>{
  const f=fakeConnection();await createSqlWriteStore(f.connect).transaction((tx)=>tx.insert('Cities',{city_name:'Example'}));assert(f.log.some((r)=>r[1]?.includes('@value COLLATE SQL_Latin1_General_CP1_CI_AS')));
  const invalid=fakeConnection({invalidCollation:true});await assert.rejects(createSqlWriteStore(invalid.connect).transaction((tx)=>tx.insert('Cities',{city_name:'Example'})),/encoding metadata/);assert(!invalid.log.some((r)=>r[1]?.startsWith('INSERT')));
+});
+
+test('Librarian SQL decisions retain library and pending predicates in the atomic parameterized UPDATE',async()=>{
+ const f=fakeConnection();await createSqlWriteStore(f.connect,{capability:'operator'}).transaction((tx)=>tx.decideService(2,7,40,91));
+ const update=f.log.find((r)=>r[1]?.startsWith('UPDATE s SET status_id'));
+ assert.match(update[1],/v.library_id=@libraryId AND s.status_id=@pendingStatusId/);assert.match(update[1],/OUTPUT INSERTED.service_id/);
+ assert.deepEqual(update[2],{serviceId:2,libraryId:7,pendingStatusId:40,targetStatusId:91});assert.deepEqual(f.log.at(-1),['commit']);
+});
+test('Librarian SQL decisions roll back on concurrent status change or driver failure',async()=>{
+ for(const options of [{decisionChanged:true},{decisionFailure:true}]){
+  const f=fakeConnection(options);await assert.rejects(createSqlWriteStore(f.connect,{capability:'operator'}).transaction((tx)=>tx.decideService(2,7,40,91)),(e)=>e.status===409);
+  assert.deepEqual(f.log.at(-1),['rollback']);assert(!f.log.some((r)=>r[0]==='commit'));
+ }
+});
+test('write capabilities preserve Admin boundaries and restrict Librarian writes to profiles and decisions',async()=>{
+ for(const [mode,work] of [['admin',(tx)=>tx.decideService(2,7,40,91)],['operator',(tx)=>tx.insert('Persons',{first_name:'Unsafe'})],['operator',(tx)=>tx.remove('Operators',12)],['operator',(tx)=>tx.update('Libraries',1,{library_name:'Unsafe'})],['operator',(tx)=>tx.update('Services',2,{status_id:91})]]){
+  const f=fakeConnection();await assert.rejects(createSqlWriteStore(f.connect,{capability:mode}).transaction(work));assert(!f.log.some((r)=>/^\s*(INSERT|UPDATE|DELETE)\b/.test(r[1])));assert.deepEqual(f.log.at(-1),['rollback']);
+ }
 });

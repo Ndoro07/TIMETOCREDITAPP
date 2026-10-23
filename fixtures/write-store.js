@@ -1,4 +1,5 @@
 const bcrypt = require('bcryptjs');
+const {AccessError}=require('../backend/auth/authorization');
 const contract = require('../backend/database/admin-schema.json');
 const KEYS = Object.fromEntries(contract.primaryKeys.map((key)=>[key.table_name,key.column_name]));
 const PASSWORD = 'OriginalPassword123';
@@ -33,6 +34,12 @@ function makeWriteStore() {
         async select(table,where={},insensitive=false){return structuredClone(draft[table].filter((row)=>Object.entries(where).every(([key,value])=>insensitive&&typeof value==='string'?String(row[key]).trim().toLowerCase()===value.trim().toLowerCase():row[key]===value)));},
         async insert(table,values){if(failTable===table)throw new Error('Injected insert failure');const key=KEYS[table];const id=Math.max(0,...draft[table].map((row)=>row[key]))+1;draft[table].push({...values,[key]:id});return id;},
         async update(table,id,values){const row=draft[table].find((row)=>row[KEYS[table]]===id);Object.assign(row,values);},
+        async decideService(id,libraryId,pendingStatusId,targetStatusId){
+          const row=draft.Services.find((s)=>s.service_id===id && s.status_id===pendingStatusId && draft.Volunteers_libraries.some((m)=>m.vlid===s.vlid && m.library_id===libraryId));
+          if(!row)throw new AccessError('The service changed before your decision.',409);
+          row.status_id=targetStatusId;
+          if(failTable==='service-decision')throw new Error('Injected decision failure');
+        },
         async remove(table,id){draft[table]=draft[table].filter((row)=>row[KEYS[table]]!==id);},
         async referenced(table,id){return contract.foreignKeys.filter((fk)=>fk.target_table===table).some((fk)=>draft[fk.source_table].some((row)=>row[fk.source_column]===id));},
         async userRequestsAtLibrary(luid,libraryId){return draft.Service_requests.some((r)=>{if(r.luid!==luid)return false;const service=draft.Services.find((s)=>s.service_id===r.service_id);const member=draft.Volunteers_libraries.find((v)=>v.vlid===service?.vlid);return !member?.library_id||member.library_id===libraryId;});},
