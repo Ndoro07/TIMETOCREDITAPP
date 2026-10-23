@@ -111,9 +111,10 @@ function configureWorkspace() {
   sidebar.setAttribute('aria-label','Librarian Navigation');
   buildNavigation([
     ['home','Dashboard',null],['services','Services',[['Manage Services','services']]],
-    ['services','Service Requests',[['View Requests','requests']]],['users','Library Members',[['View Members','members']]],
-    ['sessions','Sessions',[['Session Reports','sessions']]],['reports','Reports',[['Library Reports','reports']]],
-    ['profile','My Profile',[['View Profile','profile']]],
+    ['services','Service Requests',[['View Requests','requests']]],['sessions','Sessions',[['Session Reports','sessions']]],
+    ['users','Library Members',[['View Members','members']]],['users','Volunteers',[['View Volunteers','volunteers']]],
+    ['reports','Reports',[['Library Reports','reports']]],
+    ['profile','My Profile',[['View Profile','profile'],['Edit Profile','edit-profile'],['Change Password','change-password']]],
   ]);
 }
 
@@ -291,8 +292,7 @@ async function render() {
   const run = ++generation;
   setNavigation(false);
   for (const link of document.querySelectorAll('nav a')) {
-    const selectedPage = isLibrarian && ['edit-profile','change-password'].includes(page) ? 'profile' : isLibrarian && page === 'volunteers' ? 'dashboard' : page;
-    if (link.dataset.page === selectedPage) { link.setAttribute('aria-current','page'); const parent=link.closest('details'); if(parent) parent.open = true; }
+    if (link.dataset.page === page) { link.setAttribute('aria-current','page'); const parent=link.closest('details'); if(parent) parent.open = true; }
     else link.removeAttribute('aria-current');
   }
   for (const group of document.querySelectorAll('nav details')) group.classList.toggle('active',Boolean(group.querySelector('[aria-current=page]')));

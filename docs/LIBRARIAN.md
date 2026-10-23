@@ -9,10 +9,11 @@ The workspace uses the same protected HTML template, CSS, header, book icons, ta
 - Dashboard (direct link)
 - Services → Manage Services
 - Service Requests → View Requests
-- Library Members → View Members
 - Sessions → Session Reports
+- Library Members → View Members
+- Volunteers → View Volunteers
 - Reports → Library Reports
-- My Profile → View Profile
+- My Profile → View Profile, Edit Profile, Change Password
 
 Groups expand/collapse independently. Active links and their parent groups are highlighted. A selection closes the sidebar; the header hamburger reopens/toggles it. Outside click and Escape close it. Logout remains in the header. `overflow-y: auto` is preserved with Firefox `scrollbar-width: none` and Chromium/WebKit scrollbar hiding; wheel, keyboard, touchpad and touch scrolling remain available. The sidebar starts below the shared header, uses dynamic viewport height, and prevents horizontal sidebar overflow.
 
@@ -24,8 +25,8 @@ Groups expand/collapse independently. Active links and their parent groups are h
 | Library Members | Read-only search, pagination and details: membership number, name, username, email, phone, library and current time-credit balance. No account or membership mutations. |
 | Session Reports | Explicit unavailable state with the reviewed schema; see below. No session rows or inferred outcomes are exposed. |
 | Library Reports | Actual service-status totals (including approved/rejected), pending approvals, request statuses, Volunteers offering services and membership count; section filtering and protected CSV export. |
-| Librarian Profile | Own profile viewing/editing and password change through working page actions. Role and library assignment are protected. |
-| Library Volunteers | Read-only registration list, search, pagination, details and offered-service counts. Accessible through the dashboard Volunteer card/quick action, preserving the requested sidebar structure. |
+| Librarian Profile | Own profile viewing/editing and password change through three individual sidebar links and working page actions. Role and library assignment are protected. |
+| Library Volunteers | Read-only registration list, search, pagination, details and offered-service counts. Accessible through Volunteers → View Volunteers, as well as the dashboard Volunteer card/quick action. |
 
 Admin retains its own menus, CRUD, reports and library restrictions. Admin role captions, role choices and role-group CSV exports also display Librarian while submitting/preserving the original internal role value.
 
