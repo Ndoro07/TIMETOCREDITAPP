@@ -1,9 +1,4 @@
 // Volunteer pages reuse the protected workspace's navigation, tables, forms and dialogs.
-let volunteerLibraryId='';
-const volunteerScopedPages=new Set(['dashboard','services','requests','credits','transactions','sessions','schedule-session']);
-function volunteerScopeLabel() {
-  return volunteerLibraryId ? identity.libraries.find((l)=>String(l.library_id)===volunteerLibraryId)?.library_name || 'Registered library' : identity.libraries.length>1?'All registered libraries':identity.libraries[0].library_name;
-}
 function configureVolunteerWorkspace() {
   const editProfile=pages['edit-profile'],password=pages['change-password'];
   for(const key of Object.keys(pages))delete pages[key];
@@ -28,26 +23,12 @@ function configureVolunteerWorkspace() {
     ['profile','My Profile',[['View Profile','profile'],['Edit Profile','edit-profile'],['Change Password','change-password']]],
   ]);
 }
-function appendVolunteerLibraryFilter(page) {
-  if(!volunteerScopedPages.has(page))return;
-  const wrapper=element('div',undefined,'workspace-filter');
-  const caption=element('label','Library scope');caption.htmlFor='workspace-library';
-  const select=element('select');select.id='workspace-library';select.add(new Option('All registered libraries',''));
-  for(const library of identity.libraries)select.add(new Option(library.library_name,String(library.library_id)));
-  select.value=volunteerLibraryId;
-  select.addEventListener('change',()=>{
-    volunteerLibraryId=select.value;
-    for(const [key,options] of state)state.set(key,{...options,page:1});
-    render();
-  });
-  wrapper.append(caption,select);document.querySelector('#page-actions').append(wrapper);
-}
 function volunteerStats(counts) {
   const stats=element('div',undefined,'stats');
   const cards=[['registered_libraries','Registered Libraries','credits'],['total_services','Total Services Offered','services'],['pending_services','Pending Services','services','Pending'],['approved_services','Approved Services','services','Approved'],['rejected_services','Rejected Services','services','Rejected'],['requests_received','Requests Received','requests'],['pending_requests','Pending Requests','requests','Pending']];
   for(const [key,caption,page,status] of cards){
     const card=element('a',undefined,'stat stat-link');card.href='#'+page;
-    card.append(element('span',caption,'stat-label'),element('strong',counts[key]==null?'Unavailable':new Intl.NumberFormat().format(counts[key]),'stat-value'),element('span',volunteerScopeLabel(),'stat-hint'));
+    card.append(element('span',caption,'stat-label'),element('strong',counts[key]==null?'Unavailable':new Intl.NumberFormat().format(counts[key]),'stat-value'),element('span',memberScopeLabel(),'stat-hint'));
     card.addEventListener('click',()=>{state.set(page,{page:1,...(status?{status}:{})});if(currentPage()===page)render();});stats.append(card);
   }
   return stats;
@@ -70,9 +51,9 @@ async function renderOfferingForm(run) {
     {name:'service_name',label:'Service Name',max:100},{name:'description',label:'Description',type:'textarea',max:300},
     {name:'category_id',label:'Service Category',numeric:true,choices:categories},{name:'time_credit',label:'Time Credits',type:'number',numeric:true,min:1,max:2147483647},
     {name:'note',label:'Note',type:'textarea',max:150,optional:true}];
-  const values={library_id:volunteerLibraryId || (identity.libraries.length===1?identity.libraries[0].library_id:'')};
+  const values={library_id:memberLibraryId || (identity.libraries.length===1?identity.libraries[0].library_id:'')};
   const form=await buildForm(fields,values,async(data)=>{
-    const result=await api('services','POST',data);volunteerLibraryId=String(data.library_id);state.set('services',{page:1});await saved(result.message,'services');
+    const result=await api('services','POST',data);memberLibraryId=String(data.library_id);state.set('services',{page:1});await saved(result.message,'services');
   },()=>{location.hash='services';},{warning:'Your new service will be Pending until a Librarian reviews it.'});
   if(run!==generation)return;
   const box=panel('Offer Service');box.append(form);content.replaceChildren(box);

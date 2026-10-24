@@ -3,6 +3,7 @@ const {fields}=require('../admin/validation');
 const {createSqlWriteStore}=require('../admin/write-store');
 const {createProfileOperations}=require('../auth/profile-service');
 const {serviceOffering}=require('./validation');
+const {resolveStatus}=require('../auth/statuses');
 
 const notFound=()=>{throw new AccessError('Record not found in your registered memberships.',404);};
 async function assertVolunteer(tx,context) {
@@ -16,11 +17,6 @@ async function assertVolunteer(tx,context) {
   for(const membership of memberships) if((await tx.select('Libraries',{library_id:membership.library_id})).length===1) valid.push(membership);
   if(!valid.length || (context.libraryId && !valid.some((m)=>m.library_id===context.libraryId))) throw new AccessError('You do not have a valid membership at this library.');
   return {volunteerId:volunteers[0].volunteer_id,memberships:valid};
-}
-function resolveStatus(statuses,name) {
-  const rows=statuses.filter((s)=>typeof s.status_name==='string' && s.status_name.trim().toLowerCase()===name);
-  if(rows.length!==1) throw new AccessError(`A unique ${name} status is required. Ask the database owner to review Statuses. Nothing was changed.`,409);
-  return rows[0].status_id;
 }
 function createVolunteerService(store=createSqlWriteStore(undefined,{capability:'volunteer'})) {
   const run=(context,work)=>store.transaction(async(tx)=>work(tx,await assertVolunteer(tx,context)));

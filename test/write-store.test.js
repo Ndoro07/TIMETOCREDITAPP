@@ -91,3 +91,24 @@ test('Volunteer SQL capability cannot edit approval, accounts, memberships, refe
   const f=fakeConnection();await assert.rejects(createSqlWriteStore(f.connect,{capability:mode}).transaction(work));assert(!f.log.some((r)=>/^\s*(INSERT|UPDATE|DELETE)\b/.test(r[1])));
  }
 });
+
+const serviceRequestValues={request_reason:"Learning'; --",request_date:'2026-10-24',pendingStatusId:92,approvedStatusId:91};
+test('Library User SQL request insertion repeats exact account, membership, Approved and active-duplicate guards',async()=>{
+ const f=fakeConnection();const id=await createSqlWriteStore(f.connect,{capability:'library-user'}).transaction((tx)=>tx.createServiceRequest(10,9,1,serviceRequestValues));assert.equal(id,123);
+ const insert=f.log.find((r)=>r[1]?.startsWith('INSERT INTO dbo.Service_requests'));
+ assert.deepEqual(insert[2],{...serviceRequestValues,personId:10,serviceId:9,membershipId:1});assert.match(insert[1],/OUTPUT INSERTED.request_id/);assert(!insert[1].includes(serviceRequestValues.request_reason));
+ for(const clause of ['s.status_id=@approvedStatusId','u.person_id=@personId','um.llid=@membershipId','um.library_id=vl.library_id','local_registration.luid=u.luid AND local_registration.library_id=vl.library_id)=1','existing.luid=u.luid','existing.status_id IN (@pendingStatusId,@approvedStatusId)'])assert(insert[1].includes(clause));
+ assert(!/UPDATE.*credit_balance|INSERT INTO.*Transactions/.test(insert[1]));assert.deepEqual(f.log.at(-1),['commit']);
+});
+test('Library User request insertion rolls back on eligibility change, SQL failure, extra fields and encoding loss',async()=>{
+ for(const options of [{offeringChanged:true},{failInsert:true},{encodingFailure:true}]){
+  const f=fakeConnection(options);await assert.rejects(createSqlWriteStore(f.connect,{capability:'library-user'}).transaction((tx)=>tx.createServiceRequest(10,9,1,serviceRequestValues)));assert.deepEqual(f.log.at(-1),['rollback']);assert(!f.log.some((r)=>r[0]==='commit'));
+ }
+ const f=fakeConnection();await assert.rejects(createSqlWriteStore(f.connect,{capability:'library-user'}).transaction((tx)=>tx.createServiceRequest(10,9,1,{...serviceRequestValues,luid:16})));assert(!f.log.some((r)=>r[1]?.startsWith('INSERT')));
+});
+test('Library User capability cannot grant decisions, registrations, balances, sessions or generic request writes',async()=>{
+ for(const work of [(tx)=>tx.decideRequest(3,11,1,40,1,70),(tx)=>tx.decideService(1,1,40,1),(tx)=>tx.insert('Service_requests',{service_id:9}),(tx)=>tx.insert('Libraryusers_libraries',{luid:10,library_id:3}),(tx)=>tx.update('Libraryusers_libraries',1,{credit_balance:99}),(tx)=>tx.update('Service_requests',3,{status_id:1}),(tx)=>tx.remove('Service_requests',1),(tx)=>tx.insert('Online_sessions',{session_title:'Unlinked'}),(tx)=>tx.update('Persons',10,{role:'Admin'})]){
+  const f=fakeConnection();await assert.rejects(createSqlWriteStore(f.connect,{capability:'library-user'}).transaction(work));assert(!f.log.some((r)=>/^\s*(INSERT|UPDATE|DELETE)\b/.test(r[1])));assert.deepEqual(f.log.at(-1),['rollback']);
+ }
+ for(const capability of ['admin','operator','volunteer']){const f=fakeConnection();await assert.rejects(createSqlWriteStore(f.connect,{capability}).transaction((tx)=>tx.createServiceRequest(10,9,1,serviceRequestValues)));assert(!f.log.some((r)=>r[1]?.startsWith('INSERT')));}
+});
