@@ -1,3 +1,4 @@
+const {activeMembership}=require('../database/stages');
 const bcrypt = require('bcryptjs');
 const { createProfileOperations } = require('../auth/profile-service');
 const { AccessError } = require('../auth/authorization');
@@ -38,7 +39,7 @@ async function member(tx,context,personId) {
     return { person,...role,local:role.record,memberships:[role.record] };
   }
   const memberships = await tx.select(role.spec.membership,{[role.spec.key]:role.record[role.spec.key]});
-  const local = memberships.filter((m) => m.library_id === context.libraryId);
+  const local = memberships.filter((m) => m.library_id === context.libraryId && activeMembership(m,tx.stage));
   if (local.length !== 1) denied();
   return { person,...role,local:local[0],memberships };
 }
@@ -51,7 +52,7 @@ async function addMembership(tx,personId,role,libraryId) {
   const spec = roleSpecs[role];
   if (role === 'Operator') { const id=await tx.insert('Operators',{person_id:personId,library_id:libraryId}); return {id}; }
   const roleRecord = await one(tx,spec.table,{person_id:personId});
-  if ((await tx.select(spec.membership,{[spec.key]:roleRecord[spec.key],library_id:libraryId})).length) conflict('This person is already registered at your library.');
+  if ((await tx.select(spec.membership,{[spec.key]:roleRecord[spec.key],library_id:libraryId})).filter((m)=>activeMembership(m,tx.stage)).length) conflict('This person is already registered at your library.');
   const membership_no = await allocateNumber(tx);
   const id = await tx.insert(spec.membership,{[spec.key]:roleRecord[spec.key],library_id:libraryId,membership_no,credit_balance:0});
   return {id,membership_no};

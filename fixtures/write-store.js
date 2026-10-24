@@ -1,3 +1,4 @@
+const {activeMembership}=require('../backend/database/stages');
 const bcrypt = require('bcryptjs');
 const {AccessError}=require('../backend/auth/authorization');
 const contract = require('../backend/database/admin-schema.json');
@@ -25,23 +26,23 @@ function makeWriteStore() {
   let failTable=null;
   const events=[];
   const store={
-    get state(){return state;}, events,
+    get state(){return state;}, events, stage:'baseline-v1',
     failInsert(table){failTable=table;},
     async transaction(work){
       let release;const previous=chain;chain=new Promise((resolve)=>{release=resolve;});await previous;
       const draft=structuredClone(state);events.push('begin');
-      const tx={
+      const tx={stage:store.stage,
         async select(table,where={},insensitive=false){return structuredClone(draft[table].filter((row)=>Object.entries(where).every(([key,value])=>insensitive&&typeof value==='string'?String(row[key]).trim().toLowerCase()===value.trim().toLowerCase():row[key]===value)));},
-        async insert(table,values){if(failTable===table)throw new Error('Injected insert failure');const key=KEYS[table];const id=Math.max(0,...draft[table].map((row)=>row[key]))+1;draft[table].push({...values,[key]:id});return id;},
+        async insert(table,values){if(failTable===table)throw new Error('Injected insert failure');const key=KEYS[table];const id=Math.max(0,...draft[table].map((row)=>row[key]))+1;draft[table].push({...((store.stage==='session-mvp-v1' && ['Libraryusers_libraries','Volunteers_libraries'].includes(table))?{revoked_at_utc:null,revoked_by_person_id:null,revocation_reason:null}:{}),...values,[key]:id});return id;},
         async update(table,id,values){const row=draft[table].find((row)=>row[KEYS[table]]===id);Object.assign(row,values);},
         async decideService(id,libraryId,pendingStatusId,targetStatusId){
-          const row=draft.Services.find((s)=>s.service_id===id && s.status_id===pendingStatusId && draft.Volunteers_libraries.some((m)=>m.vlid===s.vlid && m.library_id===libraryId));
+          const row=draft.Services.find((s)=>s.service_id===id && s.status_id===pendingStatusId && draft.Volunteers_libraries.some((m)=>m.vlid===s.vlid && m.library_id===libraryId && activeMembership(m,store.stage)));
           if(!row)throw new AccessError('The service changed before your decision.',409);
           row.status_id=targetStatusId;
           if(failTable==='service-decision')throw new Error('Injected decision failure');
         },
         async offerService(personId,membershipId,values){
-          const membership=draft.Volunteers_libraries.find((m)=>m.vlid===membershipId && draft.Volunteers.some((v)=>v.volunteer_id===m.volunteer_id && v.person_id===personId));
+          const membership=draft.Volunteers_libraries.find((m)=>m.vlid===membershipId && activeMembership(m,store.stage) && draft.Volunteers.some((v)=>v.volunteer_id===m.volunteer_id && v.person_id===personId));
           if(!membership)throw new AccessError('Your membership changed.',409);
           const id=await tx.insert('Services',{...values,vlid:membershipId});
           if(failTable==='offer-after-insert')throw new Error('Injected offering failure');
@@ -50,16 +51,16 @@ function makeWriteStore() {
         async decideRequest(requestId,personId,libraryId,pendingStatusId,approvedStatusId,targetStatusId){
           const request=draft.Service_requests.find((r)=>r.request_id===requestId && r.status_id===pendingStatusId);
           const service=draft.Services.find((s)=>s.service_id===request?.service_id && s.status_id===approvedStatusId);
-          const member=draft.Volunteers_libraries.find((m)=>m.vlid===service?.vlid && m.library_id===libraryId && draft.Volunteers.some((v)=>v.volunteer_id===m.volunteer_id && v.person_id===personId));
-          if(!request || !service || !member || draft.Libraryusers_libraries.filter((m)=>m.luid===request.luid && m.library_id===libraryId).length!==1)throw new AccessError('Request eligibility or status changed.',409);
+          const member=draft.Volunteers_libraries.find((m)=>m.vlid===service?.vlid && m.library_id===libraryId && activeMembership(m,store.stage) && draft.Volunteers.some((v)=>v.volunteer_id===m.volunteer_id && v.person_id===personId));
+          if(!request || !service || !member || draft.Libraryusers_libraries.filter((m)=>m.luid===request.luid && m.library_id===libraryId && activeMembership(m,store.stage)).length!==1)throw new AccessError('Request eligibility or status changed.',409);
           request.status_id=targetStatusId;
           if(failTable==='request-decision')throw new Error('Injected request decision failure');
         },
         async createServiceRequest(personId,serviceId,membershipId,values){
-          const membership=draft.Libraryusers_libraries.find((m)=>m.llid===membershipId && draft.Library_users.some((u)=>u.luid===m.luid && u.person_id===personId));
+          const membership=draft.Libraryusers_libraries.find((m)=>m.llid===membershipId && activeMembership(m,store.stage) && draft.Library_users.some((u)=>u.luid===m.luid && u.person_id===personId));
           const service=draft.Services.find((s)=>s.service_id===serviceId && s.status_id===values.approvedStatusId);
-          const offeredAt=draft.Volunteers_libraries.find((m)=>m.vlid===service?.vlid);
-          if(!membership || !service || membership.library_id!==offeredAt?.library_id || draft.Libraryusers_libraries.filter((m)=>m.luid===membership.luid && m.library_id===offeredAt.library_id).length!==1 || draft.Service_requests.some((r)=>r.service_id===serviceId && r.luid===membership.luid && [values.pendingStatusId,values.approvedStatusId].includes(r.status_id)))throw new AccessError('Service eligibility, membership or an existing request changed.',409);
+          const offeredAt=draft.Volunteers_libraries.find((m)=>m.vlid===service?.vlid && activeMembership(m,store.stage));
+          if(!membership || !service || membership.library_id!==offeredAt?.library_id || draft.Libraryusers_libraries.filter((m)=>m.luid===membership.luid && m.library_id===offeredAt.library_id && activeMembership(m,store.stage)).length!==1 || draft.Service_requests.some((r)=>r.service_id===serviceId && r.luid===membership.luid && [values.pendingStatusId,values.approvedStatusId].includes(r.status_id)))throw new AccessError('Service eligibility, membership or an existing request changed.',409);
           const id=await tx.insert('Service_requests',{service_id:serviceId,luid:membership.luid,request_reason:values.request_reason,request_date:values.request_date,status_id:values.pendingStatusId,note:null});
           if(failTable==='request-after-insert')throw new Error('Injected request creation failure');
           return id;

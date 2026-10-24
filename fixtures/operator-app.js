@@ -1,3 +1,4 @@
+const {activeMembership}=require('../backend/database/stages');
 const {makeAdminAppFixture}=require('./admin-app');
 const {createOperatorService}=require('../backend/operator/service');
 const {UNAVAILABLE}=require('../backend/operator/repository');
@@ -16,14 +17,14 @@ function makeOperatorAppFixture() {
   state.Online_sessions.push({session_id:99,session_title:'Private unlinked session',note:'Library One',status_id:1});
   const availability={available:false,reason:UNAVAILABLE};
   const safePerson=(id)=>{const p=store.state.Persons.find((p)=>p.person_id===id);return{first_name:p?.first_name,last_name:p?.last_name,username:p?.username,email:p?.email,phone:p?.phone};};
-  const members=(libraryId)=>store.state.Libraryusers_libraries.filter((m)=>m.library_id===libraryId).flatMap((m)=>{
+  const members=(libraryId)=>store.state.Libraryusers_libraries.filter((m)=>m.library_id===libraryId && activeMembership(m,store.stage)).flatMap((m)=>{
     const u=store.state.Library_users.find((u)=>u.luid===m.luid),p=store.state.Persons.find((p)=>p.person_id===u?.person_id&&p.role==='Library User'),l=store.state.Libraries.find((l)=>l.library_id===m.library_id);
     return p&&l?[{id:m.llid,membership_no:m.membership_no,...safePerson(p.person_id),library_name:l.library_name,credit_balance:m.credit_balance,library_id:m.library_id}]:[];
   });
-  const volunteers=(libraryId)=>store.state.Volunteers_libraries.filter((m)=>m.library_id===libraryId).map((m)=>({id:m.vlid,...safePerson(store.state.Volunteers.find((v)=>v.volunteer_id===m.volunteer_id).person_id),membership_no:m.membership_no,library_id:libraryId,library_name:store.state.Libraries.find((l)=>l.library_id===libraryId).library_name,offered_services:store.state.Services.filter((s)=>s.vlid===m.vlid).length}));
+  const volunteers=(libraryId)=>store.state.Volunteers_libraries.filter((m)=>m.library_id===libraryId && activeMembership(m,store.stage)).map((m)=>({id:m.vlid,...safePerson(store.state.Volunteers.find((v)=>v.volunteer_id===m.volunteer_id).person_id),membership_no:m.membership_no,library_id:libraryId,library_name:store.state.Libraries.find((l)=>l.library_id===libraryId).library_name,offered_services:store.state.Services.filter((s)=>s.vlid===m.vlid).length}));
   const services=async(libraryId)=>{
     const result=await adminRepository.list('services',libraryId,{page:1,pageSize:100000});
-    return result.rows.map((s)=>{const m=store.state.Volunteers_libraries.find((m)=>m.vlid===s.vlid),v=store.state.Volunteers.find((v)=>v.volunteer_id===m.volunteer_id),p=safePerson(v.person_id);return{...s,status_name:s.status_name?.trim(),volunteer:p.first_name+' '+p.last_name,category_name:store.state.Service_categories.find((c)=>c.category_id===s.category_id)?.category_name};});
+    return result.rows.filter((s)=>store.state.Volunteers_libraries.some((m)=>m.vlid===s.vlid && activeMembership(m,store.stage))).map((s)=>{const m=store.state.Volunteers_libraries.find((m)=>m.vlid===s.vlid),v=store.state.Volunteers.find((v)=>v.volunteer_id===m.volunteer_id),p=safePerson(v.person_id);return{...s,status_name:s.status_name?.trim(),volunteer:p.first_name+' '+p.last_name,category_name:store.state.Service_categories.find((c)=>c.category_id===s.category_id)?.category_name};});
   };
   const operatorRepository={
     async list(resource,libraryId,options){

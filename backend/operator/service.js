@@ -1,3 +1,4 @@
+const {activeMembership}=require('../database/stages');
 const { AccessError } = require('../auth/authorization');
 const { fields } = require('../admin/validation');
 const { createSqlWriteStore } = require('../admin/write-store');
@@ -22,7 +23,7 @@ function createOperatorService(store = createSqlWriteStore(undefined,{capability
       if (!['approve','reject'].includes(decision)) throw new AccessError('Invalid service decision.',400);
       return run(context,async (tx) => {
         const services = await tx.select('Services',{service_id:serviceId});
-        if (services.length !== 1 || (await tx.select('Volunteers_libraries',{vlid:services[0].vlid,library_id:context.libraryId})).length !== 1) throw new AccessError('Service not found at your library.',404);
+        if (services.length !== 1 || (await tx.select('Volunteers_libraries',{vlid:services[0].vlid,library_id:context.libraryId})).filter((m)=>activeMembership(m,tx.stage)).length !== 1) throw new AccessError('Service not found at your library.',404);
         const statuses = await tx.select('Statuses');
         const targetName = decision === 'approve' ? 'approved' : 'rejected';
         const resolveStatus = (name) => {

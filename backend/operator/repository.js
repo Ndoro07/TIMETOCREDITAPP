@@ -7,21 +7,21 @@ const MEMBERS = `SELECT m.llid AS id,m.membership_no,p.first_name,p.last_name,p.
   l.library_name,m.credit_balance,m.library_id
   FROM dbo.Library_users u JOIN dbo.Libraryusers_libraries m ON m.luid=u.luid
   JOIN dbo.Persons p ON p.person_id=u.person_id JOIN dbo.Libraries l ON l.library_id=m.library_id
-  WHERE m.library_id=@libraryId AND p.role='Library User'`;
+  WHERE m.library_id=@libraryId AND p.role='Library User' /*active:m*/`;
 const VOLUNTEERS = `SELECT m.vlid AS id,p.first_name,p.last_name,p.username,m.membership_no,l.library_name,m.library_id,
   (SELECT COUNT(*) FROM dbo.Services s WHERE s.vlid=m.vlid) AS offered_services
   FROM dbo.Volunteers v JOIN dbo.Volunteers_libraries m ON m.volunteer_id=v.volunteer_id
   JOIN dbo.Persons p ON p.person_id=v.person_id JOIN dbo.Libraries l ON l.library_id=m.library_id
-  WHERE m.library_id=@libraryId AND p.role='Volunteer'`;
+  WHERE m.library_id=@libraryId AND p.role='Volunteer' /*active:m*/`;
 const REQUESTS = `SELECT r.request_id AS id,r.service_id,s.service_name,r.request_reason,r.request_date,r.status_id,st.status_name,r.note,
   CONCAT(p.first_name,' ',p.last_name) AS requester,CONCAT(vp.first_name,' ',vp.last_name) AS volunteer,m.library_id
   FROM dbo.Service_requests r JOIN dbo.Services s ON s.service_id=r.service_id
   JOIN dbo.Volunteers_libraries m ON m.vlid=s.vlid JOIN dbo.Volunteers v ON v.volunteer_id=m.volunteer_id
   JOIN dbo.Persons vp ON vp.person_id=v.person_id LEFT JOIN dbo.Library_users u ON u.luid=r.luid
   LEFT JOIN dbo.Persons p ON p.person_id=u.person_id LEFT JOIN dbo.Statuses st ON st.status_id=r.status_id
-  WHERE m.library_id=@libraryId`;
+  WHERE m.library_id=@libraryId /*active:m*/`;
 const SERVICE_SCOPE = `FROM dbo.Services s JOIN dbo.Volunteers_libraries m ON m.vlid=s.vlid
-  LEFT JOIN dbo.Statuses st ON st.status_id=s.status_id WHERE m.library_id=@libraryId`;
+  LEFT JOIN dbo.Statuses st ON st.status_id=s.status_id WHERE m.library_id=@libraryId /*active:m*/`;
 const UNAVAILABLE = 'Session reporting is unavailable until sessions can be linked to their library.';
 function createOperatorRepository({ query=runQuery, inspect=inspectSchema }={}) {
   const shared = createAdminRepository({query,inspect});
@@ -35,7 +35,7 @@ function createOperatorRepository({ query=runQuery, inspect=inspectSchema }={}) 
   }
   async function list(resource,libraryId,options) {
     if (resource === 'sessions') return {...await sessionAvailability(),rows:[],total:null,scope:'library'};
-    if (resource === 'services' || resource === 'locations') return shared.list(resource,libraryId,options);
+    if (resource === 'services' || resource === 'locations') return shared.list(resource,libraryId,options,resource==='services');
     const source = {members:MEMBERS,volunteers:VOLUNTEERS,requests:REQUESTS}[resource];
     if (!source) throw new Error('Unknown Librarian resource');
     const columns = {members:['membership_no','first_name','last_name','username','email','phone','library_name'],volunteers:['first_name','last_name','username','membership_no','library_name'],requests:['service_name','requester','volunteer','request_reason']}[resource];

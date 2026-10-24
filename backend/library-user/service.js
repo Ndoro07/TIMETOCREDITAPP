@@ -1,3 +1,4 @@
+const {activeMembership}=require('../database/stages');
 const {AccessError}=require('../auth/authorization');
 const {fields,id,text}=require('../admin/validation');
 const {createSqlWriteStore}=require('../admin/write-store');
@@ -10,7 +11,7 @@ async function assertLibraryUser(tx,context) {
   for(const table of ['Itadmins','Operators','Volunteers'])otherRoles.push(...await tx.select(table,{person_id:context.personId}));
   if(people.length!==1 || people[0].role!=='Library User' || users.length!==1 || otherRoles.length)throw new AccessError('Your Library User role assignment changed. Please sign in again.');
   const memberships=await tx.select('Libraryusers_libraries',{luid:users[0].luid}),valid=[];
-  for(const membership of memberships)if((await tx.select('Libraries',{library_id:membership.library_id})).length===1)valid.push(membership);
+  for(const membership of memberships)if(activeMembership(membership,tx.stage) && (await tx.select('Libraries',{library_id:membership.library_id})).length===1)valid.push(membership);
   if(!valid.length || (context.libraryId && !valid.some((m)=>m.library_id===context.libraryId)))throw new AccessError('You do not have a valid membership at this library.');
   return {luid:users[0].luid,memberships:valid};
 }
@@ -24,7 +25,7 @@ function createLibraryUserService(store=createSqlWriteStore(undefined,{capabilit
       return run(context,async(tx,actor)=>{
         const services=await tx.select('Services',{service_id:serviceId});if(services.length!==1)notFound();
         const service=services[0],offeredAt=await tx.select('Volunteers_libraries',{vlid:service.vlid});
-        if(offeredAt.length!==1)notFound();
+        if(offeredAt.length!==1 || !activeMembership(offeredAt[0],tx.stage))notFound();
         const libraryId=offeredAt[0].library_id;
         if(context.libraryId && libraryId!==context.libraryId)notFound();
         const memberships=actor.memberships.filter((m)=>m.library_id===libraryId);

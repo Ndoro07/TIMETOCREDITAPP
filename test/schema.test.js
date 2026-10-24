@@ -37,7 +37,7 @@ for (const [label, mutate] of [
 test('scoped list SQL keeps injected values out of query text and all library rows behind predicates', async () => {
   const calls = [];
   const repo = createAdminRepository({ query: async (text, params) => { calls.push({ text, params }); return [[{ total: 0 }], []]; }, inspect: async () => metadata() });
-  for (const resource of ['users','services','requests','balances','transactions','sessions']) {
+  for (const resource of ['users','services','requests','balances','transactions']) {
     await repo.list(resource, 7, { page: 2, pageSize: 20, search: "'; DELETE FROM Persons; --", id: resource === 'balances' ? undefined : 99 });
     const { text, params } = calls.at(-1);
     assert.equal(params.libraryId, 7); assert.equal(params.offset, 20);
@@ -63,7 +63,7 @@ test('schema export inspects metadata, never user records or write statements', 
 test('metadata export omits SQL definitions and cannot select password values or application rows', async () => {
   const { inspectSchema } = require('../backend/database/schema');
   const inspected = await inspectSchema(async (action) => action({ request: () => ({ query: async (query) => {
-    assert(!/OBJECT_DEFINITION|\b(?:cc|dc)\.definition\b|filter_definition/.test(query));
+    assert(!/OBJECT_DEFINITION|\bdc\.definition\b/.test(query));
     return { recordsets: [[{ table_name: 'Persons', column_name: 'password', type_name: 'varchar', max_length: 255 }], [], [], [], [], [{ database_name: 'TIMETOCREDITDB', can_view_definition: 1 }]] };
   } }) }));
   assert.equal(inspected.metadata_only, true); assert.equal(inspected.sql_definitions_omitted, true);

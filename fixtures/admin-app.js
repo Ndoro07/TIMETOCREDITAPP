@@ -1,3 +1,4 @@
+const {activeMembership}=require('../backend/database/stages');
 const {makeWriteStore}=require('./write-store');
 const {createAdminService}=require('../backend/admin/service');
 function makeAdminAppFixture() {
@@ -11,7 +12,7 @@ function makeAdminAppFixture() {
    for(const[role,[table,key]]of Object.entries(specs))for(const row of store.state[table].filter((r)=>r.person_id===personId)){
     roles.push({role,role_id:row[key]});
     const rows=role==='Volunteer'?store.state.Volunteers_libraries.filter((r)=>r.volunteer_id===row[key]):role==='Library User'?store.state.Libraryusers_libraries.filter((r)=>r.luid===row[key]):[row];
-    for(const member of rows){const library=store.state.Libraries.find((l)=>l.library_id===member.library_id);if(library)memberships.push({role,role_id:row[key],library_id:library.library_id,library_name:library.library_name});}
+    for(const member of rows.filter((m)=>['Volunteer','Library User'].includes(role)?activeMembership(m,store.stage):true)){const library=store.state.Libraries.find((l)=>l.library_id===member.library_id);if(library)memberships.push({role,role_id:row[key],library_id:library.library_id,library_name:library.library_name});}
    }
    return structuredClone({persons,roles,memberships});
   },
@@ -23,7 +24,7 @@ function makeAdminAppFixture() {
    for(const roleRow of store.state[table]){
     const p=store.state.Persons.find((person)=>person.person_id===roleRow.person_id&&person.role===role);if(!p)continue;
     const memberships=role==='Operator'?[roleRow]:store.state[role==='Volunteer'?'Volunteers_libraries':'Libraryusers_libraries'].filter((r)=>r[key]===roleRow[key]);
-    for(const member of memberships.filter((m)=>m.library_id===libraryId))rows.push({...safe(p),id:p.person_id,library_id:libraryId,membership_no:member.membership_no,credit_balance:member.credit_balance,library_count:memberships.length});
+    for(const member of memberships.filter((m)=>m.library_id===libraryId && (role==='Operator' || activeMembership(m,store.stage))))rows.push({...safe(p),id:p.person_id,library_id:libraryId,membership_no:member.membership_no,credit_balance:member.credit_balance,library_count:memberships.length});
    }
   }return rows;
  }

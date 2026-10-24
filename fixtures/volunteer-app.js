@@ -1,3 +1,4 @@
+const {activeMembership}=require('../backend/database/stages');
 const {makeOperatorAppFixture}=require('./operator-app');
 const {createVolunteerService}=require('../backend/volunteer/service');
 const {SESSION_REASON,TRANSACTION_REASON}=require('../backend/volunteer/repository');
@@ -15,14 +16,14 @@ function makeVolunteerAppFixture() {
     {request_id:7,service_id:2,luid:10,request_reason:'Unapproved service request',status_id:40},
     {request_id:8,service_id:1,luid:10,request_reason:'Previously rejected',status_id:70});
   const status=(id)=>store.state.Statuses.find((s)=>s.status_id===id)?.status_name?.trim();
-  const memberships=(personId,libraryId)=>store.state.Volunteers_libraries.filter((m)=>store.state.Volunteers.some((v)=>v.volunteer_id===m.volunteer_id && v.person_id===personId) && store.state.Libraries.some((l)=>l.library_id===m.library_id) && (!libraryId || m.library_id===libraryId));
+  const memberships=(personId,libraryId)=>store.state.Volunteers_libraries.filter((m)=>activeMembership(m,store.stage) && store.state.Volunteers.some((v)=>v.volunteer_id===m.volunteer_id && v.person_id===personId) && store.state.Libraries.some((l)=>l.library_id===m.library_id) && (!libraryId || m.library_id===libraryId));
   const credits=(personId,libraryId)=>memberships(personId,libraryId).map((m)=>({id:m.vlid,library_id:m.library_id,library_name:store.state.Libraries.find((l)=>l.library_id===m.library_id).library_name,membership_no:m.membership_no,credit_balance:m.credit_balance}));
   function services(personId,libraryId){return store.state.Services.filter((s)=>memberships(personId,libraryId).some((m)=>m.vlid===s.vlid)).map((s)=>{const m=memberships(personId,libraryId).find((m)=>m.vlid===s.vlid);return{...s,id:s.service_id,status_name:status(s.status_id),category_name:store.state.Service_categories.find((c)=>c.category_id===s.category_id)?.category_name,library_id:m.library_id,library_name:store.state.Libraries.find((l)=>l.library_id===m.library_id).library_name,membership_no:m.membership_no};});}
   function requests(personId,libraryId){
     const offered=services(personId,libraryId);
     return store.state.Service_requests.flatMap((r)=>{
       const service=offered.find((s)=>s.id===r.service_id),user=store.state.Library_users.find((u)=>u.luid===r.luid),person=store.state.Persons.find((p)=>p.person_id===user?.person_id && p.role==='Library User');
-      const registrations=store.state.Libraryusers_libraries.filter((m)=>m.luid===r.luid && m.library_id===service?.library_id);
+      const registrations=store.state.Libraryusers_libraries.filter((m)=>m.luid===r.luid && m.library_id===service?.library_id && activeMembership(m,store.stage));
       if(!service || !person || !registrations.length)return[];
       return[{...r,id:r.request_id,service_name:service.service_name,status_name:status(r.status_id),library_id:service.library_id,library_name:service.library_name,requester:person.first_name+' '+person.last_name,can_decide:status(r.status_id)?.toLowerCase()==='pending' && service.status_name?.toLowerCase()==='approved' && registrations.length===1}];
     });
