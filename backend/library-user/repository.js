@@ -7,9 +7,9 @@ const JOINED_REASON='Joined sessions are unavailable until a verified participat
 const TRANSACTION_REASON='Transaction history is unavailable until transactions identify your exact library membership account and verified debit or credit entries.';
 const MEMBERSHIP_SCOPE=`FROM dbo.Libraryusers_libraries um JOIN dbo.Library_users u ON u.luid=um.luid
   JOIN dbo.Persons owner ON owner.person_id=u.person_id AND owner.role='Library User' JOIN dbo.Libraries l ON l.library_id=um.library_id
-  WHERE u.person_id=@personId AND (@libraryId IS NULL OR um.library_id=@libraryId)`;
+  WHERE u.person_id=@personId AND (@libraryId IS NULL OR um.library_id=@libraryId) /*active:um*/`;
 const SERVICE_MEMBERSHIP=`EXISTS(SELECT 1 FROM dbo.Library_users u JOIN dbo.Persons owner ON owner.person_id=u.person_id AND owner.role='Library User'
-  JOIN dbo.Libraryusers_libraries um ON um.luid=u.luid WHERE u.person_id=@personId AND um.library_id=vl.library_id)`;
+  JOIN dbo.Libraryusers_libraries um ON um.luid=u.luid WHERE u.person_id=@personId AND um.library_id=vl.library_id /*active:um*/)`;
 const SERVICES=`SELECT s.service_id AS id,s.service_name,s.description,s.category_id,c.category_name,s.time_credit,
   CONCAT(vp.first_name,' ',vp.last_name) AS volunteer,vl.library_id,l.library_name,st.status_name
   FROM dbo.Services s JOIN dbo.Volunteers_libraries vl ON vl.vlid=s.vlid JOIN dbo.Libraries l ON l.library_id=vl.library_id
@@ -17,7 +17,7 @@ const SERVICES=`SELECT s.service_id AS id,s.service_name,s.description,s.categor
   LEFT JOIN dbo.Service_categories c ON c.category_id=s.category_id JOIN dbo.Statuses st ON st.status_id=s.status_id
   WHERE s.status_id=@approvedStatusId AND LOWER(LTRIM(RTRIM(st.status_name)))='approved'
   AND (SELECT COUNT(*) FROM dbo.Statuses current_status WHERE LOWER(LTRIM(RTRIM(current_status.status_name)))='approved')=1
-  AND (@libraryId IS NULL OR vl.library_id=@libraryId) AND ${SERVICE_MEMBERSHIP}`;
+  AND (@libraryId IS NULL OR vl.library_id=@libraryId) /*active:vl*/ AND ${SERVICE_MEMBERSHIP}`;
 const REQUESTS=`SELECT r.request_id AS id,r.service_id,s.service_name,r.request_date,r.request_reason,st.status_name,
   CONCAT(vp.first_name,' ',vp.last_name) AS volunteer,vl.library_id,l.library_name
   FROM dbo.Service_requests r JOIN dbo.Library_users u ON u.luid=r.luid
@@ -25,8 +25,8 @@ const REQUESTS=`SELECT r.request_id AS id,r.service_id,s.service_name,r.request_
   JOIN dbo.Services s ON s.service_id=r.service_id JOIN dbo.Volunteers_libraries vl ON vl.vlid=s.vlid
   JOIN dbo.Libraries l ON l.library_id=vl.library_id LEFT JOIN dbo.Volunteers v ON v.volunteer_id=vl.volunteer_id
   LEFT JOIN dbo.Persons vp ON vp.person_id=v.person_id AND vp.role='Volunteer' LEFT JOIN dbo.Statuses st ON st.status_id=r.status_id
-  WHERE u.person_id=@personId AND (@libraryId IS NULL OR vl.library_id=@libraryId)
-  AND EXISTS(SELECT 1 FROM dbo.Libraryusers_libraries um WHERE um.luid=u.luid AND um.library_id=vl.library_id)`;
+  WHERE u.person_id=@personId AND (@libraryId IS NULL OR vl.library_id=@libraryId) /*active:vl*/
+  AND EXISTS(SELECT 1 FROM dbo.Libraryusers_libraries um WHERE um.luid=u.luid AND um.library_id=vl.library_id /*active:um*/)`;
 const CREDITS=`SELECT um.llid AS id,um.library_id,l.library_name,um.membership_no,um.credit_balance ${MEMBERSHIP_SCOPE}`;
 const SEARCH={services:['service_name','description','category_name','volunteer','library_name'],requests:['service_name','request_reason','volunteer','library_name'],credits:['library_name','membership_no']};
 function createLibraryUserRepository({query=runQuery,inspect=inspectSchema}={}) {

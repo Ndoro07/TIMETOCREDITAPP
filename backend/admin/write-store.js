@@ -1,11 +1,13 @@
 const { withConnection } = require('../database/connection');
 const { SCHEMA_QUERY } = require('../database/schema');
 const contract = require('../database/admin-schema.json');
+const {detectStage,activeSql}=require('../database/stages');
+const additions=require('../database/contracts/session-mvp-v1.json');
 const { AccessError } = require('../auth/authorization');
 
 const writable = new Set(['Persons','Operators','Volunteers','Library_users','Volunteers_libraries','Libraryusers_libraries','Libraries','Cities','Locations','Service_categories']);
 const metadata = new Map();
-for (const column of contract.columns) {
+for (const column of [...contract.columns,...additions.columns.filter((c)=>!contract.columns.some((b)=>b.table_name===c.table_name))]) {
   if (!metadata.has(column.table_name)) metadata.set(column.table_name, new Map());
   metadata.get(column.table_name).set(column.column_name, column);
 }
@@ -18,20 +20,7 @@ function columnSql(table, column) {
   if (!metadata.get(table)?.has(column)) throw new Error('Unknown storage column');
   return `[${column}]`;
 }
-function assertSchema(recordsets) {
-  const [columns, indexes, foreignKeys, checks, triggers, context] = recordsets;
-  const fail = () => { throw new AccessError('Database structure has changed or metadata access is incomplete. Writes require schema review.', 503); };
-  if (context?.[0]?.database_name !== contract.database || context[0].can_view_definition !== 1) fail();
-  for (const table of metadata.keys()) {
-    const expected = contract.columns.filter((c) => c.table_name === table);
-    const actual = columns.filter((c) => c.table_name === table);
-    if (expected.length !== actual.length || expected.some((c) => !actual.some((a) => Object.keys(c).every((key) => a[key] === c[key])))) fail();
-  }
-  const actualKeys = indexes.filter((i) => i.is_primary_key).map((i) => Object.fromEntries(['schema_name','table_name','column_name','key_ordinal'].map((key) => [key,i[key]])));
-  if (actualKeys.length !== contract.primaryKeys.length || contract.primaryKeys.some((key) => !actualKeys.some((actual) => JSON.stringify(actual) === JSON.stringify(key)))) fail();
-  if (foreignKeys.length !== contract.foreignKeys.length || contract.foreignKeys.some((fk) => !foreignKeys.some((actual) => Object.keys(fk).every((key) => actual[key] === fk[key])))) fail();
-  if (checks.some((c) => !c.is_disabled) || triggers.some((t) => !t.is_disabled)) fail();
-}
+function assertSchema(recordsets) { return detectStage(recordsets); }
 function sqlError(error) {
   if (error instanceof AccessError) return error;
   if ([547,2601,2627].includes(error.number)) return new AccessError('The change conflicts with an existing record or historical reference. Nothing was saved.',409);
@@ -61,7 +50,7 @@ function createSqlWriteStore(connect = withConnection, { capability = 'admin' } 
             SELECT @result AS result;`);
           if (lock[0][0].result < 0) throw new AccessError('Another library update is being saved. Please retry.',409);
           const observed = await execute(SCHEMA_QUERY);
-          assertSchema(observed);
+          const stage=assertSchema(observed);
           const collations = new Map(observed[0].map((column) => [`${column.table_name}.${column.column_name}`,column.collation_name]));
           function whereClause(table, where, insensitive = false) {
             const parameters = {};
@@ -85,6 +74,7 @@ function createSqlWriteStore(connect = withConnection, { capability = 'admin' } 
             }
           }
           const store = {
+            stage,
             async select(table, where = {}, insensitive = false) {
               const filter = whereClause(table,where,insensitive);
               return (await execute(`SELECT * FROM ${tableSql(table)} WITH (UPDLOCK,HOLDLOCK) WHERE ${filter.text};`,filter.parameters))[0];
@@ -114,7 +104,7 @@ function createSqlWriteStore(connect = withConnection, { capability = 'admin' } 
               if (capability !== 'operator') throw new Error('Service decisions require Librarian capability');
               const [rows] = await execute(`UPDATE s SET status_id=@targetStatusId OUTPUT INSERTED.service_id AS id
                 FROM dbo.Services s JOIN dbo.Volunteers_libraries v ON v.vlid=s.vlid
-                WHERE s.service_id=@serviceId AND v.library_id=@libraryId AND s.status_id=@pendingStatusId;`,
+                WHERE s.service_id=@serviceId AND v.library_id=@libraryId AND s.status_id=@pendingStatusId${activeSql(stage,'v')};`,
               {serviceId,libraryId,pendingStatusId,targetStatusId});
               if (rows.length !== 1) throw new AccessError('The service changed before your decision. Refresh and try again.',409);
             },
@@ -128,7 +118,7 @@ function createSqlWriteStore(connect = withConnection, { capability = 'admin' } 
                 SELECT @service_name,@description,@category_id,@time_credit,@note,@status_id,@created_at,m.vlid
                 FROM dbo.Volunteers_libraries m JOIN dbo.Volunteers v ON v.volunteer_id=m.volunteer_id
                 JOIN dbo.Persons p ON p.person_id=v.person_id JOIN dbo.Libraries l ON l.library_id=m.library_id
-                WHERE m.vlid=@membershipId AND v.person_id=@personId AND p.role='Volunteer';`,{...values,membershipId,personId});
+                WHERE m.vlid=@membershipId AND v.person_id=@personId AND p.role='Volunteer'${activeSql(stage,'m')};`,{...values,membershipId,personId});
               if(rows.length!==1)throw new AccessError('Your membership changed before this service could be offered. Nothing was saved.',409);
               return rows[0].id;
             },
@@ -142,7 +132,7 @@ function createSqlWriteStore(connect = withConnection, { capability = 'admin' } 
                 JOIN dbo.Persons requester ON requester.person_id=u.person_id AND requester.role='Library User'
                 WHERE r.request_id=@requestId AND v.person_id=@personId AND m.library_id=@libraryId
                 AND r.status_id=@pendingStatusId AND s.status_id=@approvedStatusId
-                AND (SELECT COUNT(*) FROM dbo.Libraryusers_libraries um WHERE um.luid=r.luid AND um.library_id=m.library_id)=1;`,
+                AND (SELECT COUNT(*) FROM dbo.Libraryusers_libraries um WHERE um.luid=r.luid AND um.library_id=m.library_id${activeSql(stage,'um')})=1${activeSql(stage,'m')};`,
                 {requestId,personId,libraryId,pendingStatusId,approvedStatusId,targetStatusId});
               if(rows.length!==1)throw new AccessError('Request eligibility or status changed. Refresh and try again.',409);
             },
@@ -159,15 +149,15 @@ function createSqlWriteStore(connect = withConnection, { capability = 'admin' } 
                 JOIN dbo.Libraries l ON l.library_id=vl.library_id
                 JOIN dbo.Libraryusers_libraries um ON um.library_id=vl.library_id JOIN dbo.Library_users u ON u.luid=um.luid
                 JOIN dbo.Persons p ON p.person_id=u.person_id AND p.role='Library User'
-                WHERE s.service_id=@serviceId AND s.status_id=@approvedStatusId AND u.person_id=@personId AND um.llid=@membershipId
-                AND (SELECT COUNT(*) FROM dbo.Libraryusers_libraries local_registration WHERE local_registration.luid=u.luid AND local_registration.library_id=vl.library_id)=1
+                WHERE s.service_id=@serviceId AND s.status_id=@approvedStatusId AND u.person_id=@personId AND um.llid=@membershipId${activeSql(stage,'um')}${activeSql(stage,'vl')}
+                AND (SELECT COUNT(*) FROM dbo.Libraryusers_libraries local_registration WHERE local_registration.luid=u.luid AND local_registration.library_id=vl.library_id${activeSql(stage,'local_registration')})=1
                 AND NOT EXISTS(SELECT 1 FROM dbo.Service_requests existing WHERE existing.service_id=s.service_id AND existing.luid=u.luid
                   AND existing.status_id IN (@pendingStatusId,@approvedStatusId));`,{...values,personId,serviceId,membershipId});
               if(rows.length!==1)throw new AccessError('Service eligibility, membership or an existing request changed. Refresh and try again. Nothing was saved.',409);
               return rows[0].id;
             },
             async referenced(table,id) {
-              for (const fk of contract.foreignKeys.filter((item) => item.target_table === table)) {
+              for (const fk of observed[2].filter((item) => item.target_table === table && item.target_column === primaryKey(table))) {
                 if ((await store.select(fk.source_table,{ [fk.source_column]: id })).length) return true;
               }
               return false;

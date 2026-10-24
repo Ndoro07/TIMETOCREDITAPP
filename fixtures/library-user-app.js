@@ -1,3 +1,4 @@
+const {activeMembership}=require('../backend/database/stages');
 const {makeVolunteerAppFixture}=require('./volunteer-app');
 const {createLibraryUserService}=require('../backend/library-user/service');
 const {resolveStatus}=require('../backend/auth/statuses');
@@ -15,12 +16,12 @@ function makeLibraryUserAppFixture(){
     {request_id:11,service_id:8,luid:10,request_reason:'Unregistered membership request',status_id:40},
     {request_id:12,service_id:10,luid:10,request_reason:'Rejected previous computing request',request_date:'2026-10-23',status_id:70});
   const status=(id)=>store.state.Statuses.find((s)=>s.status_id===id)?.status_name?.trim();
-  const memberships=(personId,libraryId)=>store.state.Libraryusers_libraries.filter((m)=>store.state.Library_users.some((u)=>u.luid===m.luid && u.person_id===personId) && store.state.Libraries.some((l)=>l.library_id===m.library_id) && (!libraryId || m.library_id===libraryId));
+  const memberships=(personId,libraryId)=>store.state.Libraryusers_libraries.filter((m)=>activeMembership(m,store.stage) && store.state.Library_users.some((u)=>u.luid===m.luid && u.person_id===personId) && store.state.Libraries.some((l)=>l.library_id===m.library_id) && (!libraryId || m.library_id===libraryId));
   const credits=(personId,libraryId)=>memberships(personId,libraryId).map((m)=>({id:m.llid,library_id:m.library_id,library_name:store.state.Libraries.find((l)=>l.library_id===m.library_id).library_name,membership_no:m.membership_no,credit_balance:m.credit_balance}));
   function services(personId,libraryId){
     const approved=resolveStatus(store.state.Statuses,'approved');
     return store.state.Services.flatMap((s)=>{
-      const offeredAt=store.state.Volunteers_libraries.find((m)=>m.vlid===s.vlid),volunteer=store.state.Volunteers.find((v)=>v.volunteer_id===offeredAt?.volunteer_id),person=store.state.Persons.find((p)=>p.person_id===volunteer?.person_id && p.role==='Volunteer');
+      const offeredAt=store.state.Volunteers_libraries.find((m)=>m.vlid===s.vlid && activeMembership(m,store.stage)),volunteer=store.state.Volunteers.find((v)=>v.volunteer_id===offeredAt?.volunteer_id),person=store.state.Persons.find((p)=>p.person_id===volunteer?.person_id && p.role==='Volunteer');
       if(s.status_id!==approved || !person || !memberships(personId,libraryId).some((m)=>m.library_id===offeredAt?.library_id))return[];
       return[{id:s.service_id,service_name:s.service_name,description:s.description,category_id:s.category_id,category_name:store.state.Service_categories.find((c)=>c.category_id===s.category_id)?.category_name,time_credit:s.time_credit,status_name:status(s.status_id),volunteer:person.first_name+' '+person.last_name,library_id:offeredAt.library_id,library_name:store.state.Libraries.find((l)=>l.library_id===offeredAt.library_id).library_name}];
     });
@@ -28,7 +29,7 @@ function makeLibraryUserAppFixture(){
   function requests(personId,libraryId){
     const users=store.state.Library_users.filter((u)=>u.person_id===personId);
     return store.state.Service_requests.flatMap((r)=>{
-      const service=store.state.Services.find((s)=>s.service_id===r.service_id),offeredAt=store.state.Volunteers_libraries.find((m)=>m.vlid===service?.vlid);
+      const service=store.state.Services.find((s)=>s.service_id===r.service_id),offeredAt=store.state.Volunteers_libraries.find((m)=>m.vlid===service?.vlid && activeMembership(m,store.stage));
       if(!users.some((u)=>u.luid===r.luid) || !memberships(personId,libraryId).some((m)=>m.library_id===offeredAt?.library_id))return[];
       const volunteer=store.state.Volunteers.find((v)=>v.volunteer_id===offeredAt.volunteer_id),person=store.state.Persons.find((p)=>p.person_id===volunteer?.person_id && p.role==='Volunteer');
       return[{id:r.request_id,service_id:r.service_id,service_name:service.service_name,request_reason:r.request_reason,request_date:r.request_date,status_name:status(r.status_id),volunteer:person?person.first_name+' '+person.last_name:'',library_id:offeredAt.library_id,library_name:store.state.Libraries.find((l)=>l.library_id===offeredAt.library_id).library_name}];

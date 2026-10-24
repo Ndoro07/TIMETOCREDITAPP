@@ -1,34 +1,27 @@
-const { withConnection } = require('../database/connection');
+const phase7=require('../config/phase7');
 const { inspectSchema } = require('../database/schema');
-const { sessionScope } = require('./session-scope');
 
-async function runQuery(text, parameters = {}) {
-  return withConnection(async (pool, sql) => {
-    const request = pool.request();
-    for (const [key, value] of Object.entries(parameters)) request.input(key, typeof value === 'number' ? sql.Int : sql.NVarChar(100), value);
-    return (await request.query(text)).recordsets;
-  });
-}
+const { runQuery } = require('../database/read-query');
 
 const PEOPLE = `
 SELECT p.person_id AS id,p.first_name,p.last_name,p.username,p.email,p.phone,p.street,p.location_id,p.role,
   m.membership_no,m.credit_balance,m.library_id,
   (SELECT COUNT(*) FROM Libraryusers_libraries other WHERE other.luid=u.luid) AS library_count
 FROM Persons p JOIN Library_users u ON u.person_id=p.person_id
-JOIN Libraryusers_libraries m ON m.luid=u.luid WHERE m.library_id=@libraryId AND p.role='Library User'
+JOIN Libraryusers_libraries m ON m.luid=u.luid WHERE m.library_id=@libraryId AND p.role='Library User' /*active:m*/
 UNION ALL
 SELECT p.person_id,p.first_name,p.last_name,p.username,p.email,p.phone,p.street,p.location_id,p.role,
   m.membership_no,m.credit_balance,m.library_id,
   (SELECT COUNT(*) FROM Volunteers_libraries other WHERE other.volunteer_id=v.volunteer_id)
 FROM Persons p JOIN Volunteers v ON v.person_id=p.person_id
-JOIN Volunteers_libraries m ON m.volunteer_id=v.volunteer_id WHERE m.library_id=@libraryId AND p.role='Volunteer'
+JOIN Volunteers_libraries m ON m.volunteer_id=v.volunteer_id WHERE m.library_id=@libraryId AND p.role='Volunteer' /*active:m*/
 UNION ALL
 SELECT p.person_id,p.first_name,p.last_name,p.username,p.email,p.phone,p.street,p.location_id,p.role,
   NULL,NULL,o.library_id,1
 FROM Persons p JOIN Operators o ON o.person_id=p.person_id WHERE o.library_id=@libraryId AND p.role='Operator'`;
 const SERVICES = `SELECT s.service_id AS id,s.service_name,s.description,s.time_credit,s.category_id,c.category_name,
   s.status_id,st.status_name,s.created_at,s.note,CONCAT(p.first_name,' ',p.last_name) AS volunteer,
-  v.library_id FROM Services s JOIN Volunteers_libraries v ON v.vlid=s.vlid
+  /*state:v*/ AS owner_membership_state,v.library_id FROM Services s JOIN Volunteers_libraries v ON v.vlid=s.vlid
   JOIN Volunteers volunteer ON volunteer.volunteer_id=v.volunteer_id JOIN Persons p ON p.person_id=volunteer.person_id
   LEFT JOIN Service_categories c ON c.category_id=s.category_id LEFT JOIN Statuses st ON st.status_id=s.status_id
   WHERE v.library_id=@libraryId`;
@@ -46,9 +39,9 @@ const TRANSACTIONS = `SELECT t.transaction_id AS id,t.request_id,s.service_name,
   LEFT JOIN Statuses st ON st.status_id=t.status_id LEFT JOIN Operators o ON o.operator_id=t.operator_id
   LEFT JOIN Persons p ON p.person_id=o.person_id WHERE v.library_id=@libraryId`;
 const BALANCES = `SELECT CONCAT('Library User:',m.llid) AS id,p.first_name,p.last_name,p.username,'Library User' AS role,
-  m.membership_no,m.credit_balance,m.library_id FROM Libraryusers_libraries m
+  m.membership_no,m.credit_balance,m.library_id,/*state:m*/ AS membership_state FROM Libraryusers_libraries m
   JOIN Library_users u ON u.luid=m.luid JOIN Persons p ON p.person_id=u.person_id WHERE m.library_id=@libraryId
-  UNION ALL SELECT CONCAT('Volunteer:',m.vlid),p.first_name,p.last_name,p.username,'Volunteer',m.membership_no,m.credit_balance,m.library_id
+  UNION ALL SELECT CONCAT('Volunteer:',m.vlid),p.first_name,p.last_name,p.username,'Volunteer',m.membership_no,m.credit_balance,m.library_id,/*state:m*/
   FROM Volunteers_libraries m JOIN Volunteers v ON v.volunteer_id=m.volunteer_id
   JOIN Persons p ON p.person_id=v.person_id WHERE m.library_id=@libraryId`;
 const SOURCES = {
@@ -65,16 +58,12 @@ const SEARCH_COLUMNS = {
 };
 function createAdminRepository({ query = runQuery, inspect = inspectSchema } = {}) {
   async function sessionSource() {
-    let plan;
-    try { plan = sessionScope(await inspect()); }
-    catch { return { available: false, reason: 'Session schema metadata could not be read. Run the read-only schema export on Windows for review.' }; }
-    if (!plan.available) return plan;
-    return { ...plan, source: `SELECT DISTINCT os.session_id AS id,os.session_title,os.session_date,
-      CONVERT(varchar(8),os.start_time,108) AS start_time,CONVERT(varchar(8),os.end_time,108) AS end_time,
-      os.platform,os.status_id FROM ${plan.from} WHERE ${plan.predicate}` };
+    if (!phase7.sessionReporting) return { available:false, reason:'Session reporting is disabled pending separate Phase 7 session implementation and activation approval.' };
+    throw new Error('Session reporting requires a reviewed implementation.');
   }
-  async function list(resource, libraryId, options) {
+  async function list(resource, libraryId, options, activeOwner = false) {
     let source = SOURCES[resource];
+    if(resource==='services' && activeOwner)source+=' /*active:v*/';
     if (resource === 'sessions') {
       const plan = await sessionSource();
       if (!plan.available) return { available: false, reason: plan.reason, rows: [], total: null };
@@ -107,15 +96,15 @@ function createAdminRepository({ query = runQuery, inspect = inspectSchema } = {
   }
   async function dashboard(libraryId) {
     const results = await query(`
-      SELECT (SELECT COUNT(DISTINCT luid) FROM Libraryusers_libraries WHERE library_id=@libraryId) AS library_users,
-        (SELECT COUNT(DISTINCT volunteer_id) FROM Volunteers_libraries WHERE library_id=@libraryId) AS volunteers,
+      SELECT (SELECT COUNT(DISTINCT luid) FROM Libraryusers_libraries m WHERE library_id=@libraryId /*active:m*/) AS library_users,
+        (SELECT COUNT(DISTINCT volunteer_id) FROM Volunteers_libraries m WHERE library_id=@libraryId /*active:m*/) AS volunteers,
         (SELECT COUNT(DISTINCT person_id) FROM Operators WHERE library_id=@libraryId) AS operators,
         CASE WHEN EXISTS(SELECT 1 FROM Statuses WHERE LOWER(LTRIM(RTRIM(status_name)))='approved') THEN
           (SELECT COUNT(*) FROM Services s JOIN Volunteers_libraries v ON v.vlid=s.vlid JOIN Statuses st ON st.status_id=s.status_id
-          WHERE v.library_id=@libraryId AND LOWER(LTRIM(RTRIM(st.status_name)))='approved') ELSE NULL END AS approved_services,
+          WHERE v.library_id=@libraryId /*active:v*/ AND LOWER(LTRIM(RTRIM(st.status_name)))='approved') ELSE NULL END AS approved_services,
         CASE WHEN EXISTS(SELECT 1 FROM Statuses WHERE LOWER(LTRIM(RTRIM(status_name)))='pending') THEN
           (SELECT COUNT(*) FROM Services s JOIN Volunteers_libraries v ON v.vlid=s.vlid JOIN Statuses st ON st.status_id=s.status_id
-          WHERE v.library_id=@libraryId AND LOWER(LTRIM(RTRIM(st.status_name)))='pending') ELSE NULL END AS pending_services,
+          WHERE v.library_id=@libraryId /*active:v*/ AND LOWER(LTRIM(RTRIM(st.status_name)))='pending') ELSE NULL END AS pending_services,
         (SELECT COUNT(*) FROM Service_requests r JOIN Services s ON s.service_id=r.service_id JOIN Volunteers_libraries v ON v.vlid=s.vlid
           WHERE v.library_id=@libraryId) AS service_requests;
       SELECT TOP(5) s.service_id,s.service_name,s.created_at,st.status_name FROM Services s

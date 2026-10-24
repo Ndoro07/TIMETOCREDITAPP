@@ -1,3 +1,4 @@
+const {activeMembership}=require('../database/stages');
 const {AccessError}=require('../auth/authorization');
 const {fields}=require('../admin/validation');
 const {createSqlWriteStore}=require('../admin/write-store');
@@ -14,7 +15,7 @@ async function assertVolunteer(tx,context) {
   if(people.length!==1 || people[0].role!=='Volunteer' || volunteers.length!==1 || otherRoles.length) throw new AccessError('Your Volunteer role assignment changed. Please sign in again.');
   const memberships=await tx.select('Volunteers_libraries',{volunteer_id:volunteers[0].volunteer_id});
   const valid=[];
-  for(const membership of memberships) if((await tx.select('Libraries',{library_id:membership.library_id})).length===1) valid.push(membership);
+  for(const membership of memberships) if(activeMembership(membership,tx.stage) && (await tx.select('Libraries',{library_id:membership.library_id})).length===1) valid.push(membership);
   if(!valid.length || (context.libraryId && !valid.some((m)=>m.library_id===context.libraryId))) throw new AccessError('You do not have a valid membership at this library.');
   return {volunteerId:volunteers[0].volunteer_id,memberships:valid};
 }
@@ -52,7 +53,7 @@ function createVolunteerService(store=createSqlWriteStore(undefined,{capability:
         const users=await tx.select('Library_users',{luid:request.luid});
         if(users.length!==1)notFound();
         const requester=await tx.select('Persons',{person_id:users[0].person_id});
-        const registrations=await tx.select('Libraryusers_libraries',{luid:request.luid,library_id:libraryId});
+        const registrations=(await tx.select('Libraryusers_libraries',{luid:request.luid,library_id:libraryId})).filter((m)=>activeMembership(m,tx.stage));
         if(requester.length!==1 || requester[0].role!=='Library User' || registrations.length!==1)throw new AccessError('The requester must have one valid Library User membership at the service library. No decision was saved.',409);
         const statuses=await tx.select('Statuses'),pendingId=resolveStatus(statuses,'pending'),approvedId=resolveStatus(statuses,'approved');
         const targetName=decision==='approve'?'approved':'rejected',targetId=resolveStatus(statuses,targetName);

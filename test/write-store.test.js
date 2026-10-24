@@ -1,17 +1,18 @@
 const{test}=require('node:test');const assert=require('node:assert/strict');const contract=require('../backend/database/admin-schema.json');
 const{createSqlWriteStore,assertSchema}=require('../backend/admin/write-store');
-function metadata(){return[structuredClone(contract.columns).map((column)=>({...column,collation_name:column.type_name==='varchar'?'SQL_Latin1_General_CP1_CI_AS':null})),contract.primaryKeys.map((k)=>({...k,is_primary_key:true})),structuredClone(contract.foreignKeys),[],[],[{database_name:'TIMETOCREDITDB',can_view_definition:1}]];}
+const {stageRecordsets}=require('../fixtures/schema-stages');
+function metadata(){return stageRecordsets();}
 test('write guard accepts the reviewed schema and rejects drift, incomplete visibility, triggers and changed FKs',()=>{
  assert.doesNotThrow(()=>assertSchema(metadata()));
  for(const mutate of[(m)=>m[0].pop(),(m)=>m[2][0].delete_action='CASCADE',(m)=>m[4].push({is_disabled:false}),(m)=>m[5][0].can_view_definition=0]){const m=metadata();mutate(m);assert.throws(()=>assertSchema(m),/schema review/);}
 });
-function fakeConnection({failInsert=false,encodingFailure=false,invalidCollation=false,decisionChanged=false,decisionFailure=false,offeringChanged=false}={}){
+function fakeConnection({failInsert=false,encodingFailure=false,invalidCollation=false,decisionChanged=false,decisionFailure=false,offeringChanged=false,stage='baseline-v1'}={}){
  const log=[];let transaction;
  const sql={ISOLATION_LEVEL:{SERIALIZABLE:'serializable'},Int:'int',MAX:'max',NVarChar:(length)=>'nvarchar:'+length};
  sql.Transaction=class{constructor(){transaction=this;}on(){}async begin(level){log.push(['begin',level]);}async commit(){log.push(['commit']);}async rollback(){log.push(['rollback']);}};
  sql.Request=class{constructor(tx){assert.equal(tx,transaction);this.parameters={};}input(name,type,value){this.parameters[name]=value;return this;}async query(text){log.push(['query',text,this.parameters]);
   if(text.includes('sp_getapplock'))return{recordsets:[[{result:0}]]};
-  if(text.includes('sys.columns')){const result=metadata();if(invalidCollation)for(const column of result[0])column.collation_name='invalid;SQL';return{recordsets:result};}
+  if(text.includes('sys.columns')){const result=stageRecordsets(stage);if(invalidCollation)for(const column of result[0])column.collation_name='invalid;SQL';return{recordsets:result};}
   if(text.includes('AS roundtrip'))return{recordsets:[[{roundtrip:encodingFailure?'?':this.parameters.value,bytes:this.parameters.value.length}]]};
   if(text.startsWith('UPDATE s SET status_id') || text.startsWith('UPDATE r SET status_id')){if(decisionFailure)throw Object.assign(new Error('private failure'),{number:1205});return{recordsets:[decisionChanged?[]:[{id:2}]]};}
   if(text.startsWith('INSERT')){if(failInsert)throw Object.assign(new Error('private sql detail'),{number:547});return{recordsets:[offeringChanged?[]:[{id:123}]]};}
@@ -111,4 +112,20 @@ test('Library User capability cannot grant decisions, registrations, balances, s
   const f=fakeConnection();await assert.rejects(createSqlWriteStore(f.connect,{capability:'library-user'}).transaction(work));assert(!f.log.some((r)=>/^\s*(INSERT|UPDATE|DELETE)\b/.test(r[1])));assert.deepEqual(f.log.at(-1),['rollback']);
  }
  for(const capability of ['admin','operator','volunteer']){const f=fakeConnection();await assert.rejects(createSqlWriteStore(f.connect,{capability}).transaction((tx)=>tx.createServiceRequest(10,9,1,serviceRequestValues)));assert(!f.log.some((r)=>r[1]?.startsWith('INSERT')));}
+});
+
+for(const [capability,action,alias]of [
+ ['operator',(tx)=>tx.decideService(2,1,40,1),'v'],
+ ['volunteer',(tx)=>tx.offerService(11,1,offeringValues),'m'],
+ ['volunteer',(tx)=>tx.decideRequest(3,11,1,40,1,70),'um'],
+ ['library-user',(tx)=>tx.createServiceRequest(10,9,1,serviceRequestValues),'local_registration'],
+])test('session-stage final SQL repeats active membership for '+capability+' '+alias,async()=>{
+ const f=fakeConnection({stage:'session-mvp-v1'});await createSqlWriteStore(f.connect,{capability}).transaction(action);
+ const sql=f.log.find((r)=>r[0]==='query'&&/^(INSERT|UPDATE) /.test(r[1]))[1];
+ assert(sql.includes(alias+'.revoked_at_utc IS NULL'));assert(sql.includes(alias+'.revoked_by_person_id IS NULL'));assert(sql.includes(alias+'.revocation_reason IS NULL'));
+ assert(!/UPDATE.*credit_balance|INSERT INTO.*(?:Online_sessions|Transactions|Session_events)/.test(sql));
+});
+test('Admin reference protection includes the new session agreements without hiding revoked history',async()=>{
+ const f=fakeConnection({stage:'session-mvp-v1'});await createSqlWriteStore(f.connect).transaction((tx)=>tx.referenced('Volunteers_libraries',1));
+ assert(f.log.some((r)=>r[1]?.includes('SELECT * FROM [dbo].[Request_session_agreements]')));
 });

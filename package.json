@@ -14,7 +14,10 @@
     "test:browser:sidebar": "node scripts/browser-sidebar.js",
     "test:browser:librarian": "node scripts/browser-librarian.js",
     "test:browser:volunteer": "node scripts/browser-volunteer.js",
-    "test:browser:library-user": "node scripts/browser-library-user.js"
+    "test:browser:library-user": "node scripts/browser-library-user.js",
+    "check:db-stage": "node scripts/check-db-stage.js",
+    "prepare:session-sql": "node scripts/prepare-session-migration.js",
+    "test:sql-copy": "node --test test/integration/session-migration.test.js"
   },
   "repository": {
     "type": "git",

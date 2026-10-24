@@ -1,18 +1,14 @@
-const { withConnection } = require('./connection');
+const { runQuery } = require('./read-query');
 
 // Identifiers are fixed here; values from the browser are always parameters.
+function createIdentityRepository(query=runQuery) {
 async function findByUsername(username) {
-  return withConnection(async (pool, sql) => {
-    const result = await pool.request().input('username', sql.VarChar(50), username).query(`
-      SELECT person_id, password FROM Persons WHERE username = @username;
-    `);
-    return result.recordset;
-  });
+  const result=await query('SELECT person_id,password FROM Persons WHERE username=@username;', {username});
+  return result[0];
 }
 
 async function loadIdentity(personId) {
-  return withConnection(async (pool, sql) => {
-    const result = await pool.request().input('personId', sql.Int, personId).query(`
+  const result = await query(`
       SELECT person_id, first_name, role, password FROM Persons WHERE person_id = @personId;
       SELECT 'Admin' AS role, itadmin_id AS role_id FROM Itadmins WHERE person_id = @personId
       UNION ALL SELECT 'Operator', operator_id FROM Operators WHERE person_id = @personId
@@ -24,13 +20,14 @@ async function loadIdentity(personId) {
         FROM Operators o JOIN Libraries l ON l.library_id = o.library_id WHERE o.person_id = @personId
       UNION ALL SELECT 'Volunteer', v.volunteer_id, l.library_id, l.library_name
         FROM Volunteers v JOIN Volunteers_libraries m ON m.volunteer_id = v.volunteer_id
-        JOIN Libraries l ON l.library_id = m.library_id WHERE v.person_id = @personId
+        JOIN Libraries l ON l.library_id = m.library_id WHERE v.person_id = @personId /*active:m*/
       UNION ALL SELECT 'Library User', u.luid, l.library_id, l.library_name
         FROM Library_users u JOIN Libraryusers_libraries m ON m.luid = u.luid
-        JOIN Libraries l ON l.library_id = m.library_id WHERE u.person_id = @personId;
-    `);
-    return { persons: result.recordsets[0], roles: result.recordsets[1], memberships: result.recordsets[2] };
-  });
+        JOIN Libraries l ON l.library_id = m.library_id WHERE u.person_id = @personId /*active:m*/;
+    `, {personId});
+  return { persons: result[0], roles: result[1], memberships: result[2] };
 }
 
-module.exports = { findByUsername, loadIdentity };
+return {findByUsername,loadIdentity};
+}
+module.exports = {...createIdentityRepository(),createIdentityRepository};

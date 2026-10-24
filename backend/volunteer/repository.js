@@ -7,26 +7,26 @@ const TRANSACTION_REASON='Transaction history is unavailable until transactions 
 const MEMBERSHIP_SCOPE=`FROM dbo.Volunteers_libraries m JOIN dbo.Volunteers v ON v.volunteer_id=m.volunteer_id
   JOIN dbo.Persons owner ON owner.person_id=v.person_id AND owner.role='Volunteer'
   JOIN dbo.Libraries l ON l.library_id=m.library_id
-  WHERE v.person_id=@personId AND (@libraryId IS NULL OR m.library_id=@libraryId)`;
+  WHERE v.person_id=@personId AND (@libraryId IS NULL OR m.library_id=@libraryId) /*active:m*/`;
 const SERVICE_JOINS=`FROM dbo.Services s JOIN dbo.Volunteers_libraries m ON m.vlid=s.vlid
   JOIN dbo.Volunteers v ON v.volunteer_id=m.volunteer_id JOIN dbo.Persons owner ON owner.person_id=v.person_id AND owner.role='Volunteer'
   JOIN dbo.Libraries l ON l.library_id=m.library_id LEFT JOIN dbo.Service_categories c ON c.category_id=s.category_id
   LEFT JOIN dbo.Statuses st ON st.status_id=s.status_id`;
-const OWNER_PREDICATE='v.person_id=@personId AND (@libraryId IS NULL OR m.library_id=@libraryId)';
+const OWNER_PREDICATE='v.person_id=@personId AND (@libraryId IS NULL OR m.library_id=@libraryId) /*active:m*/';
 const SERVICES=`SELECT s.service_id AS id,s.service_name,s.description,s.category_id,c.category_name,s.time_credit,s.created_at,s.note,
   s.status_id,st.status_name,m.library_id,l.library_name,m.membership_no ${SERVICE_JOINS} WHERE ${OWNER_PREDICATE}`;
 // EXISTS avoids multiplying requests when legacy data contains duplicate membership rows.
 const REQUESTS=`SELECT r.request_id AS id,r.service_id,s.service_name,r.request_reason,r.request_date,r.note,r.status_id,st.status_name,
   CONCAT(p.first_name,' ',p.last_name) AS requester,m.library_id,l.library_name,
   CAST(CASE WHEN LOWER(LTRIM(RTRIM(st.status_name)))='pending' AND LOWER(LTRIM(RTRIM(service_status.status_name)))='approved'
-    AND (SELECT COUNT(*) FROM dbo.Libraryusers_libraries um WHERE um.luid=r.luid AND um.library_id=m.library_id)=1
+    AND (SELECT COUNT(*) FROM dbo.Libraryusers_libraries um WHERE um.luid=r.luid AND um.library_id=m.library_id /*active:um*/)=1
     THEN 1 ELSE 0 END AS bit) AS can_decide
   FROM dbo.Service_requests r JOIN dbo.Services s ON s.service_id=r.service_id
   JOIN dbo.Volunteers_libraries m ON m.vlid=s.vlid JOIN dbo.Volunteers v ON v.volunteer_id=m.volunteer_id
   JOIN dbo.Persons owner ON owner.person_id=v.person_id AND owner.role='Volunteer' JOIN dbo.Libraries l ON l.library_id=m.library_id
   JOIN dbo.Library_users u ON u.luid=r.luid JOIN dbo.Persons p ON p.person_id=u.person_id AND p.role='Library User'
   LEFT JOIN dbo.Statuses st ON st.status_id=r.status_id LEFT JOIN dbo.Statuses service_status ON service_status.status_id=s.status_id
-  WHERE ${OWNER_PREDICATE} AND EXISTS(SELECT 1 FROM dbo.Libraryusers_libraries um WHERE um.luid=r.luid AND um.library_id=m.library_id)`;
+  WHERE ${OWNER_PREDICATE} AND EXISTS(SELECT 1 FROM dbo.Libraryusers_libraries um WHERE um.luid=r.luid AND um.library_id=m.library_id /*active:um*/)`;
 const CREDITS=`SELECT m.vlid AS id,m.library_id,l.library_name,m.membership_no,m.credit_balance ${MEMBERSHIP_SCOPE}`;
 const SOURCES={services:SERVICES,requests:REQUESTS,credits:CREDITS};
 const SEARCH={services:['service_name','description','category_name','library_name','membership_no'],requests:['service_name','requester','request_reason','library_name'],credits:['library_name','membership_no']};

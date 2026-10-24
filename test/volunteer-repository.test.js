@@ -13,7 +13,7 @@ test('Volunteer lists and details retain ownership and optional library predicat
     assert.match(sql,/v.person_id=@personId AND \(@libraryId IS NULL OR m.library_id=@libraryId\)/);
     assert.match(sql,/id=@id/);assert.match(sql,/OFFSET @offset/);assert(!sql.includes(search));assert(!/password/i.test(sql));
     if(resource==='requests'){
-      assert.match(sql,/EXISTS\(SELECT 1 FROM dbo.Libraryusers_libraries um WHERE um.luid=r.luid AND um.library_id=m.library_id\)/);
+      assert.match(sql,/EXISTS\(SELECT 1 FROM dbo.Libraryusers_libraries um WHERE um.luid=r.luid AND um.library_id=m.library_id \/\*active:um\*\/\)/);
       assert.match(sql,/service_status.status_name/);assert.match(sql,/AS can_decide/);
     }
     if(resource==='credits')assert.match(sql,/m.vlid AS id,m.library_id,l.library_name,m.membership_no,m.credit_balance/);
