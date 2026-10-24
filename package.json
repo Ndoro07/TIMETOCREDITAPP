@@ -1,7 +1,7 @@
 {
   "name": "timetocreditapp",
   "version": "1.0.0",
-  "description": "INF3 Library Learning Services and Credits System \u2014 Admin management and library-scoped Librarian workspace",
+  "description": "INF3 Library Learning Services and Credits System \u2014 library-scoped Admin, Librarian and Volunteer workspaces",
   "main": "backend/server.js",
   "scripts": {
     "start": "node backend/server.js",
@@ -12,7 +12,8 @@
     "test:browser": "node scripts/browser-check.js",
     "test:browser:writes": "node scripts/browser-admin-writes.js",
     "test:browser:sidebar": "node scripts/browser-sidebar.js",
-    "test:browser:librarian": "node scripts/browser-librarian.js"
+    "test:browser:librarian": "node scripts/browser-librarian.js",
+    "test:browser:volunteer": "node scripts/browser-volunteer.js"
   },
   "repository": {
     "type": "git",

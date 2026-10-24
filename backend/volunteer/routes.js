@@ -1,0 +1,46 @@
+const express=require('express');
+const {rateLimit}=require('express-rate-limit');
+const {requireRole}=require('../middleware/access');
+const {AccessError,authorizeLibrary,validId}=require('../auth/authorization');
+const {renewPasswordSession}=require('../auth/renew-password-session');
+const {listOptions}=require('../admin/routes');
+const {createVolunteerRepository}=require('./repository');
+const {createVolunteerService}=require('./service');
+const RESOURCES=new Set(['services','requests','credits','sessions','session-scheduling','transactions','categories','locations']);
+function createVolunteerRouter(repository=createVolunteerRepository(),service=createVolunteerService(),sessionSecret) {
+  const router=express.Router();router.use(requireRole('Volunteer'));
+  router.use((req,_res,next)=>{
+    req.volunteerLibraryId=req.query.libraryId===undefined?null:authorizeLibrary(req.identity,req.query.libraryId);
+    next();
+  });
+  const context=(req)=>({personId:req.identity.person_id,libraryId:req.volunteerLibraryId});
+  const recordId=(value)=>{const id=validId(value);if(!id)throw new AccessError('Invalid record ID.',400);return id;};
+  router.post('/services',async(req,res)=>{
+    if(req.body?.library_id!==undefined)authorizeLibrary(req.identity,req.body.library_id);
+    res.status(201).json(await service.offerService(context(req),req.body));
+  });
+  for(const decision of ['approve','reject'])router.post('/requests/:id/'+decision,async(req,res)=>res.json(await service.decideRequest(context(req),recordId(req.params.id),decision,req.body)));
+  router.put('/profile',async(req,res)=>res.json(await service.updateProfile(context(req),req.body)));
+  router.post('/profile/password',rateLimit({windowMs:15*60*1000,limit:5,standardHeaders:'draft-8',legacyHeaders:false,message:{error:'Too many password attempts. Try again later.'}}),async(req,res)=>{
+    const personId=req.identity.person_id,{hash}=await service.changePassword(context(req),req.body);
+    await renewPasswordSession(req,res,hash,personId,sessionSecret);
+  });
+  router.get('/profile',async(req,res)=>res.json(await repository.profile(req.identity.person_id)));
+  router.get('/dashboard',async(req,res)=>res.json(await repository.dashboard(req.identity.person_id,req.volunteerLibraryId)));
+  router.get('/:resource',async(req,res,next)=>{
+    const resource=req.params.resource;if(!RESOURCES.has(resource))return next();
+    if(Object.keys(req.query).some((key)=>!['libraryId','search','page','pageSize','status'].includes(key)))throw new AccessError('Unknown list filter.',400);
+    const options=listOptions(resource,req.query);
+    res.json(await repository.list(resource,req.identity.person_id,req.volunteerLibraryId,options));
+  });
+  router.get('/:resource/:id',async(req,res,next)=>{
+    const resource=req.params.resource;if(!RESOURCES.has(resource))return next();
+    const result=await repository.list(resource,req.identity.person_id,req.volunteerLibraryId,{id:recordId(req.params.id),page:1,pageSize:1});
+    if(!result.available)throw new AccessError(result.reason,409);
+    if(!result.rows.length)throw new AccessError('Record not found in your registered memberships.',404);
+    res.json({record:result.rows[0],scope:result.scope});
+  });
+  router.use((req,res)=>res.status(['GET','HEAD','OPTIONS'].includes(req.method)?404:405).json({error:'This operation is not permitted for the Volunteer role.'}));
+  return router;
+}
+module.exports={createVolunteerRouter};
