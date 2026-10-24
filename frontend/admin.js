@@ -15,6 +15,7 @@ let editorRequest = 0;
 
 
 let isLibrarian = false;
+let isVolunteer = false;
 const roleCaption = (value) => value === 'Operator' ? 'Librarian' : value;
 const pages = {
   dashboard: { title: 'Admin dashboard', description: 'An overview of learning, membership and activity at your library.' },
@@ -52,7 +53,12 @@ function element(tag, text, className) {
   if (className) item.className = className;
   return item;
 }
-function label(key) { if (key === 'operator') return 'Librarian'; if (key === 'phone') return 'Phone Number'; if (key === 'membership_no') return 'Membership Number'; if (key === 'credit_balance') return 'Current Time-Credit Balance'; return key.replace(/_/g, ' ').replace(/\b\w/g, (character) => character.toUpperCase()); }
+function label(key) {
+  if(isVolunteer){
+    const captions={id:currentPage()==='requests'?'Request ID':'ID',created_at:'Date Offered',category_name:'Category',time_credit:'Time Credits',requester:'Requesting Library User',status_name:currentPage()==='requests'?'Request Status':'Status'};
+    if(Object.hasOwn(captions,key))return captions[key];
+  }
+  if (key === 'can_decide') return 'Eligible for a Decision'; if (key === 'operator') return 'Librarian'; if (key === 'phone') return 'Phone Number'; if (key === 'membership_no') return 'Membership Number'; if (key === 'credit_balance') return 'Current Time-Credit Balance'; return key.replace(/_/g, ' ').replace(/\b\w/g, (character) => character.toUpperCase()); }
 function display(value) { return value === null || value === undefined || value === '' ? '—' : String(value); }
 function setNavigation(open, returnFocus = false) {
   sidebar.hidden = !open; backdrop.hidden = !open;
@@ -93,7 +99,9 @@ function buildNavigation(groups) {
 }
 function configureWorkspace() {
   isLibrarian = identity.role === 'Operator';
-  if (!isLibrarian) {buildNavigation(adminNavigation); return;}
+  isVolunteer = identity.role === 'Volunteer';
+  if (isVolunteer) {configureVolunteerWorkspace(); return;}
+  if (!isLibrarian) {document.querySelector('.header-role').textContent='Administration';sidebar.setAttribute('aria-label','Admin navigation');buildNavigation(adminNavigation);return;}
   const editProfile=pages['edit-profile'],password=pages['change-password'];
   for (const key of Object.keys(pages)) delete pages[key];
   Object.assign(pages,{
@@ -120,7 +128,9 @@ function configureWorkspace() {
 
 function currentPage() { return location.hash.slice(1) || 'dashboard'; }
 async function api(route, method = 'GET', body) {
-  const response = await fetch(`/api/${isLibrarian ? 'operator' : 'admin'}/${route}`, { method, headers: method === 'GET' ? {} : {'Content-Type':'application/json','X-CSRF-Token':csrfToken}, body: body === undefined ? undefined : JSON.stringify(body) });
+  const url = new URL(`/api/${isVolunteer ? 'volunteer' : isLibrarian ? 'operator' : 'admin'}/${route}`,location.origin);
+  if(isVolunteer && method==='GET' && volunteerLibraryId && /^(dashboard|services|requests|credits|sessions|session-scheduling|transactions)([/?]|$)/.test(route))url.searchParams.set('libraryId',volunteerLibraryId);
+  const response = await fetch(url, { method, headers: method === 'GET' ? {} : {'Content-Type':'application/json','X-CSRF-Token':csrfToken}, body: body === undefined ? undefined : JSON.stringify(body) });
   if (response.status === 401) { location.assign('/login'); throw new Error('Your session has ended. Please log in.'); }
   const data = await response.json();
   if (!response.ok) { const error=new Error(data.error || 'The requested information is unavailable.'); error.status=response.status; throw error; }
@@ -217,7 +227,7 @@ async function renderList(page, run) {
   const params = new URLSearchParams(Object.entries(options).filter(([,value]) => value !== ''));
   const resource=pages[page].resource || page;
   const data = await api(`${resource}?${params}`);
-  if (resource === 'requests') data.rows = await requestVolunteers(data.rows);
+  if (resource === 'requests' && !isVolunteer) data.rows = await requestVolunteers(data.rows);
   if (run !== generation) return;
   content.replaceChildren();
   if (pages[page].global) content.append(info('Global reference data — these records are shared by every library.'));
@@ -225,16 +235,17 @@ async function renderList(page, run) {
   if (isLibrarian && resource === 'services') {
     const summary = await api('dashboard'); if(run !== generation)return; content.append(librarianStats(summary.counts));
   }
+  if(isVolunteer && resource==='requests'){const summary=await api('dashboard');if(run!==generation)return;content.append(volunteerStats(summary.counts));}
   const box = panel(pages[page].title); box.append(filters(page, options));
   if (!data.rows.length) box.append(element('p', options.search || options.status || options.role ? 'No records match these filters.' : isLibrarian && resource === 'members' ? 'No Library Users are registered at your assigned library.' : 'No records to display.', 'empty'));
   else box.append(table(page === 'users' ? data.rows.map((row) => ({ ...row, library: identity.libraries[0].library_name })) : data.rows, pages[page].columns, pages[page].detail ? async (row) => {
     const detail = await api(`${resource}/${row.id}`);
-    if (resource === 'requests') [detail.record] = await requestVolunteers([detail.record]);
+    if (resource === 'requests' && !isVolunteer) [detail.record] = await requestVolunteers([detail.record]);
     document.querySelector('#dialog-title').textContent = `${pages[page].title} · record ${row.id}`;
     const details = document.querySelector('#record-details'); details.replaceChildren();
     if (page === 'users') details.append(info(detail.record.library_count > 1 ? 'This person belongs to multiple libraries. Global personal details must not be silently changed by one library.' : 'Only this library’s membership can be removed; global account records and history are preserved.'));
     details.append(detailGrid(detail.record)); dialog.showModal();
-  } : null, isLibrarian && resource === 'services' ? decisionActions : page === 'users' || pages[page].manage ? (td,row) => managementActions(td,resource,row) : null));
+  } : null, isVolunteer && resource === 'requests' ? requestDecisionActions : isLibrarian && resource === 'services' ? decisionActions : page === 'users' || pages[page].manage ? (td,row) => managementActions(td,resource,row) : null));
   const pagination = element('div', undefined, 'pagination');
   pagination.append(element('span', `${data.total} record${data.total === 1 ? '' : 's'} · page ${data.page} of ${Math.max(1, Math.ceil(data.total / data.pageSize))}`));
   const controls = element('div');
@@ -245,6 +256,7 @@ async function renderList(page, run) {
   controls.append(previous, next); pagination.append(controls); box.append(pagination); content.append(box);
 }
 async function renderDashboard(run) {
+  if(isVolunteer)return renderVolunteerDashboard(run);
   const data = await api('dashboard'); if (run !== generation) return;
   content.replaceChildren();
   const stats = isLibrarian ? librarianStats(data.counts) : element('div', undefined, 'stats');
@@ -300,7 +312,7 @@ async function render() {
   document.title = `${definition.title} · Library Learning`;
   document.querySelector('#breadcrumb-page').textContent = definition.title;
   document.querySelector('#page-description').textContent = definition.description;
-  document.querySelector('#scope').textContent = definition.global ? 'Global · shared by all libraries' : identity.libraries[0].library_name;
+  document.querySelector('#scope').textContent = definition.global ? 'Global · shared by all libraries' : isVolunteer ? volunteerScopeLabel() : identity.libraries[0].library_name;
   document.querySelector('#page-actions').replaceChildren(); notification.textContent = flashMessage; notification.className = flashMessage ? 'success' : ''; flashMessage='';
   content.setAttribute('aria-busy','true'); content.replaceChildren(element('p','Loading records…','loading')); title.focus({ preventScroll: true });
   try {
@@ -333,9 +345,9 @@ window.addEventListener('hashchange', render);
     const response = await fetch('/api/session'); const data = await response.json();
     if (!response.ok) throw new Error(data.error);
     if (!data.user) { location.assign('/login'); return; }
-    if (!['Admin','Operator'].includes(data.user.role)) { location.assign(data.user.dashboard); return; }
+    if (!['Admin','Operator','Volunteer'].includes(data.user.role)) { location.assign(data.user.dashboard); return; }
     identity = data.user; csrfToken = data.csrfToken; configureWorkspace();
-    document.querySelector('#sidebar-library').textContent = identity.libraries[0].library_name;
+    document.querySelector('#sidebar-library').textContent = isVolunteer ? identity.libraries.map((library)=>library.library_name).join(' · ') : identity.libraries[0].library_name;
     document.querySelector('#logout').disabled = false;
     await render();
   } catch (error) { notification.textContent = error.message; content.replaceChildren(); content.setAttribute('aria-busy','false'); }
@@ -347,6 +359,11 @@ function action(text,callback,className='secondary') {
 function pageActions(page) {
   const target=document.querySelector('#page-actions');
   const link=(text,destination)=>{const item=element('a',text,'button');item.href='#'+destination;target.append(item);};
+  if(isVolunteer){
+    if(page==='services')link('Offer Service','offer-service');
+    if(page==='profile'){link('Edit profile','edit-profile');link('Change password','change-password');}
+    appendVolunteerLibraryFilter(page);return;
+  }
   if(page==='users'){link('Add user','add-user');link('Register existing member','register-member');}
   if(['cities','locations','categories'].includes(page))link('Manage',`manage-${page}`);
   if(pages[page].manage)target.append(action('Add '+({cities:'city',locations:'location',categories:'category'}[pages[page].resource]),()=>openEditor(pages[page].resource)));
@@ -356,7 +373,9 @@ function pageActions(page) {
 async function refreshSession() {
   const response=await fetch('/api/session');const data=await response.json();
   if(!response.ok||!data.user){location.assign('/login');throw new Error('Please log in again.');}
-  identity=data.user;csrfToken=data.csrfToken;document.querySelector('#sidebar-library').textContent=identity.libraries[0].library_name;
+  identity=data.user;csrfToken=data.csrfToken;
+  if(isVolunteer && volunteerLibraryId && !identity.libraries.some((library)=>String(library.library_id)===volunteerLibraryId))volunteerLibraryId='';
+  document.querySelector('#sidebar-library').textContent=isVolunteer ? identity.libraries.map((library)=>library.library_name).join(' · ') : identity.libraries[0].library_name;
 }
 async function saved(message,destination) {
   if(dialog.open)dialog.close();
@@ -367,7 +386,7 @@ async function saved(message,destination) {
 async function optionsFor(resource) {
   const rows=[];let page=1;
   while(true){const data=await api(`${resource}?page=${page}&pageSize=100`);rows.push(...data.rows);if(rows.length>=data.total)break;if(!data.rows.length)throw new Error('Reference options could not be loaded.');page++;}
-  return rows.map((row)=>({value:row.id,label:resource==='cities'?row.city_name:`${row.location_name} — ${row.city_name || 'No city'}`}));
+  return rows.map((row)=>({value:row.id,label:resource==='categories'?row.category_name:resource==='cities'?row.city_name:`${row.location_name} — ${row.city_name || 'No city'}`}));
 }
 const personalFields=[
   {name:'first_name',label:'First name',max:100},{name:'last_name',label:'Last name',max:100},
@@ -388,7 +407,8 @@ async function buildForm(fields,values,onSubmit,onCancel,{global=false,warning}=
     else if(field.type==='textarea')input=element('textarea');
     else {input=element('input');input.type=field.type||'text';}
     input.id=fieldId;input.name=field.name;input.required=!field.optional;
-    if(field.max)input.maxLength=field.max;if(field.min)input.minLength=field.min;
+    if(field.type==='number'){input.min=field.min;input.max=field.max;input.step='1';}
+    else {if(field.max)input.maxLength=field.max;if(field.min)input.minLength=field.min;}
     if(field.type==='password')input.autocomplete=field.name==='current_password'?'current-password':'new-password';
     if(field.type==='checkbox'){input.required=true;input.checked=false;}else input.value=values[field.name]??'';
     wrapper.append(caption,input);if(field.hint)wrapper.append(element('p',field.hint,'field-hint'));grid.append(wrapper);
@@ -398,9 +418,9 @@ async function buildForm(fields,values,onSubmit,onCancel,{global=false,warning}=
   const controls=element('div',undefined,'form-actions');const save=element('button','Save');save.type='submit';
   const cancel=action('Cancel',onCancel);controls.append(cancel,save);form.append(error,controls);
   form.addEventListener('submit',async(event)=>{
-    event.preventDefault();if(!form.reportValidity())return;
+    event.preventDefault();if(save.disabled || !form.reportValidity())return;
     const data=Object.fromEntries(new FormData(form));
-    for(const field of fields){if(field.lookup)data[field.name]=Number(data[field.name]);if(field.type==='checkbox')data[field.name]=form.elements[field.name].checked;}
+    for(const field of fields){if(field.lookup || field.numeric)data[field.name]=Number(data[field.name]);if(field.type==='checkbox')data[field.name]=form.elements[field.name].checked;}
     if(data.password!==undefined&&data.password!==data.confirm_password){error.textContent='Passwords do not match.';return;}
     save.disabled=true;cancel.disabled=true;error.textContent='';
     if (dialog.contains(form)) { dialog.dataset.busy='true'; document.querySelector('#close-dialog').disabled=true; }
@@ -409,6 +429,7 @@ async function buildForm(fields,values,onSubmit,onCancel,{global=false,warning}=
   return form;
 }
 async function renderFormPage(page,run) {
+  if(isVolunteer && page==='offer-service')return renderOfferingForm(run);
   let fields,values={},endpoint,method='PUT',destination;
   if(page==='add-user'){
     fields=[...personalFields,{name:'role',label:'Role',choices:['Library User','Volunteer','Operator'].map((role)=>({value:role,label:roleCaption(role)}))},...passwordFields];endpoint='users';method='POST';destination='users';
@@ -476,15 +497,16 @@ function decisionActions(cell,row) {
   if(String(row.status_name).trim().toLowerCase() !== 'pending')return;
   for(const decision of ['approve','reject']) cell.append(action(decision === 'approve' ? 'Approve' : 'Reject',()=>confirmDecision(row,decision),'text-button'));
 }
-function confirmDecision(row,decision) {
+function confirmDecision(row,decision,resource='services') {
   const caption=decision==='approve'?'Approve':'Reject';
-  document.querySelector('#dialog-title').textContent=`${caption} service?`;
-  const details=document.querySelector('#record-details');details.replaceChildren(info(`${caption} “${row.service_name}”? This decision applies only to this pending service at your library.`));
+  const noun=resource==='requests'?'request':'service';
+  document.querySelector('#dialog-title').textContent=`${caption} ${noun}?`;
+  const details=document.querySelector('#record-details');details.replaceChildren(info(`${caption} “${row.service_name}”? This decision applies only to this eligible pending ${noun}.`));
   const error=element('p',undefined,'form-error');error.setAttribute('role','alert');
   const cancel=action('Cancel',()=>dialog.close());
   const confirm=action(caption,async()=>{
     confirm.disabled=true;cancel.disabled=true;dialog.dataset.busy='true';document.querySelector('#close-dialog').disabled=true;
-    try{const result=await api(`services/${row.id}/${decision}`,'POST',{});await saved(result.message);}
+    try{const result=await api(`${resource}/${row.id}/${decision}`,'POST',{});await saved(result.message);}
     catch(failure){error.textContent=failure.message;if(failure.status===409||failure.status===404)await render();}
     finally{confirm.disabled=false;cancel.disabled=false;dialog.dataset.busy='false';document.querySelector('#close-dialog').disabled=false;}
   });

@@ -40,6 +40,21 @@ function makeWriteStore() {
           row.status_id=targetStatusId;
           if(failTable==='service-decision')throw new Error('Injected decision failure');
         },
+        async offerService(personId,membershipId,values){
+          const membership=draft.Volunteers_libraries.find((m)=>m.vlid===membershipId && draft.Volunteers.some((v)=>v.volunteer_id===m.volunteer_id && v.person_id===personId));
+          if(!membership)throw new AccessError('Your membership changed.',409);
+          const id=await tx.insert('Services',{...values,vlid:membershipId});
+          if(failTable==='offer-after-insert')throw new Error('Injected offering failure');
+          return id;
+        },
+        async decideRequest(requestId,personId,libraryId,pendingStatusId,approvedStatusId,targetStatusId){
+          const request=draft.Service_requests.find((r)=>r.request_id===requestId && r.status_id===pendingStatusId);
+          const service=draft.Services.find((s)=>s.service_id===request?.service_id && s.status_id===approvedStatusId);
+          const member=draft.Volunteers_libraries.find((m)=>m.vlid===service?.vlid && m.library_id===libraryId && draft.Volunteers.some((v)=>v.volunteer_id===m.volunteer_id && v.person_id===personId));
+          if(!request || !service || !member || draft.Libraryusers_libraries.filter((m)=>m.luid===request.luid && m.library_id===libraryId).length!==1)throw new AccessError('Request eligibility or status changed.',409);
+          request.status_id=targetStatusId;
+          if(failTable==='request-decision')throw new Error('Injected request decision failure');
+        },
         async remove(table,id){draft[table]=draft[table].filter((row)=>row[KEYS[table]]!==id);},
         async referenced(table,id){return contract.foreignKeys.filter((fk)=>fk.target_table===table).some((fk)=>draft[fk.source_table].some((row)=>row[fk.source_column]===id));},
         async userRequestsAtLibrary(luid,libraryId){return draft.Service_requests.some((r)=>{if(r.luid!==luid)return false;const service=draft.Services.find((s)=>s.service_id===r.service_id);const member=draft.Volunteers_libraries.find((v)=>v.vlid===service?.vlid);return !member?.library_id||member.library_id===libraryId;});},

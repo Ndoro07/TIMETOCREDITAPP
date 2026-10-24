@@ -40,7 +40,7 @@ function sqlError(error) {
 }
 
 function createSqlWriteStore(connect = withConnection, { capability = 'admin' } = {}) {
-  if (!['admin','operator'].includes(capability)) throw new Error('Unknown write capability');
+  if (!['admin','operator','volunteer'].includes(capability)) throw new Error('Unknown write capability');
   return {
     async transaction(work) {
       return connect(async (pool, sql) => {
@@ -99,7 +99,7 @@ function createSqlWriteStore(connect = withConnection, { capability = 'admin' } 
               return rows[0].id;
             },
             async update(table, id, values) {
-              if ((capability === 'operator' && table !== 'Persons') || !['Persons','Libraries','Cities','Locations','Service_categories'].includes(table)) throw new Error('Table does not permit Admin updates');
+              if ((capability !== 'admin' && table !== 'Persons') || !['Persons','Libraries','Cities','Locations','Service_categories'].includes(table)) throw new Error('Table does not permit Admin updates');
               if (table === 'Persons' && Object.keys(values).some((key) => !['first_name','last_name','username','email','phone','location_id','street','password'].includes(key))) throw new Error('Person role and identity updates are prohibited');
               await validateStrings(table,values);
               const entries = Object.entries(values);
@@ -117,6 +117,34 @@ function createSqlWriteStore(connect = withConnection, { capability = 'admin' } 
                 WHERE s.service_id=@serviceId AND v.library_id=@libraryId AND s.status_id=@pendingStatusId;`,
               {serviceId,libraryId,pendingStatusId,targetStatusId});
               if (rows.length !== 1) throw new AccessError('The service changed before your decision. Refresh and try again.',409);
+            },
+            async offerService(personId,membershipId,values) {
+              if (capability !== 'volunteer') throw new Error('Service offerings require Volunteer capability');
+              const columns=['service_name','description','category_id','time_credit','note','status_id','created_at'];
+              if(Object.keys(values).length!==columns.length || Object.keys(values).some((key)=>!columns.includes(key)))throw new Error('Invalid service offering fields');
+              await validateStrings('Services',values);
+              const [rows]=await execute(`INSERT INTO dbo.Services (service_name,description,category_id,time_credit,note,status_id,created_at,vlid)
+                OUTPUT INSERTED.service_id AS id
+                SELECT @service_name,@description,@category_id,@time_credit,@note,@status_id,@created_at,m.vlid
+                FROM dbo.Volunteers_libraries m JOIN dbo.Volunteers v ON v.volunteer_id=m.volunteer_id
+                JOIN dbo.Persons p ON p.person_id=v.person_id JOIN dbo.Libraries l ON l.library_id=m.library_id
+                WHERE m.vlid=@membershipId AND v.person_id=@personId AND p.role='Volunteer';`,{...values,membershipId,personId});
+              if(rows.length!==1)throw new AccessError('Your membership changed before this service could be offered. Nothing was saved.',409);
+              return rows[0].id;
+            },
+            async decideRequest(requestId,personId,libraryId,pendingStatusId,approvedStatusId,targetStatusId) {
+              if (capability !== 'volunteer') throw new Error('Request decisions require Volunteer capability');
+              const [rows]=await execute(`UPDATE r SET status_id=@targetStatusId OUTPUT INSERTED.request_id AS id
+                FROM dbo.Service_requests r JOIN dbo.Services s ON s.service_id=r.service_id
+                JOIN dbo.Volunteers_libraries m ON m.vlid=s.vlid JOIN dbo.Volunteers v ON v.volunteer_id=m.volunteer_id
+                JOIN dbo.Persons owner ON owner.person_id=v.person_id AND owner.role='Volunteer'
+                JOIN dbo.Libraries l ON l.library_id=m.library_id JOIN dbo.Library_users u ON u.luid=r.luid
+                JOIN dbo.Persons requester ON requester.person_id=u.person_id AND requester.role='Library User'
+                WHERE r.request_id=@requestId AND v.person_id=@personId AND m.library_id=@libraryId
+                AND r.status_id=@pendingStatusId AND s.status_id=@approvedStatusId
+                AND (SELECT COUNT(*) FROM dbo.Libraryusers_libraries um WHERE um.luid=r.luid AND um.library_id=m.library_id)=1;`,
+                {requestId,personId,libraryId,pendingStatusId,approvedStatusId,targetStatusId});
+              if(rows.length!==1)throw new AccessError('Request eligibility or status changed. Refresh and try again.',409);
             },
             async referenced(table,id) {
               for (const fk of contract.foreignKeys.filter((item) => item.target_table === table)) {

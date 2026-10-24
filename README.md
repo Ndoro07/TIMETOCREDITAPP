@@ -1,11 +1,11 @@
 # Library Learning Services and Credits System
 
-INF3 university project with session-based authentication, mandatory library membership, the Phase 3 Admin management module and the Phase 4 Librarian workspace. Includes authorized user/membership management, assigned-library editing, shared-reference CRUD, own-profile/password changes, scoped oversight and CSV reports. No database migrations are run. See [Admin functionality, policies and limitations](docs/ADMIN.md).
+INF3 university project with session-based authentication, mandatory library membership, the Phase 3 Admin management module, the Phase 4 Librarian workspace and the Phase 5 Volunteer workspace. Includes authorized user/membership management, assigned-library editing, shared-reference CRUD, own-profile/password changes, scoped oversight and CSV reports. No database migrations are run. See [Admin functionality, policies and limitations](docs/ADMIN.md).
 
 ## Windows setup (VS Code / PowerShell)
 
 1. Install Node.js 24 LTS (Node 22 or later supported), Git, and Microsoft ODBC Driver 18 for SQL Server. Use matching 64-bit Node and ODBC installations. The native msnodesqlv8 dependency may require Visual Studio C++ Build Tools if a prebuilt binary is unavailable.
-2. Clone the repository, check out `phase-4-operator`, and open its folder in VS Code.
+2. Clone the repository, check out `phase-5-volunteer`, and open its folder in VS Code.
 3. Run `npm ci`. If you do not already have `.env`, run `Copy-Item .env.example .env`. Preserve any existing settings.
 4. Configure `.env`:
 
@@ -55,6 +55,12 @@ The Librarian workspace reuses the Admin design, header, nested sidebar and hidd
 
 Session Reports inspects metadata and displays “Session reporting is unavailable until sessions can be linked to their library.” The verified schema has no ownership or attendance relationship; no session records, outcomes or participation counts are fabricated or exposed. See [Librarian functionality, safe session-link proposal and Windows validation](docs/LIBRARIAN.md). No proposed schema change is applied.
 
+## Phase 5 Volunteer workspace
+
+Volunteers use the same workspace design, header, nested sidebar and shared forms/tables as Admin and Librarian. They can offer Pending services at registered libraries, browse only their own offerings, approve/reject eligible requests for their approved services, view separate recorded membership balances, and edit their own profile/password. A registered-library selector scopes dashboard statistics and lists. All requested Services, Service Requests, Sessions, Time Credits and My Profile submenus have individual pages; Logout stays in the header.
+
+Sessions await a verified request-to-session relationship, and personal transaction history awaits an explicit membership ledger-account model. Both show clear unavailable states without reading unrelated records or providing unsafe Save controls. Request decisions never transfer credits. Existing services are read-only to preserve Librarian approval. See [Volunteer functionality, policies, integration proposals and Windows validation](docs/VOLUNTEER.md). No schema change is applied.
+
 ## Authentication and library access
 
 The app reads the existing Persons, Itadmins, Operators, Volunteers, Library_users, Volunteers_libraries, Libraryusers_libraries and Libraries tables directly using parameterized SQL. It never creates views, changes table structures or repairs data automatically. Explicit authorized Admin actions can now create/update accounts, update passwords and safely remove permitted memberships or unused references. Metadata inspection remains read-only; automated tests never connect to the live database. The account must have exactly one matching role-table record and at least one valid Libraries membership; record counts alone prove neither.
@@ -79,9 +85,12 @@ npm run test:browser
 npm run test:browser:writes
 npm run test:browser:sidebar
 npm run test:browser:librarian
+npm run test:browser:volunteer
 ```
 
-Checks use isolated in-memory repository fixtures, real bcrypt comparisons, real Express routes and real server-side sessions. They never connect to SQL Server or modify the real database. They cover login for every role, invalid credentials/hashes, inconsistent roles, missing and multiple memberships, cross-library and wrong-role denial, session regeneration, CSRF, rate limiting, logout, membership revocation and record-level authorization helpers. Admin tests additionally cover user/reference CRUD, exact-identity registration, shared-profile policy, safe removal, concurrency, number exhaustion, rollback, SQL adapter guards and credential-session revocation. Librarian tests cover local membership slices/counts, scoped list/detail SQL, service status resolution/concurrent decisions/rollback, read-only boundaries, metadata failure and unlinked-session non-disclosure. Phase 1 HTTP tests remain included. Syntax checks include backend, frontend, scripts and tests.
+Checks use isolated in-memory repository fixtures, real bcrypt comparisons, real Express routes and real server-side sessions. They never connect to SQL Server or modify the real database. They cover login for every role, invalid credentials/hashes, inconsistent roles, missing and multiple memberships, cross-library and wrong-role denial, session regeneration, CSRF, rate limiting, logout, membership revocation and record-level authorization helpers. Admin tests additionally cover user/reference CRUD, exact-identity registration, shared-profile policy, safe removal, concurrency, number exhaustion, rollback, SQL adapter guards and credential-session revocation. Librarian tests cover local membership slices/counts, scoped list/detail SQL, service status resolution/concurrent decisions/rollback, read-only boundaries, metadata failure and unlinked-session non-disclosure. Volunteer tests cover multi-library ownership, exact-duplicate offerings, request eligibility/mismatches/concurrency/rollback, separate balances and no settlement side effects, safe session/history limits and profile/password flows. Phase 1 HTTP tests remain included. Syntax checks include backend, frontend, scripts and tests.
+
+The current dependency audit reports four high-severity findings through `mssql → tedious → @azure/identity → @azure/msal-node` ([GHSA-xcx6-jx8p-x3h5](https://github.com/advisories/GHSA-xcx6-jx8p-x3h5)). Installed MSAL 6.0.1 is in the affected range; patched MSAL 7.1.0+ exists, but the current Azure Identity dependency requires MSAL 6 and npm reports no compatible automatic fix. This application configures Windows Authentication through `mssql/msnodesqlv8`, not Azure OAuth. The lockfile has not been overridden to an untested transitive major version; review the inherited advisory and upstream update before deployment.
 
 The repeatable `npm run test:browser` Chromium smoke check uses isolated fixtures. Install its browser once with `npx playwright install chromium`. Phase 2 checks previously verified login, password toggle, dashboard rendering and logout for all four roles, multi-library selection, and a 390px mobile layout. It did not connect to the laptop database.
 
@@ -104,6 +113,7 @@ For actual SQL write validation, use a disposable restored copy on a separate SQ
 - `backend/config/`: environment-based Windows Authentication configuration.
 - `backend/database/`: parameterized identity/membership reads, metadata inspection and connection handling.
 - `backend/admin/`: scoped read repositories, transactional write store, validation, management policies, protected Admin routes and session-relationship discovery.
+- `backend/volunteer/`: owned service/request/credit queries, transactional offerings and request decisions, protected routes and safe integration-status views.
 - `backend/operator/`: assigned-library Librarian queries, protected routes and transactional pending-service decisions.
 - `backend/auth/`: shared own-profile/password operations, session renewal, identity resolution, role paths, library and individual-record authorization helpers.
 - `backend/middleware/`: fresh identity, role and CSRF checks.

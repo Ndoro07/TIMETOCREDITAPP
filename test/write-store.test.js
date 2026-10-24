@@ -5,7 +5,7 @@ test('write guard accepts the reviewed schema and rejects drift, incomplete visi
  assert.doesNotThrow(()=>assertSchema(metadata()));
  for(const mutate of[(m)=>m[0].pop(),(m)=>m[2][0].delete_action='CASCADE',(m)=>m[4].push({is_disabled:false}),(m)=>m[5][0].can_view_definition=0]){const m=metadata();mutate(m);assert.throws(()=>assertSchema(m),/schema review/);}
 });
-function fakeConnection({failInsert=false,encodingFailure=false,invalidCollation=false,decisionChanged=false,decisionFailure=false}={}){
+function fakeConnection({failInsert=false,encodingFailure=false,invalidCollation=false,decisionChanged=false,decisionFailure=false,offeringChanged=false}={}){
  const log=[];let transaction;
  const sql={ISOLATION_LEVEL:{SERIALIZABLE:'serializable'},Int:'int',MAX:'max',NVarChar:(length)=>'nvarchar:'+length};
  sql.Transaction=class{constructor(){transaction=this;}on(){}async begin(level){log.push(['begin',level]);}async commit(){log.push(['commit']);}async rollback(){log.push(['rollback']);}};
@@ -13,8 +13,8 @@ function fakeConnection({failInsert=false,encodingFailure=false,invalidCollation
   if(text.includes('sp_getapplock'))return{recordsets:[[{result:0}]]};
   if(text.includes('sys.columns')){const result=metadata();if(invalidCollation)for(const column of result[0])column.collation_name='invalid;SQL';return{recordsets:result};}
   if(text.includes('AS roundtrip'))return{recordsets:[[{roundtrip:encodingFailure?'?':this.parameters.value,bytes:this.parameters.value.length}]]};
-  if(text.startsWith('UPDATE s SET status_id')){if(decisionFailure)throw Object.assign(new Error('private failure'),{number:1205});return{recordsets:[decisionChanged?[]:[{id:2}]]};}
-  if(text.startsWith('INSERT')){if(failInsert)throw Object.assign(new Error('private sql detail'),{number:547});return{recordsets:[[{id:123}]]};}
+  if(text.startsWith('UPDATE s SET status_id') || text.startsWith('UPDATE r SET status_id')){if(decisionFailure)throw Object.assign(new Error('private failure'),{number:1205});return{recordsets:[decisionChanged?[]:[{id:2}]]};}
+  if(text.startsWith('INSERT')){if(failInsert)throw Object.assign(new Error('private sql detail'),{number:547});return{recordsets:[offeringChanged?[]:[{id:123}]]};}
   return{recordsets:[[]]};
  }};return{log,connect:async(work)=>work({},sql)};
 }
@@ -57,5 +57,37 @@ test('Librarian SQL decisions roll back on concurrent status change or driver fa
 test('write capabilities preserve Admin boundaries and restrict Librarian writes to profiles and decisions',async()=>{
  for(const [mode,work] of [['admin',(tx)=>tx.decideService(2,7,40,91)],['operator',(tx)=>tx.insert('Persons',{first_name:'Unsafe'})],['operator',(tx)=>tx.remove('Operators',12)],['operator',(tx)=>tx.update('Libraries',1,{library_name:'Unsafe'})],['operator',(tx)=>tx.update('Services',2,{status_id:91})]]){
   const f=fakeConnection();await assert.rejects(createSqlWriteStore(f.connect,{capability:mode}).transaction(work));assert(!f.log.some((r)=>/^\s*(INSERT|UPDATE|DELETE)\b/.test(r[1])));assert.deepEqual(f.log.at(-1),['rollback']);
+ }
+});
+
+const offeringValues={service_name:"Learning'; --",description:'Read and learn',category_id:1,time_credit:2,note:null,status_id:40,created_at:'2026-10-24'};
+test('Volunteer SQL offering inserts fixed fields with server-owned membership and identity OUTPUT',async()=>{
+ const f=fakeConnection();const id=await createSqlWriteStore(f.connect,{capability:'volunteer'}).transaction((tx)=>tx.offerService(11,3,offeringValues));assert.equal(id,123);
+ const insert=f.log.find((r)=>r[1]?.startsWith('INSERT INTO dbo.Services'));
+ assert.match(insert[1],/OUTPUT INSERTED.service_id/);assert.match(insert[1],/m.vlid=@membershipId AND v.person_id=@personId/);assert(!insert[1].includes(offeringValues.service_name));assert.deepEqual(insert[2],{...offeringValues,membershipId:3,personId:11});assert.deepEqual(f.log.at(-1),['commit']);
+});
+test('Volunteer offering rejects changed membership, varchar conversion loss and extra columns with rollback',async()=>{
+ for(const options of [{offeringChanged:true},{encodingFailure:true}]){
+  const f=fakeConnection(options);await assert.rejects(createSqlWriteStore(f.connect,{capability:'volunteer'}).transaction((tx)=>tx.offerService(11,3,offeringValues)));assert.deepEqual(f.log.at(-1),['rollback']);assert(!f.log.some((r)=>r[0]==='commit'));
+ }
+ const f=fakeConnection();await assert.rejects(createSqlWriteStore(f.connect,{capability:'volunteer'}).transaction((tx)=>tx.offerService(11,3,{...offeringValues,vlid:2})));assert(!f.log.some((r)=>r[1]?.startsWith('INSERT')));
+});
+test('Volunteer request UPDATE repeats ownership, library, requester membership and state predicates atomically',async()=>{
+ const f=fakeConnection();await createSqlWriteStore(f.connect,{capability:'volunteer'}).transaction((tx)=>tx.decideRequest(3,11,2,40,92,70));
+ const update=f.log.find((r)=>r[1]?.startsWith('UPDATE r SET status_id'));
+ assert.deepEqual(update[2],{requestId:3,personId:11,libraryId:2,pendingStatusId:40,approvedStatusId:92,targetStatusId:70});
+ for(const predicate of ['v.person_id=@personId','m.library_id=@libraryId','r.status_id=@pendingStatusId','s.status_id=@approvedStatusId','um.luid=r.luid AND um.library_id=m.library_id)=1'])assert(update[1].includes(predicate));
+ assert.match(update[1],/OUTPUT INSERTED.request_id/);assert(!/UPDATE.*credit_balance|INSERT INTO.*Transactions/.test(update[1]));assert.deepEqual(f.log.at(-1),['commit']);
+});
+test('Volunteer request compare-and-set failure and SQL error roll back',async()=>{
+ for(const options of [{decisionChanged:true},{decisionFailure:true}]){
+  const f=fakeConnection(options);await assert.rejects(createSqlWriteStore(f.connect,{capability:'volunteer'}).transaction((tx)=>tx.decideRequest(3,11,1,40,1,70)),(error)=>error.status===409);assert.deepEqual(f.log.at(-1),['rollback']);
+ }
+});
+test('Volunteer SQL capability cannot edit approval, accounts, memberships, references, balances or sessions',async()=>{
+ const forbidden=[(tx)=>tx.decideService(2,1,40,1),(tx)=>tx.update('Services',2,{status_id:1}),(tx)=>tx.update('Service_requests',3,{status_id:1}),(tx)=>tx.insert('Services',offeringValues),(tx)=>tx.insert('Persons',{username:'unsafe'}),(tx)=>tx.update('Volunteers_libraries',1,{credit_balance:99}),(tx)=>tx.remove('Services',1),(tx)=>tx.insert('Online_sessions',{session_title:'Unlinked'}),(tx)=>tx.update('Cities',1,{city_name:'Unsafe'}),(tx)=>tx.update('Persons',11,{role:'Admin'})];
+ for(const work of forbidden){const f=fakeConnection();await assert.rejects(createSqlWriteStore(f.connect,{capability:'volunteer'}).transaction(work));assert(!f.log.some((r)=>/^\s*(INSERT|UPDATE|DELETE)\b/.test(r[1])));assert.deepEqual(f.log.at(-1),['rollback']);}
+ for(const mode of ['admin','operator'])for(const work of [(tx)=>tx.offerService(11,3,offeringValues),(tx)=>tx.decideRequest(3,11,1,40,1,70)]){
+  const f=fakeConnection();await assert.rejects(createSqlWriteStore(f.connect,{capability:mode}).transaction(work));assert(!f.log.some((r)=>/^\s*(INSERT|UPDATE|DELETE)\b/.test(r[1])));
  }
 });
