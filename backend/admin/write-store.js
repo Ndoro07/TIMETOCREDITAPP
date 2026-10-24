@@ -40,7 +40,7 @@ function sqlError(error) {
 }
 
 function createSqlWriteStore(connect = withConnection, { capability = 'admin' } = {}) {
-  if (!['admin','operator','volunteer'].includes(capability)) throw new Error('Unknown write capability');
+  if (!['admin','operator','volunteer','library-user'].includes(capability)) throw new Error('Unknown write capability');
   return {
     async transaction(work) {
       return connect(async (pool, sql) => {
@@ -145,6 +145,26 @@ function createSqlWriteStore(connect = withConnection, { capability = 'admin' } 
                 AND (SELECT COUNT(*) FROM dbo.Libraryusers_libraries um WHERE um.luid=r.luid AND um.library_id=m.library_id)=1;`,
                 {requestId,personId,libraryId,pendingStatusId,approvedStatusId,targetStatusId});
               if(rows.length!==1)throw new AccessError('Request eligibility or status changed. Refresh and try again.',409);
+            },
+            async createServiceRequest(personId,serviceId,membershipId,values) {
+              if(capability!=='library-user')throw new Error('Service requests require Library User capability');
+              const columns=['request_reason','request_date','pendingStatusId','approvedStatusId'];
+              if(Object.keys(values).length!==columns.length || Object.keys(values).some((key)=>!columns.includes(key)))throw new Error('Invalid service request fields');
+              await validateStrings('Service_requests',{request_reason:values.request_reason,request_date:values.request_date});
+              const [rows]=await execute(`INSERT INTO dbo.Service_requests (service_id,luid,request_reason,request_date,status_id,note)
+                OUTPUT INSERTED.request_id AS id
+                SELECT s.service_id,u.luid,@request_reason,@request_date,@pendingStatusId,NULL
+                FROM dbo.Services s JOIN dbo.Volunteers_libraries vl ON vl.vlid=s.vlid
+                JOIN dbo.Volunteers v ON v.volunteer_id=vl.volunteer_id JOIN dbo.Persons vp ON vp.person_id=v.person_id AND vp.role='Volunteer'
+                JOIN dbo.Libraries l ON l.library_id=vl.library_id
+                JOIN dbo.Libraryusers_libraries um ON um.library_id=vl.library_id JOIN dbo.Library_users u ON u.luid=um.luid
+                JOIN dbo.Persons p ON p.person_id=u.person_id AND p.role='Library User'
+                WHERE s.service_id=@serviceId AND s.status_id=@approvedStatusId AND u.person_id=@personId AND um.llid=@membershipId
+                AND (SELECT COUNT(*) FROM dbo.Libraryusers_libraries local_registration WHERE local_registration.luid=u.luid AND local_registration.library_id=vl.library_id)=1
+                AND NOT EXISTS(SELECT 1 FROM dbo.Service_requests existing WHERE existing.service_id=s.service_id AND existing.luid=u.luid
+                  AND existing.status_id IN (@pendingStatusId,@approvedStatusId));`,{...values,personId,serviceId,membershipId});
+              if(rows.length!==1)throw new AccessError('Service eligibility, membership or an existing request changed. Refresh and try again. Nothing was saved.',409);
+              return rows[0].id;
             },
             async referenced(table,id) {
               for (const fk of contract.foreignKeys.filter((item) => item.target_table === table)) {

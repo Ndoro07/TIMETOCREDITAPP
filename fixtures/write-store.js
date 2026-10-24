@@ -55,6 +55,15 @@ function makeWriteStore() {
           request.status_id=targetStatusId;
           if(failTable==='request-decision')throw new Error('Injected request decision failure');
         },
+        async createServiceRequest(personId,serviceId,membershipId,values){
+          const membership=draft.Libraryusers_libraries.find((m)=>m.llid===membershipId && draft.Library_users.some((u)=>u.luid===m.luid && u.person_id===personId));
+          const service=draft.Services.find((s)=>s.service_id===serviceId && s.status_id===values.approvedStatusId);
+          const offeredAt=draft.Volunteers_libraries.find((m)=>m.vlid===service?.vlid);
+          if(!membership || !service || membership.library_id!==offeredAt?.library_id || draft.Libraryusers_libraries.filter((m)=>m.luid===membership.luid && m.library_id===offeredAt.library_id).length!==1 || draft.Service_requests.some((r)=>r.service_id===serviceId && r.luid===membership.luid && [values.pendingStatusId,values.approvedStatusId].includes(r.status_id)))throw new AccessError('Service eligibility, membership or an existing request changed.',409);
+          const id=await tx.insert('Service_requests',{service_id:serviceId,luid:membership.luid,request_reason:values.request_reason,request_date:values.request_date,status_id:values.pendingStatusId,note:null});
+          if(failTable==='request-after-insert')throw new Error('Injected request creation failure');
+          return id;
+        },
         async remove(table,id){draft[table]=draft[table].filter((row)=>row[KEYS[table]]!==id);},
         async referenced(table,id){return contract.foreignKeys.filter((fk)=>fk.target_table===table).some((fk)=>draft[fk.source_table].some((row)=>row[fk.source_column]===id));},
         async userRequestsAtLibrary(luid,libraryId){return draft.Service_requests.some((r)=>{if(r.luid!==luid)return false;const service=draft.Services.find((s)=>s.service_id===r.service_id);const member=draft.Volunteers_libraries.find((v)=>v.vlid===service?.vlid);return !member?.library_id||member.library_id===libraryId;});},
