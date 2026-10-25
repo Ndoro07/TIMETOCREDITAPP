@@ -132,8 +132,14 @@ For actual SQL write validation, use a disposable restored copy on a separate SQ
 
 ## Phase 7 Milestone 1 preparation
 
+**Schema variation under investigation (25 October 2026):** existing session/request/participant objects and defaults have been reported that are absent from the historical baseline. Do not run the current SQL artifacts against that database. See the [read-only reconciliation plan](docs/PHASE7_SCHEMA_RECONCILIATION.md); the fresh metadata file is still needed before any new contract or migration can be approved.
+
+
 See [PHASE7_MILESTONE1.md](docs/PHASE7_MILESTONE1.md) for versioned baseline/session-MVP contracts, unconditional revocation compatibility, proposed SQL artifacts, explicit approval gates and Windows backup/restored-copy/rollback instructions. All new sessions, attendance, enrollment and posting capabilities remain disabled. No migration runs during startup, installation or normal checks.
 
 `npm run inspect-db -- --output schema-before-m1.json` exports only metadata with CHECK/filter expression hashes, never SQL bodies or application records. `npm run check:db-stage -- schema-before-m1.json` validates it offline. `npm run prepare:session-sql` only generates local review artifacts; it never executes SQL.
 
 Ordinary `npm test` still uses isolated fixtures; native SQL tests are skipped unless deliberately opted in. `npm run test:sql-copy` is exclusively for a separately restored, explicitly marked disposable instance, using the guide's exact opt-in/target checks; it must never target the real laptop instance. The harness rolls back its test work. Cloud checks cannot certify native migration correctness or approve production execution. The two inherited high-severity dependency findings remain unresolved and require separate remediation review.
+
+
+For precise **offline-only** mismatch output, run `npm run check:db-stage -- schema-before-m1.json --json`. Use `--compare baseline-v1` or `--compare session-mvp-v1` to select the historical source/proposed target comparison. The checker lists structural object/property/default-presence differences without printing SQL/default definitions or application records; its acceptance rules are unchanged.

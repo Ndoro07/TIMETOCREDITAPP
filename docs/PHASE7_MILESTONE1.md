@@ -2,6 +2,8 @@
 
 Prepared 24 October 2026 (Africa/Johannesburg), from merged main `7780901` (design PR #7), on `phase-7-milestone-1`. Follow [the approved design proposal](PHASE7_DATABASE_DESIGN.md), especially sections 4, 8.1 and 9–11. This milestone implements compatibility, proposes migration artifacts and provides restored-copy tests. It does **not** authorize or execute production SQL changes.
 
+> **25 October 2026 investigation hold:** the user reports pre-existing request/participant relationships and four defaults absent from the historical baseline. The fresh report is pending. Existing SQL artifacts are not applicable to that variation and must not be executed. Contracts/migrations have not been changed to admit it. See [PHASE7_SCHEMA_RECONCILIATION.md](PHASE7_SCHEMA_RECONCILIATION.md) for the read-only comparison, reuse assessment and review sequence. PR #8 is already merged; investigation corrections require a separate unmerged review.
+
 ## Scope and activation
 
 The existing four roles, username/bcrypt login, Windows Authentication, server-side sessions, credential rotation, CSRF, parameterized queries and assigned/registered-library restrictions are preserved. Internal `Operator` and Operators remain; the UI continues to display Librarian. No frontend, theme, sidebar, nested menu, form or table file changes.
@@ -140,7 +142,7 @@ Automated/API tests cover baseline/new complete stages, missing/extra/partial me
 
 The inherited production audit still reports **two high** findings: @azure/identity and @azure/msal-node, [GHSA-xcx6-jx8p-x3h5](https://github.com/advisories/GHSA-xcx6-jx8p-x3h5). The unchanged chain is mssql@12.7.11 → tedious@20.3.8 → @azure/identity@4.14.0 → @azure/msal-node@6.0.1. Patched MSAL 7.1.0+ is outside the current Azure Identity MSAL 6 range. Refreshed `npm audit fix --dry-run --ignore-scripts --json` proposes 0 added/changed/removed packages and retains both findings despite npm's fixAvailable flag. No compatible automatic remediation was demonstrated. Windows Authentication/native msnodesqlv8 usage is context, not a vulnerability exemption. No force/override/dependency or lockfile change is bundled; review a supported upstream update separately with native/all-role regressions before financial production activation.
 
-Outstanding approvals/evidence: fresh actual metadata and local data-quality review; successful Windows/native restored-copy rehearsals; review of exact scripts/constraints/permissions/backups and maintenance/rollback plan; separate production migration authorization. Later session/attendance implementation and educational activation, reference initialization, funding/pricing decisions, enrollment and posting remain outside Milestone 1. Keep its PR Draft and unmerged until reviewed.
+Outstanding approvals/evidence: fresh actual metadata and local data-quality review; successful Windows/native restored-copy rehearsals; review of exact scripts/constraints/permissions/backups and maintenance/rollback plan; separate production migration authorization. Later session/attendance implementation and educational activation, reference initialization, funding/pricing decisions, enrollment and posting remain outside Milestone 1. PR #8 has since merged; keep the schema-variation follow-up Draft and unmerged until reviewed.
 
 
 ### Cloud validation recorded for this milestone
