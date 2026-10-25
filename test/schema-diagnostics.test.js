@@ -84,3 +84,14 @@ test('existing migration caller refuses the reported variation before running an
  const sql={Request:class{async query(){return{recordsets:[r.columns,r.indexes,r.foreignKeys,r.checks,r.triggers,[r.context]]};}async batch(){batches++;}}};
  await assert.rejects(applyArtifact({},sql,'001-up.sql'),e=>e.status===503);assert.equal(batches,0);
 });
+test('old export format exposes four historical defaults and separates missing flags from structural changes',()=>{
+ const r=stageReport();
+ for(const c of r.columns){delete c.has_default;c.default_definition=null;}
+ for(const[table,column]of [['Online_sessions','note'],['Online_sessions','status_id'],['Service_requests','note'],['Services','note']])r.columns.find(c=>c.table_name===table&&c.column_name===column).default_definition="('PRIVATE_LEGACY_DEFAULT')";
+ for(const i of r.indexes)for(const key of ['is_disabled','is_hypothetical','is_unique_constraint'])delete i[key];
+ const d=diagnoseSchema(r);assert.equal(d.accepted,false);assert.equal(d.counts.actual.columns,82);assert.equal(d.counts.actual.defaultColumns,4);
+ assert.equal(d.differences.columns.length,82);assert(d.differences.columns.every(x=>x.property==='has_default'&&x.actual==='[missing]'));
+ assert.equal(d.differences.indexes.length,51);assert(d.differences.indexes.every(x=>x.actual==='[missing]'));
+ assert.equal(d.differences.foreignKeys.length,0);assert.deepEqual(d.tables,{missing:[],unexpected:[]});
+ assert(!JSON.stringify(d).includes('PRIVATE_LEGACY_DEFAULT'));
+});

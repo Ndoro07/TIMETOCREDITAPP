@@ -8,7 +8,7 @@ Prepared 24 October 2026 (Africa/Johannesburg), from merged `main` at `0294e7f` 
 
 > Milestone 1 compatibility and proposed migration artifacts are tracked separately in [PHASE7_MILESTONE1.md](PHASE7_MILESTONE1.md). The original design PR was documentation-only; that implementation milestone still does not authorize production SQL execution or feature activation.
 
-> **25 October 2026:** the original schema evidence below is historical. The user now reports an existing Online_sessions.request_id FK, Session_participants and defaults; the fresh metadata file is pending. Do not apply the historical-source migration or assume all current sessions are unlinked. See the [read-only reconciliation plan](PHASE7_SCHEMA_RECONCILIATION.md). All new features remain disabled, with no new variant admitted.
+> **25 October 2026:** the original schema evidence below is historical. The user now reports an existing Online_sessions.request_id FK, Session_participants and defaults; the newer metadata is pending: the supplied attachment repeats the historical 82-column export. Attachment review also confirms four historical defaults that were incorrectly omitted by the no-default contract assumption. Do not apply the historical-source migration or assume all current sessions are unlinked. See the [read-only reconciliation plan](PHASE7_SCHEMA_RECONCILIATION.md). All new features remain disabled, with no new variant admitted.
 
 ## 1. Evidence and existing behavior
 

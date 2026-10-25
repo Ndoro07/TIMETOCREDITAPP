@@ -132,7 +132,7 @@ For actual SQL write validation, use a disposable restored copy on a separate SQ
 
 ## Phase 7 Milestone 1 preparation
 
-**Schema variation under investigation (25 October 2026):** existing session/request/participant objects and defaults have been reported that are absent from the historical baseline. Do not run the current SQL artifacts against that database. See the [read-only reconciliation plan](docs/PHASE7_SCHEMA_RECONCILIATION.md); the fresh metadata file is still needed before any new contract or migration can be approved.
+**Schema variation under investigation (25 October 2026):** existing session/request/participant objects and defaults have been reported that are absent from the historical baseline. Do not run the current SQL artifacts against that database. See the [read-only reconciliation plan](docs/PHASE7_SCHEMA_RECONCILIATION.md); the newer 86-column metadata file is still needed before any new source contract or migration can be approved. The attached older 82-column export has been [fully compared](docs/PHASE7_ATTACHED_SCHEMA_COMPARISON.md); it confirms four defaults missed by the current no-default contract assumption.
 
 
 See [PHASE7_MILESTONE1.md](docs/PHASE7_MILESTONE1.md) for versioned baseline/session-MVP contracts, unconditional revocation compatibility, proposed SQL artifacts, explicit approval gates and Windows backup/restored-copy/rollback instructions. All new sessions, attendance, enrollment and posting capabilities remain disabled. No migration runs during startup, installation or normal checks.
