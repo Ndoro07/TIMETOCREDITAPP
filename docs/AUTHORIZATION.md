@@ -1,5 +1,11 @@
 # Backend authorization contract
 
+## Milestone 2 session reads and planning
+
+The [Milestone 2 guide](PHASE7_MILESTONE2.md) defines the reviewed desktop-only session capability. All list/detail/count/status-summary/join queries validate every bridge row, consistent service/request ownership, one current exact local membership, and the current role record/assigned library in SQL. Session reads use the complete schema guard, required desktop stage and SERIALIZABLE read/range locking. Meeting links require the requesting Library User's own approved request, a unique Scheduled/Live status and the recorded UTC+02:00 join window; the redirect rechecks those facts and never records attendance. Admin/Librarian receive no meeting URLs. Invalid/ambiguous legacy bindings remain hidden and unchanged.
+
+Volunteer planning is read-only: actual Timeslots and current owned Approved unassigned requests are revalidated server-side. Its POST validator still requires CSRF and rejects browser ownership/provenance fields. Saved=false is explicit. Session writes remain 405; attendance/history, enrollment and credit posting remain closed. No historical contract, revocation policy, authentication mechanism or database record is changed.
+
 ## Current identity resolution
 
 The session stores `personId`, a CSRF token and a secret-keyed credential fingerprint, plus express-session's cookie metadata. No role, library membership, password, or password hash is trusted from the browser or cached in the session. Protected requests compare the credential fingerprint to the current database password hash; password changes invalidate previous sessions on their next protected request.

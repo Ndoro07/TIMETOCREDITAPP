@@ -25,7 +25,8 @@ const SERVICE_SCOPE = `FROM dbo.Services s JOIN dbo.Volunteers_libraries m ON m.
 const UNAVAILABLE = 'Session reporting is unavailable until sessions can be linked to their library.';
 function createOperatorRepository({ query=runQuery, inspect=inspectSchema }={}) {
   const shared = createAdminRepository({query,inspect});
-  async function sessionAvailability() {
+  async function sessionAvailability(context) {
+    if(context)return shared.sessionSummary(context);
     try {
       const plan = sessionScope(await inspect());
       // The reviewed schema has no safe ownership path. A newly added path must be reviewed
@@ -48,7 +49,7 @@ function createOperatorRepository({ query=runQuery, inspect=inspectSchema }={}) 
       ${cte} SELECT * FROM scoped WHERE ${where} ORDER BY id OFFSET @offset ROWS FETCH NEXT @pageSize ROWS ONLY;`,parameters);
     return {available:true,rows:result[1],total:result[0][0].total,page:options.page,pageSize:options.pageSize,scope:'library'};
   }
-  async function dashboard(libraryId) {
+  async function dashboard(libraryId,sessionContext) {
     const result=await query(`SELECT COUNT(*) AS total_services,
       COALESCE(SUM(CASE WHEN LOWER(LTRIM(RTRIM(st.status_name)))='pending' THEN 1 ELSE 0 END),0) AS pending_services,
       COALESCE(SUM(CASE WHEN LOWER(LTRIM(RTRIM(st.status_name)))='approved' THEN 1 ELSE 0 END),0) AS approved_services,
@@ -57,16 +58,17 @@ function createOperatorRepository({ query=runQuery, inspect=inspectSchema }={}) 
       WITH volunteers AS (${VOLUNTEERS}) SELECT COUNT(*) AS total_volunteers FROM volunteers;
       SELECT TOP(5) s.service_id AS id,s.service_name,s.created_at,st.status_name ${SERVICE_SCOPE}
       ORDER BY TRY_CONVERT(datetime2,s.created_at) DESC,s.service_id DESC;`,{libraryId});
-    return {counts:{...result[0][0],...result[1][0],...result[2][0]},recentServices:result[3],sessionAvailability:await sessionAvailability()};
+    return {counts:{...result[0][0],...result[1][0],...result[2][0]},recentServices:result[3],sessionAvailability:await sessionAvailability(sessionContext)};
   }
-  async function reports(libraryId) {
+  async function reports(libraryId,sessionContext) {
     const result=await query(`SELECT COALESCE(st.status_name,'Unspecified') AS label,COUNT(*) AS value ${SERVICE_SCOPE} GROUP BY st.status_name;
       WITH requests AS (${REQUESTS}) SELECT COALESCE(status_name,'Unspecified') AS label,COUNT(*) AS value FROM requests GROUP BY status_name;
       WITH volunteers AS (${VOLUNTEERS}) SELECT CONCAT(first_name,' ',last_name,' · ',membership_no) AS label,offered_services AS value FROM volunteers WHERE offered_services>0;
       SELECT s.service_name AS label,COUNT(*) AS value ${SERVICE_SCOPE} AND LOWER(LTRIM(RTRIM(st.status_name)))='pending' GROUP BY s.service_id,s.service_name;
       WITH members AS (${MEMBERS}) SELECT 'Library members' AS label,COUNT(*) AS value FROM members;`,{libraryId});
-    return {servicesByStatus:result[0],requestsByStatus:result[1],volunteersOffering:result[2],pendingApprovals:result[3],memberships:result[4],sessionsByStatus:null,sessionAvailability:await sessionAvailability()};
+    const sessions=await sessionAvailability(sessionContext);
+    return {servicesByStatus:result[0],requestsByStatus:result[1],volunteersOffering:result[2],pendingApprovals:result[3],memberships:result[4],sessionsByStatus:sessions.byStatus??null,sessionAvailability:sessions};
   }
-  return {list,dashboard,reports,profile:shared.profile};
+  return {list,dashboard,reports,profile:shared.profile,sessionList:shared.sessionList};
 }
 module.exports={createOperatorRepository,MEMBERS,VOLUNTEERS,REQUESTS,UNAVAILABLE};

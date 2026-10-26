@@ -1,5 +1,7 @@
 # Phase 3 Admin module
 
+**Current session update (Milestone 2):** on desktop-bridge-v1, Online Sessions and status summaries use verified whole-session request/service/library bindings. This supersedes this historical Phase 3 document's unavailable-session descriptions. Oversight remains read-only, without meeting URLs, inferred completion or attendance. All CRUD policies and menus below remain intact. See [PHASE7_MILESTONE2.md](PHASE7_MILESTONE2.md).
+
 The supported Admin CRUD module uses the verified TIMETOCREDITDB metadata supplied from the Windows laptop. The application does not create tables, views, indexes, constraints or databases, migrate records, repair existing data or rewrite existing passwords automatically. Tests use isolated fixtures and fake SQL adapters, never the laptop database.
 
 ## Implemented functionality

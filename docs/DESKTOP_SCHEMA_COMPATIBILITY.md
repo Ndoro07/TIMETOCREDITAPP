@@ -1,5 +1,7 @@
 # Desktop database compatibility: 19-table bridge variant
 
+**Subsequent Milestone 2:** this document records the merged PR #10 access-only release. The next [read-only session/plan implementation](PHASE7_MILESTONE2.md) supersedes its all-session-views-disabled statements while leaving this exact contract and the creation/attendance/settlement gates unchanged. No schema or historic record is modified.
+
 26 October 2026 (Africa/Johannesburg). Implemented on fix-desktop-schema-access from merged main `68e6568` (PR #9). This change restores schema compatibility for existing role login/dashboard/CRUD behavior. It does not execute SQL migrations, modify live records/passwords, enable sessions/attendance/credits, or change the UI.
 
 ## Verified source and exact comparison

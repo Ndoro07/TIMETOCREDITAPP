@@ -1,5 +1,7 @@
 # Phase 7 database design: sessions, participation and time credits
 
+**Current desktop scheduling review (26 October 2026):** the reviewed source is now desktop-bridge-v1 with Sessions_meetings and Timeslots, no Online_sessions.request_id or Session_participants. [Milestone 2](PHASE7_MILESTONE2.md) applies the user's safety fallback: scoped read-only sessions, plan validation and a source-specific managed scheduling proposal; creation stays disabled. That proposal supersedes the historical one-request-per-session migration approach below for this source. One educational session may link multiple approved requests for one service/library. No DDL, funding, attendance or settlement approval follows from these read-only capabilities.
+
 **Status: staged database design. Milestone 1 compatibility/preparation is separately authorized; production migration and feature activation are not.**
 
 Prepared 24 October 2026 (Africa/Johannesburg), from merged `main` at `0294e7f` (Phase 6), on `phase-7-sessions-credits`. This design originated in documentation-only PR #7, now merged. That PR contained no executable migration, DDL execution, live database connection, backfill, reference-data insertion, account enrollment, credit posting or application feature activation. The separately authorized Milestone 1 compatibility/preparation work is tracked below; later milestones still require their own approval. Approval of the design is a prerequisite to implementation; approving/merging a design PR alone is not permission to run a production migration or enable payments.

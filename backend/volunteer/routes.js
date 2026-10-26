@@ -15,6 +15,12 @@ function createVolunteerRouter(repository=createVolunteerRepository(),service=cr
   });
   const context=(req)=>({personId:req.identity.person_id,libraryId:req.volunteerLibraryId});
   const recordId=(value)=>{const id=validId(value);if(!id)throw new AccessError('Invalid record ID.',400);return id;};
+  // Read-only validation uses POST for a structured body and still requires the shared CSRF guard.
+  router.post('/session-scheduling/validate',async(req,res)=>{
+    if(!repository.validateSessionPlan)throw new AccessError('Session planning is unavailable in this workspace.',409);
+    if(req.body?.library_id!==undefined)authorizeLibrary(req.identity,req.body.library_id);
+    res.json(await repository.validateSessionPlan({...context(req),role:'Volunteer'},req.body));
+  });
   router.post('/services',async(req,res)=>{
     if(req.body?.library_id!==undefined)authorizeLibrary(req.identity,req.body.library_id);
     res.status(201).json(await service.offerService(context(req),req.body));
@@ -29,13 +35,14 @@ function createVolunteerRouter(repository=createVolunteerRepository(),service=cr
   router.get('/dashboard',async(req,res)=>res.json(await repository.dashboard(req.identity.person_id,req.volunteerLibraryId)));
   router.get('/:resource',async(req,res,next)=>{
     const resource=req.params.resource;if(!RESOURCES.has(resource))return next();
-    if(Object.keys(req.query).some((key)=>!['libraryId','search','page','pageSize','status'].includes(key)))throw new AccessError('Unknown list filter.',400);
+    if(Object.keys(req.query).some((key)=>!['libraryId','search','page','pageSize','status','dateFrom','dateTo'].includes(key)))throw new AccessError('Unknown list filter.',400);
     const options=listOptions(resource,req.query);
-    res.json(await repository.list(resource,req.identity.person_id,req.volunteerLibraryId,options));
+    res.json(await (resource==='sessions' && repository.sessionList ? repository.sessionList({...context(req),role:'Volunteer'},options) : resource==='session-scheduling' && repository.sessionPlanningOptions ? repository.sessionPlanningOptions({...context(req),role:'Volunteer'}) : repository.list(resource,req.identity.person_id,req.volunteerLibraryId,options)));
   });
   router.get('/:resource/:id',async(req,res,next)=>{
     const resource=req.params.resource;if(!RESOURCES.has(resource))return next();
-    const result=await repository.list(resource,req.identity.person_id,req.volunteerLibraryId,{id:recordId(req.params.id),page:1,pageSize:1});
+    const options={id:recordId(req.params.id),page:1,pageSize:1};
+    const result=await (resource==='sessions' && repository.sessionList ? repository.sessionList({...context(req),role:'Volunteer'},options) : repository.list(resource,req.identity.person_id,req.volunteerLibraryId,options));
     if(!result.available)throw new AccessError(result.reason,409);
     if(!result.rows.length)throw new AccessError('Record not found in your registered memberships.',404);
     res.json({record:result.rows[0],scope:result.scope});

@@ -1,6 +1,7 @@
 const {createAdminRepository,runQuery}=require('../admin/repository');
 const {inspectSchema}=require('../database/schema');
 const {sessionScope}=require('../admin/session-scope');
+const {createSessionRepository}=require('../sessions/repository');
 const SESSION_REASON='Session scheduling and management are awaiting database integration. Sessions must first be linked to your approved requests and library.';
 const TRANSACTION_REASON='Transaction history is unavailable until transactions can be linked to your Volunteer membership credit account.';
 
@@ -32,6 +33,7 @@ const SOURCES={services:SERVICES,requests:REQUESTS,credits:CREDITS};
 const SEARCH={services:['service_name','description','category_name','library_name','membership_no'],requests:['service_name','requester','request_reason','library_name'],credits:['library_name','membership_no']};
 function createVolunteerRepository({query=runQuery,inspect=inspectSchema}={}) {
   const shared=createAdminRepository({query,inspect});
+  const sessionViews=createSessionRepository({query,inspect});
   async function unavailable(resource) {
     let detail;
     try {
@@ -66,6 +68,6 @@ function createVolunteerRepository({query=runQuery,inspect=inspectSchema}={}) {
       WITH owned AS (${SERVICES}) SELECT TOP(5) id,service_name,library_name,created_at,status_name FROM owned ORDER BY TRY_CONVERT(datetime2,created_at) DESC,id DESC;`,{personId,libraryId});
     return {counts:{...results[0][0],...results[1][0],...results[2][0]},balances:results[3],recentServices:results[4],scope:libraryId?'selected-library':'all-registered-libraries'};
   }
-  return {list,dashboard,profile:shared.profile};
+  return {list,dashboard,profile:shared.profile,sessionList:sessionViews.list,sessionPlanningOptions:sessionViews.planningOptions,validateSessionPlan:sessionViews.validatePlan};
 }
 module.exports={createVolunteerRepository,SERVICES,REQUESTS,CREDITS,SESSION_REASON,TRANSACTION_REASON};

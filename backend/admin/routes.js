@@ -34,6 +34,10 @@ function listOptions(resource, query) {
     if (resource !== 'locations') throw new AccessError('Invalid city filter.', 400);
     result.cityId = integer(query.cityId, null, 2147483647);
   }
+  for(const key of ['dateFrom','dateTo'])if(query[key]!==undefined){
+    if(resource!=='sessions')throw new AccessError('Date filters apply only to sessions.',400);
+    result[key]=text(query[key],key,10);
+  }
   return result;
 }
 function csvCell(value) {
@@ -78,23 +82,25 @@ function createAdminRouter(repository = createAdminRepository(), service = creat
     router.put('/'+resource+'/:id',async(req,res)=>res.json(await service.saveReference(context(req),resource,recordId(req.params.id),req.body)));
     router.delete('/'+resource+'/:id',async(req,res)=>{fields(req.body || {},[]);res.json(await service.removeReference(context(req),resource,recordId(req.params.id)));});
   }
-  router.get('/dashboard', async (req, res) => res.json(await repository.dashboard(req.adminLibraryId)));
+  router.get('/dashboard', async (req, res) => res.json(await repository.dashboard(req.adminLibraryId,{...context(req),role:'Admin'})));
   router.get('/library', async (req, res) => res.json(await repository.library(req.adminLibraryId)));
   router.get('/profile', async (req, res) => res.json(await repository.profile(req.identity.person_id)));
-  router.get('/reports', async (req, res) => res.json(await repository.reports(req.adminLibraryId)));
+  router.get('/reports', async (req, res) => res.json(await repository.reports(req.adminLibraryId,{...context(req),role:'Admin'})));
   router.get('/reports.csv', async (req, res) => {
-    const report = await repository.reports(req.adminLibraryId);
+    const report = await repository.reports(req.adminLibraryId,{...context(req),role:'Admin'});
     res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="library-reports.csv"' }).send(reportCsv(report));
   });
   router.get('/:resource', async (req, res, next) => {
     if (!RESOURCES.has(req.params.resource)) return next();
-    res.json(await repository.list(req.params.resource, req.adminLibraryId, listOptions(req.params.resource, req.query)));
+    const resource=req.params.resource,options=listOptions(resource,req.query);
+    res.json(await (resource==='sessions' && repository.sessionList ? repository.sessionList({...context(req),role:'Admin'},options) : repository.list(resource,req.adminLibraryId,options)));
   });
   router.get('/:resource/:id', async (req, res, next) => {
     if (!RESOURCES.has(req.params.resource) || req.params.resource === 'balances') return next();
     const id = validId(req.params.id);
     if (!id) throw new AccessError('Invalid record ID.', 400);
-    const result = await repository.list(req.params.resource, req.adminLibraryId, { page: 1, pageSize: 1, id });
+    const options={page:1,pageSize:1,id};
+    const result = await (req.params.resource==='sessions' && repository.sessionList ? repository.sessionList({...context(req),role:'Admin'},options) : repository.list(req.params.resource,req.adminLibraryId,options));
     if (!result.available) throw new AccessError(result.reason, 409);
     if (!result.rows.length) throw new AccessError('Record not found in your permitted scope.', 404);
     res.json({ record: result.rows[0], scope: result.scope });

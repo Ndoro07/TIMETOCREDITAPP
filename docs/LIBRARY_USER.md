@@ -1,5 +1,7 @@
 # Phase 6 Library User functionality
 
+**Current session update (Milestone 2):** desktop-bridge-v1 Available Sessions/details/counts now require the user's own approved linked request, coherent whole-session service/library bindings and one current exact local membership. Join Session revalidates those checks plus status/time/URL before redirecting; clicking never records attendance. This supersedes the earlier Available Sessions limitation below; Joined Sessions and ledger history remain closed. See [PHASE7_MILESTONE2.md](PHASE7_MILESTONE2.md). Existing menus, requests and balances are unchanged.
+
 Phase 6 starts from merged `main`, including Phase 5, on `phase-6-library-user`. It uses the existing `TIMETOCREDITDB` schema and reviewed structural contract in `backend/database/admin-schema.json`. No migrations, new tables, schema changes, seeds, account repairs or automated live database writes are included.
 
 ## Shared interface and complete navigation

@@ -4,14 +4,14 @@ INF3 university project with session-based authentication, mandatory library mem
 
 ## Windows setup (VS Code / PowerShell)
 
-1. Install Node.js 24 LTS (Node 22 or later supported), Git, and Microsoft ODBC Driver 18 for SQL Server. Use matching 64-bit Node and ODBC installations. The native msnodesqlv8 dependency may require Visual Studio C++ Build Tools if a prebuilt binary is unavailable.
-2. Clone the repository, check out `phase-6-library-user`, and open its folder in VS Code.
+1. Install Node.js 24 LTS (Node 22.13 or later supported), Git, and Microsoft ODBC Driver 18 for SQL Server. Use matching 64-bit Node and ODBC installations. The native msnodesqlv8 dependency may require Visual Studio C++ Build Tools if a prebuilt binary is unavailable.
+2. Clone the repository, check out `phase-7-milestone-2` for this review, and open its folder in VS Code.
 3. Run `npm ci`. If you do not already have `.env`, run `Copy-Item .env.example .env`. Preserve any existing settings.
 4. Configure `.env`:
 
    ```dotenv
    PORT=3000
-   DB_SERVER=LAPTOP-PK6NTIG6
+   DB_SERVER=SAVAGEZA
    DB_INSTANCE=SQLEXPRESS
    DB_NAME=TIMETOCREDITDB
    DB_ODBC_DRIVER=ODBC Driver 18 for SQL Server
@@ -47,25 +47,25 @@ The navy, cream and muted-gold Admin workspace has a responsive hamburger sideba
 
 The supplied schema metadata is captured as a structural contract. Every write transaction verifies that contract, rechecks Admin authority and uses serialized duplicate/dependency checks. Global person records, other-library memberships and credits are never deleted as part of membership removal. Shared profiles cannot be silently edited by one library. Cities, Locations and Categories are explicitly global.
 
-The actual schema has no Sessions_meetings table or session-to-service/request relationship, so library-scoped session data/counts remain unavailable. No relationship is invented. Services, requests, credits and transactions remain read-only oversight. See [docs/ADMIN.md](docs/ADMIN.md) for the full operation matrix and exact Windows/test procedure.
+On the current reviewed desktop bridge schema, Online Sessions provides read-only session lists/details and status summaries after checking every request/service/library binding. Historical stages retain unavailable states. Services, requests, credits and transactions remain read-only oversight. See [docs/ADMIN.md](docs/ADMIN.md) and [Milestone 2 safety/verification](docs/PHASE7_MILESTONE2.md).
 
 ## Phase 4 Librarian workspace
 
 The Librarian workspace reuses the Admin design, header, nested sidebar and hidden scrollbar. It provides pending-service approval/rejection, read-only requests and Volunteer oversight, Library Members with library-specific numbers/balances, real dashboard counts, CSV reports and own-profile/password editing. The sidebar includes Dashboard, Services, Service Requests, Sessions, Library Members, Volunteers, Reports and My Profile. My Profile provides separate View Profile, Edit Profile and Change Password links. Logout stays in the header. The role displays as Librarian while the existing `Operator` role value, `Operators` table and internal routes remain unchanged.
 
-Session Reports inspects metadata and displays “Session reporting is unavailable until sessions can be linked to their library.” The verified schema has no ownership or attendance relationship; no session records, outcomes or participation counts are fabricated or exposed. See [Librarian functionality, safe session-link proposal and Windows validation](docs/LIBRARIAN.md). No proposed schema change is applied.
+Session Reports on desktop-bridge-v1 shows only sessions with coherent approved request/service relationships in the assigned library. Counts are linked requests, not attendance; recorded statuses/notes are not certified outcomes. Historical stages remain unavailable. See [Librarian functionality](docs/LIBRARIAN.md) and the [Milestone 2 safe-write proposal](docs/PHASE7_MILESTONE2.md). No proposed schema change is applied.
 
 ## Phase 5 Volunteer workspace
 
 Volunteers use the same workspace design, header, nested sidebar and shared forms/tables as Admin and Librarian. They can offer Pending services at registered libraries, browse only their own offerings, approve/reject eligible requests for their approved services, view separate recorded membership balances, and edit their own profile/password. A registered-library selector scopes dashboard statistics and lists. All requested Services, Service Requests, Sessions, Time Credits and My Profile submenus have individual pages; Logout stays in the header.
 
-Sessions await a verified request-to-session relationship, and personal transaction history awaits an explicit membership ledger-account model. Both show clear unavailable states without reading unrelated records or providing unsafe Save controls. Request decisions never transfer credits. Existing services are read-only to preserve Librarian approval. See [Volunteer functionality, policies, integration proposals and Windows validation](docs/VOLUNTEER.md). No schema change is applied.
+On desktop-bridge-v1, My Sessions is scoped/read-only, and Schedule Session validates a multiple-request plan using actual Timeslots. Creation remains disabled pending separately reviewed database protections. Personal transaction history still awaits a membership ledger-account model. Request decisions never transfer credits. Existing services are read-only to preserve Librarian approval. See [Volunteer functionality](docs/VOLUNTEER.md) and [Milestone 2 limitations and Windows verification](docs/PHASE7_MILESTONE2.md). No schema change is applied.
 
 ## Phase 6 Library User workspace
 
 All four roles now use the shared workspace template, design and navigation. Library Users browse only Approved services at current registered libraries, filter by category/library, submit Pending service requests, view their own requests and Volunteer responses, see separate membership balances, and edit their own profile/password. Every requested Services, Sessions, Time Credits and My Profile submenu is individually accessible; Logout stays in the header.
 
-A Pending or Approved request blocks a duplicate for the same service; exclusively Rejected requests may be submitted again. Submission never deducts credits. Available/Joined Sessions and Transaction History remain safely unavailable until verified ownership, attendance and ledger relationships exist. See [Library User functionality, security, duplicate policy and database limitations](docs/LIBRARY_USER.md). No schema changes are applied.
+A Pending or Approved request blocks a duplicate for the same service; exclusively Rejected requests may be submitted again. Submission never deducts credits. On desktop-bridge-v1, Available Sessions verifies the user's own approved linked request and local membership; Join Session revalidates eligibility during the recorded session window. Opening a link records no attendance. Joined Sessions and Transaction History remain unavailable. See [Library User functionality](docs/LIBRARY_USER.md) and [Milestone 2 access rules](docs/PHASE7_MILESTONE2.md). No schema changes are applied.
 
 ## Authentication and library access
 
@@ -132,10 +132,10 @@ For actual SQL write validation, use a disposable restored copy on a separate SQ
 
 ## Phase 7 Milestone 1 preparation
 
-**Schema variation under investigation (25 October 2026):** existing session/request/participant objects and defaults have been reported that are absent from the historical baseline. Do not run the current SQL artifacts against that database. See the [read-only reconciliation plan](docs/PHASE7_SCHEMA_RECONCILIATION.md); the newer 86-column metadata file is still needed before any new source contract or migration can be approved. The attached older 82-column export has been [fully compared](docs/PHASE7_ATTACHED_SCHEMA_COMPARISON.md); it confirms four defaults missed by the current no-default contract assumption.
+**Historical investigation (25 October 2026):** an older 86-column variation was reported, while the attachment then supplied contained the historical 82 columns. The subsequently supplied current 90-column desktop schema is separately reviewed below; do not run the historical SQL artifacts against it. See the [reconciliation history](docs/PHASE7_SCHEMA_RECONCILIATION.md) and [older attachment comparison](docs/PHASE7_ATTACHED_SCHEMA_COMPARISON.md).
 
 
-See [PHASE7_MILESTONE1.md](docs/PHASE7_MILESTONE1.md) for versioned baseline/session-MVP contracts, unconditional revocation compatibility, proposed SQL artifacts, explicit approval gates and Windows backup/restored-copy/rollback instructions. All new sessions, attendance, enrollment and posting capabilities remain disabled. No migration runs during startup, installation or normal checks.
+See [PHASE7_MILESTONE1.md](docs/PHASE7_MILESTONE1.md) for historical baseline/session-MVP contracts, revocation compatibility, proposed SQL artifacts and approval/rollback instructions. Session writes, attendance, enrollment and posting remain disabled. Read-only desktop bridge views and plan validation are described below. No migration runs during startup, installation or normal checks.
 
 `npm run inspect-db -- --output schema-before-m1.json` exports only metadata with CHECK/filter expression hashes, never SQL bodies or application records. `npm run check:db-stage -- schema-before-m1.json` validates it offline. `npm run prepare:session-sql` only generates local review artifacts; it never executes SQL.
 
@@ -147,6 +147,12 @@ For precise **offline-only** mismatch output, run `npm run check:db-stage -- sch
 
 ## Current desktop: secure access compatibility
 
-The reviewed 26 October [19-table desktop variant](docs/DESKTOP_SCHEMA_COMPATIBILITY.md) is supported as `desktop-bridge-v1`, alongside unchanged historical contracts. It contains Sessions_meetings and Timeslots, five named defaults, and no participant table or Online_sessions.request_id. The new contract validates exact supplied metadata; role/library authorization remains mandatory, and all Phase 7 features stay disabled. No migration is required or executed for this login fix.
+The reviewed 26 October [19-table desktop variant](docs/DESKTOP_SCHEMA_COMPATIBILITY.md) is supported as `desktop-bridge-v1`, alongside unchanged historical contracts. It contains Sessions_meetings and Timeslots, five named defaults, and no participant table or Online_sessions.request_id. The contract validates exact supplied metadata; role/library authorization remains mandatory. No migration is required or executed for access compatibility.
 
 Run `npm run check:db-stage -- schema-updated.json` locally; it should recognize desktop-bridge-v1. See the guide for Windows Authentication configuration on SAVAGEZA\SQLEXPRESS, read-only verification for all four accounts, exact object comparison, default-expression limits and the unresolved session/attendance design. Do not run the older proposed session migration against this different source schema.
+
+## Phase 7 Milestone 2 safety fallback
+
+[PHASE7_MILESTONE2.md](docs/PHASE7_MILESTONE2.md) lists the implemented four-role session pages, protected endpoints, Timeslots-based multi-request plan validation, strict whole-session authorization and guarded join links. The independent nullable bridge FKs cannot provide durable ownership/reservation/idempotency guarantees for a new scheduler. **Session creation remains closed**, as authorized by the brief's safety fallback. The document proposes the exact non-destructive managed scheduling extension and restored-copy concurrency/rollback review needed before a writer can be enabled. No Session_participants, financial/attendance tables, migrations, live records or passwords are created or changed.
+
+Run `npm run test:browser:sessions` for the new four-role desktop/mobile session suite alongside all six existing browser suites. New SQL join/anti-join tests use test-only in-memory SQLite through a narrow dialect adapter; they are not native SQL Server lock/concurrency certification. Existing native SQL tests remain opt-in and must not target the real desktop.

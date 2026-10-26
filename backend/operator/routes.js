@@ -24,19 +24,20 @@ function createOperatorRouter(repository=createOperatorRepository(),service=crea
     await renewPasswordSession(req,res,hash,personId,sessionSecret);
   });
   for(const decision of ['approve','reject']) router.post('/services/:id/'+decision,async(req,res)=>res.json(await service.decideService(context(req),recordId(req.params.id),decision,req.body)));
-  router.get('/dashboard',async(req,res)=>res.json(await repository.dashboard(req.librarianLibraryId)));
+  router.get('/dashboard',async(req,res)=>res.json(await repository.dashboard(req.librarianLibraryId,{...context(req),role:'Operator'})));
   router.get('/profile',async(req,res)=>res.json(await repository.profile(req.identity.person_id)));
-  router.get('/reports',async(req,res)=>res.json(await repository.reports(req.librarianLibraryId)));
-  router.get('/reports.csv',async(req,res)=>res.type('text/csv; charset=utf-8').attachment('librarian-reports.csv').send(reportCsv(await repository.reports(req.librarianLibraryId))));
+  router.get('/reports',async(req,res)=>res.json(await repository.reports(req.librarianLibraryId,{...context(req),role:'Operator'})));
+  router.get('/reports.csv',async(req,res)=>res.type('text/csv; charset=utf-8').attachment('librarian-reports.csv').send(reportCsv(await repository.reports(req.librarianLibraryId,{...context(req),role:'Operator'}))));
   router.get('/:resource',async(req,res,next)=>{
     if(!RESOURCES.has(req.params.resource))return next();
-    if(Object.keys(req.query).some((key)=>!['libraryId','search','page','pageSize','status'].includes(key)))throw new AccessError('Unknown list filter.',400);
+    if(Object.keys(req.query).some((key)=>!['libraryId','search','page','pageSize','status','dateFrom','dateTo'].includes(key)))throw new AccessError('Unknown list filter.',400);
     const options=listOptions(req.params.resource,req.query);
-    res.json(await repository.list(req.params.resource,req.librarianLibraryId,options));
+    res.json(await (req.params.resource==='sessions' && repository.sessionList ? repository.sessionList({...context(req),role:'Operator'},options) : repository.list(req.params.resource,req.librarianLibraryId,options)));
   });
   router.get('/:resource/:id',async(req,res,next)=>{
     if(!RESOURCES.has(req.params.resource))return next();
-    const result=await repository.list(req.params.resource,req.librarianLibraryId,{id:recordId(req.params.id),page:1,pageSize:1});
+    const options={id:recordId(req.params.id),page:1,pageSize:1};
+    const result=await (req.params.resource==='sessions' && repository.sessionList ? repository.sessionList({...context(req),role:'Operator'},options) : repository.list(req.params.resource,req.librarianLibraryId,options));
     if(!result.available)throw new AccessError(result.reason,409);
     if(!result.rows.length)throw new AccessError('Record not found at your library.',404);
     res.json({record:result.rows[0],scope:result.scope});

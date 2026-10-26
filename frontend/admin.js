@@ -27,7 +27,7 @@ const pages = {
   categories: { title: 'Service categories', description: 'Shared learning and volunteer service categories.', global: true, columns: ['category_name','description'], detail: true },
   services: { title: 'Services', description: 'Read-only oversight. Volunteers offer services; Librarians approve or reject them.', columns: ['service_name','category_name','volunteer','description','time_credit','status_name','created_at'], detail: true },
   requests: { title: 'Service requests', description: 'Requests for services offered at your library. Volunteers manage request decisions.', columns: ['requester','service_name','request_reason','request_date','status_name','volunteer'], detail: true },
-  sessions: { title: 'Online sessions', description: 'Read-only session oversight, available when the database confirms a link to your library.', columns: ['session_title','session_date','start_time','end_time','platform','status_name'], detail: true },
+  sessions: { title: 'Online sessions', description: 'Read-only sessions with fully verified request, service and library bindings. Linked requests are not attendance.', columns: ['session_title','service_name','volunteer','session_date','start_time','end_time','platform','linked_requests','status_name'], detail: true },
   balances: { title: 'Credit balances', description: 'Current membership balances in your library. Manual credit adjustments are not available.', columns: ['first_name','last_name','role','membership_no','credit_balance'] },
   transactions: { title: 'Transactions', description: 'Credit history associated with service requests at your library.', columns: ['transaction_date','service_name','credit_amount','type_name','operator','status_name'], detail: true },
   reports: { title: 'Library reports', description: 'Library-scoped summaries based on current database records.' },
@@ -114,7 +114,7 @@ function configureWorkspace() {
     requests:{title:'View Requests',description:'Read-only service request monitoring. Volunteers manage decisions for their own services.',columns:['requester','service_name','request_reason','request_date','status_name','volunteer'],detail:true},
     members:{title:'Library Members',description:'Read-only Library User memberships at your assigned library. Balances and numbers belong to this library only.',columns:['membership_no','first_name','last_name','username','email','phone','library_name','credit_balance'],detail:true},
     volunteers:{title:'Library Volunteers',description:'Read-only Volunteer registrations and service activity at your library.',columns:['first_name','last_name','username','membership_no','library_name','offered_services'],detail:true},
-    sessions:{title:'Session Reports',description:'Read-only session outcomes at your assigned library, where verified relationships support reporting.',columns:['session_title','service_name','volunteer','session_date','start_time','end_time','platform','status_name','participants','note'],detail:true},
+    sessions:{title:'Session Reports',description:'Read-only sessions at your assigned library. Recorded notes and statuses do not certify attendance or outcomes.',columns:['session_title','service_name','volunteer','session_date','start_time','end_time','platform','status_name','linked_requests','note'],detail:true},
     reports:{title:'Librarian Reports',description:'Library-scoped service decisions, requests and membership summaries.'},
     profile:{title:'Librarian Profile',description:'Your account details and assigned library.'},
     'edit-profile':editProfile,'change-password':password,
@@ -209,6 +209,11 @@ async function filters(page, options) {
     const status = element('input'); status.id = 'status'; status.name = 'status'; status.placeholder = 'Any status'; status.maxLength = 100; status.value = options.status || '';
     field.append(statusLabel, status); form.append(field);
   }
+  if(page==='sessions')for(const [name,caption] of [['dateFrom','From date'],['dateTo','To date']]){
+    const wrapper=element('div'),label=element('label',caption),input=element('input');
+    label.htmlFor='filter-'+name;input.id=label.htmlFor;input.type='date';input.name=name;input.value=options[name]||'';
+    wrapper.append(label,input);form.append(wrapper);
+  }
   const submit = element('button', 'Search'); submit.type = 'submit';
   const reset = element('button', 'Reset', 'secondary'); reset.type = 'button';
   form.append(submit, reset);
@@ -255,8 +260,10 @@ async function renderList(page, run) {
     document.querySelector('#dialog-title').textContent = `${pages[page].title} · record ${row.id}`;
     const details = document.querySelector('#record-details'); details.replaceChildren();
     if (page === 'users') details.append(info(detail.record.library_count > 1 ? 'This person belongs to multiple libraries. Global personal details must not be silently changed by one library.' : 'Only this library’s membership can be removed; global account records and history are preserved.'));
-    details.append(detailGrid(detail.record)); dialog.showModal();
-  } : null, isLibraryUser && resource === 'services' ? serviceRequestActions : isVolunteer && resource === 'requests' ? requestDecisionActions : isLibrarian && resource === 'services' ? decisionActions : page === 'users' || pages[page].manage ? (td,row) => managementActions(td,resource,row) : null));
+    details.append(detailGrid(detail.record));
+    if(resource==='sessions')appendSessionLinks(details,detail.record);
+    dialog.showModal();
+  } : null, resource==='sessions' ? appendSessionLinks : isLibraryUser && resource === 'services' ? serviceRequestActions : isVolunteer && resource === 'requests' ? requestDecisionActions : isLibrarian && resource === 'services' ? decisionActions : page === 'users' || pages[page].manage ? (td,row) => managementActions(td,resource,row) : null));
   const pagination = element('div', undefined, 'pagination');
   pagination.append(element('span', `${data.total} record${data.total === 1 ? '' : 's'} · page ${data.page} of ${Math.max(1, Math.ceil(data.total / data.pageSize))}`));
   const controls = element('div');
@@ -428,6 +435,7 @@ async function buildForm(fields,values,onSubmit,onCancel,{global=false,warning,s
     else {if(field.max)input.maxLength=field.max;if(field.min)input.minLength=field.min;}
     if(field.type==='password')input.autocomplete=field.name==='current_password'?'current-password':'new-password';
     if(field.type==='checkbox'){input.required=true;input.checked=false;}else input.value=values[field.name]??'';
+    if(field.multiple){input.multiple=true;input.size=5;}
     wrapper.append(caption,input);if(field.hint)wrapper.append(element('p',field.hint,'field-hint'));grid.append(wrapper);
   }
   form.append(grid);
@@ -437,7 +445,7 @@ async function buildForm(fields,values,onSubmit,onCancel,{global=false,warning,s
   form.addEventListener('submit',async(event)=>{
     event.preventDefault();if(save.disabled || !form.reportValidity())return;
     const data=Object.fromEntries(new FormData(form));
-    for(const field of fields){if(field.lookup || field.numeric)data[field.name]=Number(data[field.name]);if(field.type==='checkbox')data[field.name]=form.elements[field.name].checked;}
+    for(const field of fields){if(field.multiple)data[field.name]=new FormData(form).getAll(field.name).map(value=>field.numeric?Number(value):value);else if(field.lookup || field.numeric)data[field.name]=Number(data[field.name]);if(field.type==='checkbox')data[field.name]=form.elements[field.name].checked;}
     if(data.password!==undefined&&data.password!==data.confirm_password){error.textContent='Passwords do not match.';return;}
     save.disabled=true;cancel.disabled=true;error.textContent='';
     if (dialog.contains(form)) { dialog.dataset.busy='true'; document.querySelector('#close-dialog').disabled=true; }
@@ -446,6 +454,7 @@ async function buildForm(fields,values,onSubmit,onCancel,{global=false,warning,s
   return form;
 }
 async function renderFormPage(page,run) {
+  if(isVolunteer && page==='schedule-session')return renderSessionPlanner(run);
   if(isVolunteer && page==='offer-service')return renderOfferingForm(run);
   let fields,values={},endpoint,method='PUT',destination;
   if(page==='add-user'){
