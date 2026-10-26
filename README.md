@@ -143,3 +143,10 @@ Ordinary `npm test` still uses isolated fixtures; native SQL tests are skipped u
 
 
 For precise **offline-only** mismatch output, run `npm run check:db-stage -- schema-before-m1.json --json`. Use `--compare baseline-v1` or `--compare session-mvp-v1` to select the historical source/proposed target comparison. The checker lists structural object/property/default-presence differences without printing SQL/default definitions or application records; its acceptance rules are unchanged.
+
+
+## Current desktop: secure access compatibility
+
+The reviewed 26 October [19-table desktop variant](docs/DESKTOP_SCHEMA_COMPATIBILITY.md) is supported as `desktop-bridge-v1`, alongside unchanged historical contracts. It contains Sessions_meetings and Timeslots, five named defaults, and no participant table or Online_sessions.request_id. The new contract validates exact supplied metadata; role/library authorization remains mandatory, and all Phase 7 features stay disabled. No migration is required or executed for this login fix.
+
+Run `npm run check:db-stage -- schema-updated.json` locally; it should recognize desktop-bridge-v1. See the guide for Windows Authentication configuration on SAVAGEZA\SQLEXPRESS, read-only verification for all four accounts, exact object comparison, default-expression limits and the unresolved session/attendance design. Do not run the older proposed session migration against this different source schema.

@@ -4,7 +4,9 @@
 
 GitHub inspection on this date shows PR #8 is already merged (`main` merge commit `0341ea9`). This investigation cannot make that merged PR Draft/unmerged again and does not modify main directly. Corrections are kept on phase-7-milestone-1 in unmerged Draft PR #9. No merge/revert/rewrite of main is performed.
 
-## What is known, and what remains to verify
+> **26 October 2026 update:** the correct desktop export has now been received and verified: 19 tables/90 columns/19 indexes/28 FK mappings/five defaults, with Sessions_meetings and Timeslots. An explicitly separate desktop-bridge-v1 access variant is implemented without modifying historical contracts or migrations. See [DESKTOP_SCHEMA_COMPATIBILITY.md](DESKTOP_SCHEMA_COMPATIBILITY.md) for the complete comparison and current Windows access steps. The older 86-column participant report remains unverified and is not the current source. All Phase 7 features remain off.
+
+## Historical investigation: what was known on 25 October
 
 Repository evidence is the original 22 October export and contracts: 17 tables, 82 columns, 17 index objects/column rows, 24 FK objects/column rows, zero checks/triggers. baseline-v1 expects has_default=0 on every column, but the reviewed attachment proves that the historical export already recorded four default definitions. The original admin-schema.json omitted that metadata; treating this omission as proof of no defaults was incorrect. Online_sessions in that export has no request_id, and it has no Session_participants table. The imposed contract is not a complete faithful representation of the historical defaults or every legitimate subsequent variation.
 

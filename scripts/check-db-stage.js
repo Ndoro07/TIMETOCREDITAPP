@@ -24,7 +24,7 @@ function main(args=process.argv.slice(2),{readFile=fs.readFileSync,log=console.l
   }
   return result.accepted?0:1;
  }catch{
-  error('Unable to inspect local metadata. Usage: npm run check:db-stage -- report.json [--compare baseline-v1|session-mvp-v1] [--json]. No SQL was executed; file contents/errors are withheld.');
+  error('Unable to inspect local metadata. Usage: npm run check:db-stage -- report.json [--compare baseline-v1|session-mvp-v1|desktop-bridge-v1] [--json]. No SQL was executed; file contents/errors are withheld.');
   return 1;
  }
 }

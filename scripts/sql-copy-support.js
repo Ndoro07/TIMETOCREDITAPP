@@ -10,7 +10,7 @@ async function assertDisposableCopy(pool){
  const r=await pool.request().query(`SELECT CONVERT(nvarchar(128),SERVERPROPERTY('ServerName')) AS server_name, DB_NAME() AS database_name,
  (SELECT CONVERT(nvarchar(128),value) FROM sys.extended_properties WHERE class=0 AND name=N'TIMETOCREDITAPP_DISPOSABLE_COPY') AS copy_marker;`);
  const c=r.recordset[0];
- if(c.database_name!=='TIMETOCREDITDB' || c.server_name.toLowerCase()!==process.env.PHASE7_COPY_SERVER.toLowerCase() || c.server_name.toLowerCase()==='laptop-pk6ntig6\\sqlexpress' || c.copy_marker!=='phase7-milestone-1-disposable')throw new Error('Disposable-copy target verification failed; no migration executed.');
+ if(c.database_name!=='TIMETOCREDITDB' || c.server_name.toLowerCase()!==process.env.PHASE7_COPY_SERVER.toLowerCase() || ['laptop-pk6ntig6\\sqlexpress','savageza\\sqlexpress'].includes(c.server_name.toLowerCase()) || c.copy_marker!=='phase7-milestone-1-disposable')throw new Error('Disposable-copy target verification failed; no migration executed.');
 }
 async function beginRehearsal(pool,sql){
  await assertDisposableCopy(pool);
