@@ -6,8 +6,9 @@ const {renewPasswordSession}=require('../auth/renew-password-session');
 const {listOptions}=require('../admin/routes');
 const {createVolunteerRepository}=require('./repository');
 const {createVolunteerService}=require('./service');
+const {createSessionCreationService}=require('../sessions/creation-service');
 const RESOURCES=new Set(['services','requests','credits','sessions','session-scheduling','transactions','categories','locations']);
-function createVolunteerRouter(repository=createVolunteerRepository(),service=createVolunteerService(),sessionSecret) {
+function createVolunteerRouter(repository=createVolunteerRepository(),service=createVolunteerService(),sessionSecret,sessionCreation=createSessionCreationService()) {
   const router=express.Router();router.use(requireRole('Volunteer'));
   router.use((req,_res,next)=>{
     req.volunteerLibraryId=req.query.libraryId===undefined?null:authorizeLibrary(req.identity,req.query.libraryId);
@@ -15,6 +16,13 @@ function createVolunteerRouter(repository=createVolunteerRepository(),service=cr
   });
   const context=(req)=>({personId:req.identity.person_id,libraryId:req.volunteerLibraryId});
   const recordId=(value)=>{const id=validId(value);if(!id)throw new AccessError('Invalid record ID.',400);return id;};
+  router.post('/sessions',async(req,res)=>{
+    if(sessionCreation.available!==true)throw new AccessError('Session creation is disabled pending database compatibility and security approval.',405);
+    if(Object.keys(req.query).some(key=>key!=='libraryId'))throw new AccessError('Unknown session filter.',400);
+    authorizeLibrary(req.identity,req.body?.library_id);
+    const result=await sessionCreation.create({...context(req),role:'Volunteer'},req.body,req.get('Idempotency-Key'));
+    res.status(result.replayed?200:201).json(result);
+  });
   // Read-only validation uses POST for a structured body and still requires the shared CSRF guard.
   router.post('/session-scheduling/validate',async(req,res)=>{
     if(!repository.validateSessionPlan)throw new AccessError('Session planning is unavailable in this workspace.',409);
@@ -37,7 +45,12 @@ function createVolunteerRouter(repository=createVolunteerRepository(),service=cr
     const resource=req.params.resource;if(!RESOURCES.has(resource))return next();
     if(Object.keys(req.query).some((key)=>!['libraryId','search','page','pageSize','status','dateFrom','dateTo'].includes(key)))throw new AccessError('Unknown list filter.',400);
     const options=listOptions(resource,req.query);
-    res.json(await (resource==='sessions' && repository.sessionList ? repository.sessionList({...context(req),role:'Volunteer'},options) : resource==='session-scheduling' && repository.sessionPlanningOptions ? repository.sessionPlanningOptions({...context(req),role:'Volunteer'}) : repository.list(resource,req.identity.person_id,req.volunteerLibraryId,options)));
+    const result=await (resource==='sessions' && repository.sessionList ? repository.sessionList({...context(req),role:'Volunteer'},options) : resource==='session-scheduling' && repository.sessionPlanningOptions ? repository.sessionPlanningOptions({...context(req),role:'Volunteer'}) : repository.list(resource,req.identity.person_id,req.volunteerLibraryId,options));
+    if(resource==='session-scheduling'){
+      result.writingEnabled=result.available===true&&sessionCreation.available===true;
+      if(result.writingEnabled)result.reason='Create one online session for the selected approved requests. Attendance and credits are separate.';
+    }
+    res.json(result);
   });
   router.get('/:resource/:id',async(req,res,next)=>{
     const resource=req.params.resource;if(!RESOURCES.has(resource))return next();

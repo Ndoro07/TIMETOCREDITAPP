@@ -131,10 +131,10 @@ function configureWorkspace() {
 }
 
 function currentPage() { return location.hash.slice(1) || 'dashboard'; }
-async function api(route, method = 'GET', body) {
+async function api(route, method = 'GET', body, operationKey) {
   const url = new URL(`/api/${isLibraryUser ? 'library-user' : isVolunteer ? 'volunteer' : isLibrarian ? 'operator' : 'admin'}/${route}`,location.origin);
   if((isVolunteer || isLibraryUser) && method==='GET' && memberLibraryId && /^(dashboard|services|requests|credits|sessions|session-scheduling|joined-sessions|transactions)([/?]|$)/.test(route))url.searchParams.set('libraryId',memberLibraryId);
-  const response = await fetch(url, { method, headers: method === 'GET' ? {} : {'Content-Type':'application/json','X-CSRF-Token':csrfToken}, body: body === undefined ? undefined : JSON.stringify(body) });
+  const response = await fetch(url, { method, headers: method === 'GET' ? {} : {'Content-Type':'application/json','X-CSRF-Token':csrfToken,...(operationKey?{'Idempotency-Key':operationKey}:{})}, body: body === undefined ? undefined : JSON.stringify(body) });
   if (response.status === 401) { location.assign('/login'); throw new Error('Your session has ended. Please log in.'); }
   const data = await response.json();
   if (!response.ok) { const error=new Error(data.error || 'The requested information is unavailable.'); error.status=response.status; throw error; }
