@@ -4,6 +4,7 @@ const {createHash}=require('node:crypto');
 const {AccessError,validId}=require('../auth/authorization');
 const {schedulePlan,minutes}=require('./validation');
 const {REQUEST_SOURCE}=require('./repository');
+const {resolveStatus}=require('../auth/statuses');
 const {contract}=require('./proposed-contract');
 const conflict=()=>new AccessError('Session scheduling conflicts with current records. Nothing was saved.',409);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -67,8 +68,8 @@ async function scheduleInTransaction(tx,context,body,operationKey){
  AND (ss.created_by_person_id=@personId OR EXISTS(SELECT 1 FROM dbo.Session_request_bindings b
  WHERE b.session_id=ss.session_id AND b.released_at_utc IS NULL AND b.luid IN (SELECT TRY_CONVERT(int,[value]) FROM OPENJSON(@luids))));`,{starts,ends,personId:context.personId,luids:JSON.stringify(requests.map(r=>r.luid))}))[0];
  if(managed.length)throw conflict();
- const statuses=(await tx.query("SELECT status_id FROM dbo.Statuses WHERE LOWER(LTRIM(RTRIM(status_name)))='scheduled';"))[0];
- if(statuses.length!==1)throw new AccessError('Exactly one reviewed Scheduled status is required. No reference data was created.',409);
+ const statuses=(await tx.query("SELECT status_id,status_name FROM dbo.Statuses WHERE LOWER(LTRIM(RTRIM(status_name)))='scheduled';"))[0];
+ const scheduledId=resolveStatus(statuses,'scheduled');
  // Explicit collation/byte checks prevent lossy varchar conversion. SQL parameters remain Unicode.
  for(const [name,value]of Object.entries(plan)){
   const column=contract.columns.find(c=>c.table_name==='Online_sessions'&&c.column_name===name);
@@ -79,7 +80,7 @@ async function scheduleInTransaction(tx,context,body,operationKey){
  }
  const {library_id,service_id,request_ids,...values}=plan;
  const [session]=(await tx.query(`INSERT dbo.Online_sessions(session_title,session_date,start_time,end_time,platform,join_link,note,status_id)
- OUTPUT INSERTED.session_id VALUES(@session_title,@session_date,@start_time,@end_time,@platform,@join_link,@note,@status_id);`,{...values,status_id:statuses[0].status_id}))[0];
+ OUTPUT INSERTED.session_id VALUES(@session_title,@session_date,@start_time,@end_time,@platform,@join_link,@note,@status_id);`,{...values,status_id:scheduledId}))[0];
  if(!session||!validId(session.session_id))throw Error('Missing generated session identity');
  const sessionId=session.session_id;
  await tx.query(`INSERT dbo.Session_schedules(session_id,service_id,vlid,library_id,created_by_person_id,operation_key,payload_hash,starts_at,ends_at,lifecycle,created_at_utc)

@@ -1,25 +1,11 @@
 // Native REHEARSAL adapter only. No production import and no execution on module load.
 const {withConnection}=require('../backend/database/connection');
 const {SCHEMA_QUERY}=require('../backend/database/schema');
-const {detectStage,fromRecordsets}=require('../backend/database/stages');
-const {expressionHash}=require('../backend/database/sql-expression');
-const {contract}=require('../backend/sessions/proposed-contract');
+const {detectStage}=require('../backend/database/stages');
+const {assertCandidate}=require('../backend/sessions/schema-contract');
 const {scheduleInTransaction}=require('../backend/sessions/proposed-writer');
 const {AccessError}=require('../backend/auth/authorization');
 const CONFIRM='I_APPROVE_DESKTOP_WRITER_DISPOSABLE_COPY_TESTS';
-function assertCandidate(recordsets){
- const definitions=report=>({...report,
-  indexes:report.indexes.map(({filter_definition,...row})=>({...row,filter_hash:row.has_filter?expressionHash(filter_definition):null})),
-  checks:report.checks.map(({definition,...row})=>({...row,definition_hash:expressionHash(definition,{temporalProposal:true})})),
- });
- const actual=definitions(fromRecordsets(recordsets)),expected=definitions(contract);
- if(actual.context?.database_name!==contract.database||actual.context.can_view_definition!==1)throw Error('Incomplete metadata');
- for(const key of ['columns','indexes','foreignKeys','checks','triggers']){
-  const remaining=[...actual[key]];
-  for(const row of expected[key]){const i=remaining.findIndex(a=>Object.keys(row).every(k=>a[k]===row[k]));if(i<0)throw Error('Proposed target contract mismatch: '+key);remaining.splice(i,1);}
-  if(remaining.length)throw Error('Unexpected target metadata: '+key);
- }
-}
 async function assertCopy(pool){
  if(process.env.PHASE7_WRITER_COPY_TESTS!==CONFIRM||!process.env.PHASE7_COPY_SERVER)throw Error('Explicit restored-copy opt-in and expected server required');
  const {recordset:[row]}=await pool.request().query(`SELECT CONVERT(nvarchar(128),SERVERPROPERTY('ServerName')) AS server_name,DB_NAME() AS database_name,

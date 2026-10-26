@@ -7,14 +7,14 @@ function makeOperatorAppFixture() {
   const state=store.state;
   state.Persons.push({...state.Persons.find((p)=>p.person_id===12),person_id:15,first_name:'Remote',username:'remote',email:'remote@example.invalid'});
   state.Operators.push({operator_id:15,person_id:15,library_id:2});
-  state.Statuses.push({status_id:40,status_name:' Pending '},{status_id:70,status_name:'Rejected'});
+  state.Statuses.push({status_id:3,status_name:' Pending '},{status_id:5,status_name:'Rejected'});
   state.Services[0]={...state.Services[0],created_at:'2026-10-20',description:'Individual mathematics support'};
-  state.Services.push({service_id:2,vlid:1,service_name:'Reading',description:'Reading support',category_id:1,time_credit:2,status_id:40,created_at:'2026-10-21',note:'Volunteer note: preserve this'},
-    {service_id:3,vlid:2,service_name:'Private service',category_id:1,time_credit:3,status_id:40,note:'Private note'});
+  state.Services.push({service_id:2,vlid:1,service_name:'Reading',description:'Reading support',category_id:1,time_credit:2,status_id:3,created_at:'2026-10-21',note:'Volunteer note: preserve this'},
+    {service_id:3,vlid:2,service_name:'Private service',category_id:1,time_credit:3,status_id:3,note:'Private note'});
   state.Service_requests[0]={...state.Service_requests[0],request_reason:'Revision support',request_date:'2026-10-21'};
-  state.Service_requests.push({request_id:2,service_id:3,luid:13,request_reason:'Private reason',status_id:40});
+  state.Service_requests.push({request_id:2,service_id:3,luid:13,request_reason:'Private reason',status_id:3});
   // Unlinked sessions must never be read, even if their title or notes resemble a library.
-  state.Online_sessions.push({session_id:99,session_title:'Private unlinked session',note:'Library One',status_id:1});
+  state.Online_sessions.push({session_id:99,session_title:'Private unlinked session',note:'Library One',status_id:4});
   const availability={available:false,reason:UNAVAILABLE};
   const safePerson=(id)=>{const p=store.state.Persons.find((p)=>p.person_id===id);return{first_name:p?.first_name,last_name:p?.last_name,username:p?.username,email:p?.email,phone:p?.phone};};
   const members=(libraryId)=>store.state.Libraryusers_libraries.filter((m)=>m.library_id===libraryId && activeMembership(m,store.stage)).flatMap((m)=>{

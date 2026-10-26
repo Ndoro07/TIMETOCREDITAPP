@@ -57,7 +57,7 @@ test('roles, sessions, CSRF, forged IDs and invalid inputs cannot bypass members
   for(const [route,method,body]of [['requests','POST',request()],['profile','PUT',personal],['profile/password','POST',{}]]){
     assert.equal((await c.request('/api/library-user/'+route,method,body,'wrong')).status,403);for(const other of others)assert.equal((await other.request('/api/library-user/'+route,method,body)).status,403);
   }
-  for(const body of [request({luid:16}),request({person_id:16}),request({library_id:3}),request({status_id:1}),request({credit_balance:99}),request({request_date:'forged'}),request({request_reason:'x'.repeat(156)}),request({request_reason:' '}),request({service_id:0}),request({service_id:'1;DROP'}),{},[]])assert.equal((await c.request('/api/library-user/requests','POST',body)).status,400);
+  for(const body of [request({luid:16}),request({person_id:16}),request({library_id:3}),request({status_id:4}),request({credit_balance:99}),request({request_date:'forged'}),request({request_reason:'x'.repeat(156)}),request({request_reason:' '}),request({service_id:0}),request({service_id:'1;DROP'}),{},[]])assert.equal((await c.request('/api/library-user/requests','POST',body)).status,400);
   for(const id of [2,6,8])assert.equal((await c.request('/api/library-user/requests','POST',request({service_id:id}))).status,404);
   for(const path of ['services?categoryId=0','services?categoryId[]=1','services?status=Pending','requests?categoryId=1','requests?luid=16','requests?pageSize=101','credits?status=Approved','services/not-an-id'])assert.equal((await c.request('/api/library-user/'+path)).status,400);
   assert.equal((await c.request('/api/library-user/services?libraryId=1&libraryId=2')).status,403);assert.deepEqual(f.store.state,before);

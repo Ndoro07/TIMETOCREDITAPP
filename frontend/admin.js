@@ -141,10 +141,14 @@ async function api(route, method = 'GET', body, operationKey) {
   if (data.csrfToken) csrfToken = data.csrfToken;
   return data;
 }
+function displayStatus(record) {
+  if((isVolunteer||isLibraryUser)&&currentPage()==='requests')return ({3:'Awaiting Response from Volunteer',4:'Approved, Awaiting Scheduled Session',5:'Rejected'})[record.status_id]||record.status_name;
+  return record.status_name;
+}
 function detailGrid(record) {
   const list = element('dl', undefined, 'detail-grid');
   for (const [key, value] of Object.entries(record)) {
-    const item = element('div'); item.append(element('dt', label(key)), element('dd', display(key === 'role' ? roleCaption(value) : value))); list.append(item);
+    const item = element('div'); item.append(element('dt', label(key)), element('dd', display(key === 'role' ? roleCaption(value) : key==='status_name'?displayStatus(record):value))); list.append(item);
   }
   return list;
 }
@@ -162,7 +166,7 @@ function table(rows, columns, onView, rowActions) {
     for (const column of columns) {
       const td = element('td');
       if (column === 'status_name' && row[column]) {
-        const badge = element('span', row[column], 'badge'); badge.dataset.status = String(row[column]).trim().toLowerCase(); td.append(badge);
+        const badge = element('span', displayStatus(row), 'badge'); badge.dataset.status = String(row[column]).trim().toLowerCase(); td.append(badge);
       } else td.textContent = display(column === 'role' ? roleCaption(row[column]) : row[column]);
       tr.append(td);
     }
@@ -209,7 +213,7 @@ async function filters(page, options) {
     const status = element('input'); status.id = 'status'; status.name = 'status'; status.placeholder = 'Any status'; status.maxLength = 100; status.value = options.status || '';
     field.append(statusLabel, status); form.append(field);
   }
-  if(page==='sessions')for(const [name,caption] of [['dateFrom','From date'],['dateTo','To date']]){
+  if((pages[page].resource||page)==='sessions')for(const [name,caption] of [['dateFrom','From date'],['dateTo','To date']]){
     const wrapper=element('div'),label=element('label',caption),input=element('input');
     label.htmlFor='filter-'+name;input.id=label.htmlFor;input.type='date';input.name=name;input.value=options[name]||'';
     wrapper.append(label,input);form.append(wrapper);
@@ -427,7 +431,8 @@ async function buildForm(fields,values,onSubmit,onCancel,{global=false,warning,s
   for(const field of fields){
     const wrapper=element('div');const caption=element('label',field.label);const fieldId='edit-'+field.name;caption.htmlFor=fieldId;
     let input;
-    if(field.lookup||field.choices){input=element('select');input.add(new Option('Choose '+field.label.toLowerCase(),''));for(const option of(field.choices||await optionsFor(field.lookup)))input.add(new Option(option.label,option.value));}
+    if(field.checkboxGroup){input=element('fieldset');input.setAttribute('aria-label',field.label);input.tabIndex=-1;}
+    else if(field.lookup||field.choices){input=element('select');input.add(new Option('Choose '+field.label.toLowerCase(),''));for(const option of(field.choices||await optionsFor(field.lookup)))input.add(new Option(option.label,option.value));}
     else if(field.type==='textarea')input=element('textarea');
     else {input=element('input');input.type=field.type||'text';}
     input.id=fieldId;input.name=field.name;input.required=!field.optional;
@@ -445,6 +450,7 @@ async function buildForm(fields,values,onSubmit,onCancel,{global=false,warning,s
   form.addEventListener('submit',async(event)=>{
     event.preventDefault();if(save.disabled || !form.reportValidity())return;
     const data=Object.fromEntries(new FormData(form));
+    for(const field of fields.filter(f=>f.checkboxGroup))if(!new FormData(form).getAll(field.name).length){error.textContent='Select at least one approved request.';form.querySelector('#edit-'+field.name).focus();return;}
     for(const field of fields){if(field.multiple)data[field.name]=new FormData(form).getAll(field.name).map(value=>field.numeric?Number(value):value);else if(field.lookup || field.numeric)data[field.name]=Number(data[field.name]);if(field.type==='checkbox')data[field.name]=form.elements[field.name].checked;}
     if(data.password!==undefined&&data.password!==data.confirm_password){error.textContent='Passwords do not match.';return;}
     save.disabled=true;cancel.disabled=true;error.textContent='';
@@ -454,7 +460,7 @@ async function buildForm(fields,values,onSubmit,onCancel,{global=false,warning,s
   return form;
 }
 async function renderFormPage(page,run) {
-  if(isVolunteer && page==='schedule-session')return renderSessionPlanner(run);
+  if(isVolunteer && ['schedule-session','create-group-session'].includes(page))return renderSessionPlanner(run);
   if(isVolunteer && page==='offer-service')return renderOfferingForm(run);
   let fields,values={},endpoint,method='PUT',destination;
   if(page==='add-user'){
@@ -520,7 +526,7 @@ function librarianStats(counts) {
   return stats;
 }
 function decisionActions(cell,row) {
-  if(String(row.status_name).trim().toLowerCase() !== 'pending')return;
+  if(row.status_id!==3 && !['pending','awaiting response'].includes(String(row.status_name).trim().toLowerCase()))return;
   for(const decision of ['approve','reject']) cell.append(action(decision === 'approve' ? 'Approve' : 'Reject',()=>confirmDecision(row,decision),'text-button'));
 }
 function confirmDecision(row,decision,resource='services') {

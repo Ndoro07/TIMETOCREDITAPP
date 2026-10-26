@@ -3,11 +3,15 @@ const {id}=require('../admin/validation');
 const {WRITE_REASON}=require('./repository');
 const phase7=require('../config/phase7');
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-// No production adapter is supplied. commit is a dependency-injection seam for
-// fixtures and a future reviewed, schema/permissions-guarded atomic boundary.
+// The default guarded adapter remains unavailable until separate approval.
+// commit is also a dependency-injection seam for isolated fixtures.
 // Its promise MUST resolve only after commit, never from inside an open transaction.
 function createSessionCreationService({commit,capabilities=phase7}={}) {
   if(commit!==undefined&&typeof commit!=='function')throw Error('Invalid session commit adapter');
+  if(commit===undefined){
+    const adapter=require('./sql-adapter').createSqlSessionAdapter({capabilities});
+    if(adapter.available)commit=adapter.commit;
+  }
   const available=capabilities.sessions===true&&typeof commit==='function';
   return Object.freeze({available,
     async create(context,body,operationKey){

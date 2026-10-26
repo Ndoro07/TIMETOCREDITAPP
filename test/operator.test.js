@@ -57,11 +57,11 @@ test('pending service decisions refresh counts, preserve notes/credits, and cann
   assert.equal((await a.request('/api/operator/services/3/approve','POST',{})).status,404);
   assert.equal((await a.request('/api/operator/services/1/reject','POST',{})).status,409);
   assert.equal((await a.request('/api/operator/services/2/approve','POST',{})).status,200);
-  const after=f.store.state.Services.find((s)=>s.service_id===2);assert.deepEqual(after,{...before.Services.find((s)=>s.service_id===2),status_id:1});
+  const after=f.store.state.Services.find((s)=>s.service_id===2);assert.deepEqual(after,{...before.Services.find((s)=>s.service_id===2),status_id:4});
   assert.deepEqual(f.store.state.Transactions,before.Transactions);assert.deepEqual(f.store.state.Libraryusers_libraries,before.Libraryusers_libraries);
   const counts=(await(await a.request('/api/operator/dashboard')).json()).counts;assert.equal(counts.approved_services,2);assert.equal(counts.pending_services,0);
   assert.equal((await a.request('/api/operator/services/2/reject','POST',{})).status,409);
-  assert.equal(f.store.state.Services.find((s)=>s.service_id===3).status_id,40);
+  assert.equal(f.store.state.Services.find((s)=>s.service_id===3).status_id,3);
 });
 test('password changes rotate cookies/CSRF and invalidate older sessions; own profile editing works',async(t)=>{
   const f=await setup(t),a=f.client(),b=f.client();await a.login();await b.login();const cookie=a.cookie;

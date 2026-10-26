@@ -14,11 +14,12 @@ function configureVolunteerWorkspace() {
     profile:{title:'Volunteer Profile',description:'Your personal details. Role, library registrations and credit balances are protected.'},
     'edit-profile':editProfile,'change-password':password,
   });
+  pages['create-group-session']={...pages['schedule-session'],title:'Create Group Session',description:'Select approved requests for one service and library. Creation stays disabled pending database security approval.'};
   document.querySelector('.header-role').textContent='Volunteer';
   sidebar.setAttribute('aria-label','Volunteer Navigation');
   buildNavigation([
     ['home','Dashboard',null],['services','Services',[['Offer Service','offer-service'],['Manage My Services','services']]],
-    ['services','Service Requests',[['Manage Requests','requests']]],['sessions','Sessions',[['Schedule Session','schedule-session'],['Manage My Sessions','sessions']]],
+    ['services','Service Requests',[['Manage Requests','requests']]],['sessions','Sessions',[['Create Group Session','create-group-session'],['Schedule Session','schedule-session'],['Manage My Sessions','sessions']]],
     ['credits','Time Credits',[['My Credits','credits'],['Transaction History','transactions']]],
     ['profile','My Profile',[['View Profile','profile'],['Edit Profile','edit-profile'],['Change Password','change-password']]],
   ]);

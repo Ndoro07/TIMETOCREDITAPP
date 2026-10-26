@@ -75,7 +75,7 @@ test('real repository SQL has active predicates on all member/action surfaces, w
  const f=captureReader('session-mvp-v1');const options={page:1,pageSize:20};
  const volunteer=createVolunteerRepository({query:f.query});for(const resource of ['services','requests','credits'])await volunteer.list(resource,11,null,options);
  for(const call of f.queries){assert.match(call.sql,/m.revoked_at_utc IS NULL/);if(call.sql.includes('can_decide'))assert.match(call.sql,/um.revoked_at_utc IS NULL/);}
- f.queries.length=0;const user=createLibraryUserRepository({query:async(sql,p)=>sql==='SELECT status_id,status_name FROM dbo.Statuses;'?[[{status_id:1,status_name:'Approved'}]]:f.query(sql,p)});
+ f.queries.length=0;const user=createLibraryUserRepository({query:async(sql,p)=>sql==='SELECT status_id,status_name FROM dbo.Statuses;'?[[{status_id:4,status_name:'Approved'}]]:f.query(sql,p)});
  for(const resource of ['services','requests','credits'])await user.list(resource,10,null,options);
  for(const call of f.queries){assert.match(call.sql,/um.revoked_at_utc IS NULL/);if(call.sql.includes('dbo.Services'))assert.match(call.sql,/vl.revoked_at_utc IS NULL/);}
  f.queries.length=0;const librarian=createOperatorRepository({query:f.query});for(const resource of ['members','volunteers','services'])await librarian.list(resource,1,options);

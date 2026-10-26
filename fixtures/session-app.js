@@ -12,18 +12,18 @@ const STAGE='desktop-bridge-v1';
 const CLOCK=new Date('2030-01-02T09:30:00Z'); // 11:30 South African time.
 function makeSessionAppFixture() {
   const f=makeLibraryUserAppFixture(),state=f.store.state;f.store.stage=STAGE;
-  state.Statuses.push({status_id:80,status_name:'Scheduled'},{status_id:81,status_name:'Live'},{status_id:82,status_name:'Completed'},{status_id:83,status_name:'Cancelled'});
-  for(const id of [5,6,9])state.Service_requests.find(r=>r.request_id===id).status_id=1;
-  state.Service_requests.push({request_id:20,service_id:1,luid:16,status_id:1,request_reason:'Additional planned learner'},
-    {request_id:21,service_id:1,luid:10,status_id:1,request_reason:'Eligible unassigned first'},
-    {request_id:22,service_id:1,luid:16,status_id:1,request_reason:'Eligible unassigned second'});
-  const session=(id,title)=>({session_id:id,session_title:title,session_date:'2030-01-02',start_time:'11:00',end_time:'12:00',platform:'Example Meetings',join_link:`https://meet.example.org/session-${id}`,status_id:80,note:'Recorded session note, not an outcome.'});
+  state.Statuses.push({status_id:1,status_name:'Scheduled'},{status_id:2,status_name:'Live'},{status_id:6,status_name:'Completed'},{status_id:7,status_name:'Cancelled'});
+  for(const id of [5,6,9])state.Service_requests.find(r=>r.request_id===id).status_id=4;
+  state.Service_requests.push({request_id:20,service_id:1,luid:16,status_id:4,request_reason:'Additional planned learner'},
+    {request_id:21,service_id:1,luid:10,status_id:4,request_reason:'Eligible unassigned first'},
+    {request_id:22,service_id:1,luid:16,status_id:4,request_reason:'Eligible unassigned second'});
+  const session=(id,title)=>({session_id:id,session_title:title,session_date:'2030-01-02',start_time:'11:00',end_time:'12:00',platform:'Example Meetings',join_link:`https://meet.example.org/session-${id}`,status_id:1,note:'Recorded session note, not an outcome.'});
   state.Online_sessions.push(session(1,'Group mathematics'),session(2,'Library Two Session'),session(3,'Other learner private'),session(4,'Other Volunteer Session'));
-  state.Sessions_meetings=[{sr_id:1,request_id:1,service_id:1,session_id:1,status_id:1,note:null},
-    {sr_id:2,request_id:20,service_id:1,session_id:1,status_id:1,note:null},
-    {sr_id:3,request_id:5,service_id:4,session_id:2,status_id:1,note:null},
-    {sr_id:4,request_id:9,service_id:9,session_id:3,status_id:1,note:null},
-    {sr_id:5,request_id:6,service_id:5,session_id:4,status_id:1,note:null}];
+  state.Sessions_meetings=[{sr_id:1,request_id:1,service_id:1,session_id:1,status_id:4,note:null},
+    {sr_id:2,request_id:20,service_id:1,session_id:1,status_id:4,note:null},
+    {sr_id:3,request_id:5,service_id:4,session_id:2,status_id:4,note:null},
+    {sr_id:4,request_id:9,service_id:9,session_id:3,status_id:4,note:null},
+    {sr_id:5,request_id:6,service_id:5,session_id:4,status_id:4,note:null}];
   state.Timeslots=[{slot_id:1,timeslot:'10:00'},{slot_id:2,timeslot:'11:00'},{slot_id:3,timeslot:'12:00'},{slot_id:4,timeslot:'18:00'},
     {slot_id:5,timeslot:'09:30'},{slot_id:6,timeslot:'19:00'},{slot_id:7,timeslot:'not a time'}];
   const observed={report:stageReport(STAGE),events:[],calls:[],clock:CLOCK};
