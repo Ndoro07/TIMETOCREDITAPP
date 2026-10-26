@@ -4,6 +4,8 @@ Prepared 24 October 2026 (Africa/Johannesburg), from merged main `7780901` (desi
 
 > **25 October 2026 investigation hold:** the user reports pre-existing request/participant relationships and four defaults absent from the historical baseline. The attachment received afterward is the identical 82-column historical export; the newer 86-column source is still pending. It also confirms four historical defaults omitted by the no-default contract assumption. Existing SQL artifacts are not applicable to that variation and must not be executed. Contracts/migrations have not been changed to admit it. See [PHASE7_SCHEMA_RECONCILIATION.md](PHASE7_SCHEMA_RECONCILIATION.md) for the read-only comparison, reuse assessment and review sequence. PR #8 is already merged; investigation corrections require a separate unmerged review.
 
+> **Current desktop access, 26 October:** desktop-bridge-v1 separately supports the verified 19-table bridge schema for existing login/CRUD. See [DESKTOP_SCHEMA_COMPATIBILITY.md](DESKTOP_SCHEMA_COMPATIBILITY.md). This does not authorize or adapt the historical migration; it remains inapplicable to that source.
+
 ## Scope and activation
 
 The existing four roles, username/bcrypt login, Windows Authentication, server-side sessions, credential rotation, CSRF, parameterized queries and assigned/registered-library restrictions are preserved. Internal `Operator` and Operators remain; the UI continues to display Librarian. No frontend, theme, sidebar, nested menu, form or table file changes.

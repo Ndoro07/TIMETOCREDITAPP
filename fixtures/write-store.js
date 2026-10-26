@@ -1,3 +1,4 @@
+const {stageContract,stagePolicy}=require('../backend/database/stages');
 const {activeMembership}=require('../backend/database/stages');
 const bcrypt = require('bcryptjs');
 const {AccessError}=require('../backend/auth/authorization');
@@ -5,6 +6,8 @@ const contract = require('../backend/database/admin-schema.json');
 const KEYS = Object.fromEntries(contract.primaryKeys.map((key)=>[key.table_name,key.column_name]));
 const PASSWORD = 'OriginalPassword123';
 function makeWriteStore() {
+  const schemaStage=process.env.TEST_SCHEMA_STAGE||'baseline-v1';
+  const approved=stageContract(schemaStage);
   let state=Object.fromEntries(Object.keys(KEYS).map((name)=>[name,[]]));
   const person=(id,role,name)=>({person_id:id,first_name:name,last_name:'Example',username:name.toLowerCase(),email:`${name.toLowerCase()}@example.invalid`,phone:'0123456789',location_id:1,street:'Main',role,password:bcrypt.hashSync(PASSWORD,4)});
   state.Persons=[person(5,'Admin','Alex'),person(6,'Admin','Otheradmin'),person(10,'Library User','Shared'),person(11,'Volunteer','Tutor'),person(12,'Operator','Librarian'),person(13,'Library User','Existing'),person(14,'Volunteer','Newvolunteer')];
@@ -22,11 +25,12 @@ function makeWriteStore() {
   state.Statuses=[{status_id:1,status_name:'Approved'}];
   state.Service_requests=[{request_id:1,service_id:1,luid:10,status_id:1}];
   state.Transactions=[{transaction_id:1,request_id:1,operator_id:12,credit_amount:2,ttid:1,status_id:1}];
+  if(schemaStage==='desktop-bridge-v1'){state.Sessions_meetings=[];state.Timeslots=[];}
   let chain=Promise.resolve();
   let failTable=null;
   const events=[];
   const store={
-    get state(){return state;}, events, stage:'baseline-v1',
+    get state(){return state;}, events, stage:schemaStage,
     failInsert(table){failTable=table;},
     async transaction(work){
       let release;const previous=chain;chain=new Promise((resolve)=>{release=resolve;});await previous;
@@ -66,8 +70,16 @@ function makeWriteStore() {
           return id;
         },
         async remove(table,id){draft[table]=draft[table].filter((row)=>row[KEYS[table]]!==id);},
-        async referenced(table,id){return contract.foreignKeys.filter((fk)=>fk.target_table===table).some((fk)=>draft[fk.source_table].some((row)=>row[fk.source_column]===id));},
-        async userRequestsAtLibrary(luid,libraryId){return draft.Service_requests.some((r)=>{if(r.luid!==luid)return false;const service=draft.Services.find((s)=>s.service_id===r.service_id);const member=draft.Volunteers_libraries.find((v)=>v.vlid===service?.vlid);return !member?.library_id||member.library_id===libraryId;});},
+        async referenced(table,id){return approved.foreignKeys.filter((fk)=>fk.target_table===table).some((fk)=>draft[fk.source_table].some((row)=>row[fk.source_column]===id));},
+        async userRequestsAtLibrary(luid,libraryId){
+          const local=draft.Service_requests.some(r=>{if(r.luid!==luid)return false;const service=draft.Services.find(s=>s.service_id===r.service_id);const member=draft.Volunteers_libraries.find(v=>v.vlid===service?.vlid);return !member?.library_id||member.library_id===libraryId;});
+          if(local||!stagePolicy(store.stage).bridgeHistory)return local;
+          return (draft.Sessions_meetings||[]).some(sm=>{
+            const request=draft.Service_requests.find(r=>r.request_id===sm.request_id&&r.luid===luid);if(!request)return false;
+            const service=draft.Services.find(s=>s.service_id===sm.service_id),member=draft.Volunteers_libraries.find(v=>v.vlid===service?.vlid);
+            return !member?.library_id||member.library_id===libraryId;
+          });
+        },
       };
       try{const result=await work(tx);state=draft;events.push('commit');return result;}catch(error){events.push('rollback');throw error;}finally{release();}
     },

@@ -2,8 +2,9 @@ const { AccessError } = require('../auth/authorization');
 const { expressionHash } = require('./sql-expression');
 const baseline = require('./contracts/baseline-v1.json');
 const session = require('./contracts/session-mvp-v1.json');
+const desktop = require('./contracts/desktop-bridge-v1.json');
 const collections = ['columns','indexes','foreignKeys','checks','triggers'];
-const stages = [baseline, { ...session, ...Object.fromEntries(collections.map((key)=>[key,[...baseline[key],...session[key]]])) }];
+const stages = [baseline, { ...session, ...Object.fromEntries(collections.map((key)=>[key,[...baseline[key],...session[key]]])) }, desktop];
 
 function fail() { throw new AccessError('Database structure has changed or metadata access is incomplete. Access requires schema review.',503); }
 function definitionMetadata(report) {
@@ -36,20 +37,30 @@ function detectStage(input) {
   } catch(error) { if(error instanceof AccessError)throw error; }
   fail();
 }
+// Explicit policies for each complete reviewed shape; never infer from arbitrary columns.
+const policies=Object.freeze({
+  'baseline-v1':Object.freeze({membershipRevocation:false,bridgeHistory:false}),
+  'session-mvp-v1':Object.freeze({membershipRevocation:true,bridgeHistory:false}),
+  'desktop-bridge-v1':Object.freeze({membershipRevocation:false,bridgeHistory:true}),
+});
+function stagePolicy(stage){if(!Object.hasOwn(policies,stage))fail();return policies[stage];}
+function stageContract(stage){const contract=stages.find(s=>s.stage===stage);if(!contract)fail();return contract;}
 function activeSql(stage,alias) {
-  if(!['baseline-v1','session-mvp-v1'].includes(stage) || !/^[A-Za-z_][A-Za-z_0-9]*$/.test(alias))fail();
-  return stage==='baseline-v1'?'':` AND ${alias}.revoked_at_utc IS NULL AND ${alias}.revoked_by_person_id IS NULL AND ${alias}.revocation_reason IS NULL`;
+  const policy=stagePolicy(stage);
+  if(!/^[A-Za-z_][A-Za-z_0-9]*$/.test(alias))fail();
+  return !policy.membershipRevocation?'':` AND ${alias}.revoked_at_utc IS NULL AND ${alias}.revoked_by_person_id IS NULL AND ${alias}.revocation_reason IS NULL`;
 }
 function activeMembership(row,stage) {
-  if(stage==='baseline-v1')return !['revoked_at_utc','revoked_by_person_id','revocation_reason'].some((k)=>row[k]!=null);
-  if(stage!=='session-mvp-v1')fail();
-  return ['revoked_at_utc','revoked_by_person_id','revocation_reason'].every((k)=>Object.hasOwn(row,k)&&row[k]===null);
+  const fields=['revoked_at_utc','revoked_by_person_id','revocation_reason'];
+  return stagePolicy(stage).membershipRevocation
+    ?fields.every(k=>Object.hasOwn(row,k)&&row[k]===null)
+    :!fields.some(k=>row[k]!=null);
 }
 function scopeSql(text,stage) {
   activeSql(stage,'stage_validation');
   const scoped=text.replace(/\/\*active:([A-Za-z_][A-Za-z_0-9]*)\*\//g,(_,alias)=>activeSql(stage,alias))
-    .replace(/\/\*state:([A-Za-z_][A-Za-z_0-9]*)\*\//g,(_,alias)=>stage==='baseline-v1'?"'Active'":"CASE WHEN 1=1"+activeSql(stage,alias)+" THEN 'Active' ELSE 'Revoked' END");
+    .replace(/\/\*state:([A-Za-z_][A-Za-z_0-9]*)\*\//g,(_,alias)=>!stagePolicy(stage).membershipRevocation?"'Active'":"CASE WHEN 1=1"+activeSql(stage,alias)+" THEN 'Active' ELSE 'Revoked' END");
   if(/\/\*(?:active|state):/.test(scoped))fail();
   return scoped;
 }
-module.exports={detectStage,fromRecordsets,definitionMetadata,stages,activeSql,activeMembership,scopeSql};
+module.exports={detectStage,fromRecordsets,definitionMetadata,stages,stagePolicy,stageContract,activeSql,activeMembership,scopeSql};

@@ -119,8 +119,9 @@ test('copy harness refuses missing opt-in, unmarked/wrong targets and the known 
    {server_name:'WRONGHOST\\TEST',database_name:'TIMETOCREDITDB',copy_marker:'phase7-milestone-1-disposable'},
    {server_name:'COPYHOST\\TEST',database_name:'OtherDB',copy_marker:'phase7-milestone-1-disposable'},
    {server_name:'LAPTOP-PK6NTIG6\\SQLEXPRESS',database_name:'TIMETOCREDITDB',copy_marker:'phase7-milestone-1-disposable'},
+   {server_name:'SAVAGEZA\\SQLEXPRESS',database_name:'TIMETOCREDITDB',copy_marker:'phase7-milestone-1-disposable'},
   ]){
-   process.env.PHASE7_COPY_SERVER=c.server_name.startsWith('LAPTOP')?c.server_name:'COPYHOST\\TEST';
+   process.env.PHASE7_COPY_SERVER=(c.server_name.startsWith('LAPTOP')||c.server_name.startsWith('SAVAGEZA'))?c.server_name:'COPYHOST\\TEST';
    await assert.rejects(assertDisposableCopy({request:()=>({query:async()=>({recordset:[c]})})}),/verification failed/);
   }
  }finally{

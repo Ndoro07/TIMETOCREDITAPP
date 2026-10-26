@@ -6,13 +6,15 @@ test('write guard accepts the reviewed schema and rejects drift, incomplete visi
  assert.doesNotThrow(()=>assertSchema(metadata()));
  for(const mutate of[(m)=>m[0].pop(),(m)=>m[2][0].delete_action='CASCADE',(m)=>m[4].push({is_disabled:false}),(m)=>m[5][0].can_view_definition=0]){const m=metadata();mutate(m);assert.throws(()=>assertSchema(m),/schema review/);}
 });
-function fakeConnection({failInsert=false,encodingFailure=false,invalidCollation=false,decisionChanged=false,decisionFailure=false,offeringChanged=false,stage='baseline-v1'}={}){
+function fakeConnection({failInsert=false,encodingFailure=false,invalidCollation=false,decisionChanged=false,decisionFailure=false,offeringChanged=false,stage='baseline-v1',referenceTable,bridgeHistory=false}={}){
  const log=[];let transaction;
  const sql={ISOLATION_LEVEL:{SERIALIZABLE:'serializable'},Int:'int',MAX:'max',NVarChar:(length)=>'nvarchar:'+length};
  sql.Transaction=class{constructor(){transaction=this;}on(){}async begin(level){log.push(['begin',level]);}async commit(){log.push(['commit']);}async rollback(){log.push(['rollback']);}};
  sql.Request=class{constructor(tx){assert.equal(tx,transaction);this.parameters={};}input(name,type,value){this.parameters[name]=value;return this;}async query(text){log.push(['query',text,this.parameters]);
   if(text.includes('sp_getapplock'))return{recordsets:[[{result:0}]]};
   if(text.includes('sys.columns')){const result=stageRecordsets(stage);if(invalidCollation)for(const column of result[0])column.collation_name='invalid;SQL';return{recordsets:result};}
+  if(referenceTable && text.startsWith('SELECT * FROM [dbo].['+referenceTable+']'))return{recordsets:[[{sr_id:77}]]};
+  if(bridgeHistory && text.includes('SELECT TOP(1) sm.sr_id'))return{recordsets:[[{sr_id:77}]]};
   if(text.includes('AS roundtrip'))return{recordsets:[[{roundtrip:encodingFailure?'?':this.parameters.value,bytes:this.parameters.value.length}]]};
   if(text.startsWith('UPDATE s SET status_id') || text.startsWith('UPDATE r SET status_id')){if(decisionFailure)throw Object.assign(new Error('private failure'),{number:1205});return{recordsets:[decisionChanged?[]:[{id:2}]]};}
   if(text.startsWith('INSERT')){if(failInsert)throw Object.assign(new Error('private sql detail'),{number:547});return{recordsets:[offeringChanged?[]:[{id:123}]]};}
@@ -128,4 +130,34 @@ for(const [capability,action,alias]of [
 test('Admin reference protection includes the new session agreements without hiding revoked history',async()=>{
  const f=fakeConnection({stage:'session-mvp-v1'});await createSqlWriteStore(f.connect).transaction((tx)=>tx.referenced('Volunteers_libraries',1));
  assert(f.log.some((r)=>r[1]?.includes('SELECT * FROM [dbo].[Request_session_agreements]')));
+});
+
+for(const table of ['Online_sessions','Service_requests','Services','Statuses'])test('desktop reference protection reads the existing bridge for '+table,async()=>{
+ const f=fakeConnection({stage:'desktop-bridge-v1',referenceTable:'Sessions_meetings'});
+ const found=await createSqlWriteStore(f.connect).transaction(tx=>tx.referenced(table,7));assert.equal(found,true);
+ const call=f.log.find(r=>r[1]?.startsWith('SELECT * FROM [dbo].[Sessions_meetings]'));assert(call);assert.match(call[1],/WITH \(UPDLOCK,HOLDLOCK\)/);assert.equal(call[2].where0,7);
+});
+test('desktop ambiguous bridge history blocks Library User membership removal at the potential library',async()=>{
+ const f=fakeConnection({stage:'desktop-bridge-v1',bridgeHistory:true});
+ assert.equal(await createSqlWriteStore(f.connect).transaction(tx=>tx.userRequestsAtLibrary(10,2)),true);
+ const call=f.log.find(r=>r[1]?.includes('SELECT TOP(1) sm.sr_id'));assert.match(call[1],/bv.library_id=@libraryId OR bv.library_id IS NULL/);assert.deepEqual(call[2],{luid:10,libraryId:2});
+});
+for(const table of ['Sessions_meetings','Timeslots','Online_sessions','Transactions'])test('desktop does not grant new mutation capabilities: '+table,async()=>{
+ for(const work of [tx=>tx.insert(table,{note:'not authorized'}),tx=>tx.update(table,1,{note:'not authorized'}),tx=>tx.remove(table,1)]){
+  const f=fakeConnection({stage:'desktop-bridge-v1'});await assert.rejects(createSqlWriteStore(f.connect).transaction(work));assert(!f.log.some(r=>/^\s*(INSERT|UPDATE|DELETE)\b/.test(r[1])));
+ }
+});
+test('desktop existing writes use exact metadata and explicitly supplied notes/status, never unknown default bodies',async()=>{
+ const f=fakeConnection({stage:'desktop-bridge-v1'}),store=createSqlWriteStore(f.connect,{capability:'volunteer'});
+ await store.transaction(tx=>tx.offerService(11,1,{...offeringValues,note:null}));assert(f.log.some(r=>r[1]?.startsWith('INSERT INTO dbo.Services')));
+ const f2=fakeConnection({stage:'desktop-bridge-v1'});
+ await assert.rejects(createSqlWriteStore(f2.connect,{capability:'volunteer'}).transaction(tx=>tx.offerService(11,1,{...offeringValues,note:undefined})),/explicit value/);
+ assert(!f2.log.some(r=>r[1]?.startsWith('INSERT')));
+ const f3=fakeConnection({stage:'desktop-bridge-v1'});await createSqlWriteStore(f3.connect,{capability:'library-user'}).transaction(tx=>tx.createServiceRequest(10,9,1,serviceRequestValues));
+ const insert=f3.log.find(r=>r[1]?.startsWith('INSERT INTO dbo.Service_requests'));assert.match(insert[1],/@pendingStatusId,NULL/);assert(!insert[1].includes('DEFAULT'));
+});
+test('desktop guard retains existing safe Admin reference CRUD and profile updates',async()=>{
+ const f=fakeConnection({stage:'desktop-bridge-v1'});
+ await createSqlWriteStore(f.connect).transaction(async tx=>{await tx.insert('Cities',{city_name:'Reviewed city'});await tx.update('Persons',5,{first_name:'Reviewed name'});});
+ assert(f.log.some(r=>r[1]?.startsWith('INSERT INTO [dbo].[Cities]')));assert(f.log.some(r=>r[1]?.startsWith('UPDATE [dbo].[Persons]')));assert.deepEqual(f.log.at(-1),['commit']);
 });

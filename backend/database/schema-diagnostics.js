@@ -5,9 +5,9 @@ const collections=['columns','indexes','foreignKeys','checks','triggers'];
 const identifier=(value)=>typeof value==='string'&&/^[A-Za-z_][A-Za-z_0-9]{0,127}$/.test(value)?value:'[identifier unavailable]';
 const name=(row,fields)=>fields.map(field=>identifier(row?.[field])).join('.');
 const scalar=(value)=>value===undefined?'[missing]':value===null?null:typeof value==='boolean'?value:typeof value==='number'&&Number.isSafeInteger(value)?value:'[value omitted]';
-const ids=new Set(['schema_name','table_name','column_name','index_name','constraint_name','source_schema','source_table','source_column','target_schema','target_table','target_column','trigger_name','default_constraint']);
+const ids=new Set(['schema_name','table_name','column_name','index_name','constraint_name','source_schema','source_table','source_column','target_schema','target_table','target_column','trigger_name','default_constraint','collation_name']);
 const enumValues=new Set(['int','tinyint','smallint','bigint','bit','varchar','nvarchar','char','nchar','datetime','datetime2','datetimeoffset','date','time','decimal','numeric','float','real','money','smallmoney','uniqueidentifier','binary','varbinary','timestamp','NO_ACTION','CASCADE','SET_NULL','SET_DEFAULT','CLUSTERED','NONCLUSTERED','CLUSTERED COLUMNSTORE','NONCLUSTERED COLUMNSTORE']);
-function safeValue(key,value){return ids.has(key)?identifier(value):['type_name','delete_action','update_action','type_desc'].includes(key)?enumValues.has(value)?value:'[unreviewed metadata value]':scalar(value);}
+function safeValue(key,value){if(value===undefined||value===null)return scalar(value);return ids.has(key)?identifier(value):['type_name','delete_action','update_action','type_desc'].includes(key)?enumValues.has(value)?value:'[unreviewed metadata value]':scalar(value);}
 const shapes={
  columns:{key:r=>name(r,['schema_name','table_name','column_name'])},
  indexes:{key:r=>name(r,['schema_name','table_name','index_name','column_name'])},

@@ -1,24 +1,32 @@
 const { withConnection } = require('../database/connection');
 const { SCHEMA_QUERY } = require('../database/schema');
 const contract = require('../database/admin-schema.json');
-const {detectStage,activeSql}=require('../database/stages');
-const additions=require('../database/contracts/session-mvp-v1.json');
+const {detectStage,activeSql,stageContract,stagePolicy}=require('../database/stages');
 const { AccessError } = require('../auth/authorization');
 
 const writable = new Set(['Persons','Operators','Volunteers','Library_users','Volunteers_libraries','Libraryusers_libraries','Libraries','Cities','Locations','Service_categories']);
-const metadata = new Map();
-for (const column of [...contract.columns,...additions.columns.filter((c)=>!contract.columns.some((b)=>b.table_name===c.table_name))]) {
-  if (!metadata.has(column.table_name)) metadata.set(column.table_name, new Map());
-  metadata.get(column.table_name).set(column.column_name, column);
-}
-const primaryKey = (table) => contract.primaryKeys.find((key) => key.table_name === table).column_name;
-function tableSql(table) {
-  if (!metadata.has(table)) throw new Error('Unknown storage table');
-  return `[dbo].[${table}]`;
-}
-function columnSql(table, column) {
-  if (!metadata.get(table)?.has(column)) throw new Error('Unknown storage column');
-  return `[${column}]`;
+// Writable columns remain the original explicitly supported columns. Newly recognized
+// tables/columns are read-only for internal reference checks, never new capabilities.
+const originalColumns=new Set(contract.columns.map(c=>`${c.table_name}.${c.column_name}`));
+function storageMetadata(approved) {
+  const metadata=new Map();
+  for(const column of approved.columns){
+    if(!metadata.has(column.table_name))metadata.set(column.table_name,new Map());
+    metadata.get(column.table_name).set(column.column_name,column);
+  }
+  const primaryKey=table=>{
+    const keys=approved.indexes.filter(i=>i.table_name===table&&i.is_primary_key);
+    if(keys.length!==1)throw new Error('Unsupported storage primary key');
+    return keys[0].column_name;
+  };
+  const tableSql=table=>{if(!metadata.has(table))throw new Error('Unknown storage table');return `[dbo].[${table}]`;};
+  const columnSql=(table,column)=>{if(!metadata.get(table)?.has(column))throw new Error('Unknown storage column');return `[${column}]`;};
+  function explicitDefaults(table,values){
+    for(const column of metadata.get(table)?.values()||[])if(column.has_default===1 && (!Object.hasOwn(values,column.column_name)||values[column.column_name]===undefined)){
+      throw new AccessError('A defaulted column requires an explicit value in this operation. Nothing was saved.',503);
+    }
+  }
+  return{metadata,primaryKey,tableSql,columnSql,explicitDefaults};
 }
 function assertSchema(recordsets) { return detectStage(recordsets); }
 function sqlError(error) {
@@ -51,6 +59,7 @@ function createSqlWriteStore(connect = withConnection, { capability = 'admin' } 
           if (lock[0][0].result < 0) throw new AccessError('Another library update is being saved. Please retry.',409);
           const observed = await execute(SCHEMA_QUERY);
           const stage=assertSchema(observed);
+          const {metadata,primaryKey,tableSql,columnSql,explicitDefaults}=storageMetadata(stageContract(stage));
           const collations = new Map(observed[0].map((column) => [`${column.table_name}.${column.column_name}`,column.collation_name]));
           function whereClause(table, where, insensitive = false) {
             const parameters = {};
@@ -64,7 +73,7 @@ function createSqlWriteStore(connect = withConnection, { capability = 'admin' } 
           async function validateStrings(table, values) {
             for (const [column,value] of Object.entries(values)) {
               const definition = metadata.get(table)?.get(column);
-              if (!definition || definition.is_identity || definition.is_computed) throw new Error('Invalid writable column');
+              if (!definition || !originalColumns.has(`${table}.${column}`) || definition.is_identity || definition.is_computed) throw new Error('Invalid writable column');
               if (typeof value === 'string' && definition.type_name === 'varchar') {
                 const collation = collations.get(`${table}.${column}`);
                 if (typeof collation !== 'string' || !/^[A-Za-z0-9_]+$/.test(collation)) throw new AccessError('Column encoding metadata requires review before saving.',503);
@@ -81,6 +90,7 @@ function createSqlWriteStore(connect = withConnection, { capability = 'admin' } 
             },
             async insert(table, values) {
               if (capability !== 'admin' || !writable.has(table) || table === 'Libraries') throw new Error('Table does not permit Admin inserts');
+              explicitDefaults(table,values);
               await validateStrings(table, values);
               const entries = Object.entries(values);
               const columns = entries.map(([column]) => columnSql(table,column)).join(',');
@@ -112,6 +122,7 @@ function createSqlWriteStore(connect = withConnection, { capability = 'admin' } 
               if (capability !== 'volunteer') throw new Error('Service offerings require Volunteer capability');
               const columns=['service_name','description','category_id','time_credit','note','status_id','created_at'];
               if(Object.keys(values).length!==columns.length || Object.keys(values).some((key)=>!columns.includes(key)))throw new Error('Invalid service offering fields');
+              explicitDefaults('Services',values);
               await validateStrings('Services',values);
               const [rows]=await execute(`INSERT INTO dbo.Services (service_name,description,category_id,time_credit,note,status_id,created_at,vlid)
                 OUTPUT INSERTED.service_id AS id
@@ -140,6 +151,8 @@ function createSqlWriteStore(connect = withConnection, { capability = 'admin' } 
               if(capability!=='library-user')throw new Error('Service requests require Library User capability');
               const columns=['request_reason','request_date','pendingStatusId','approvedStatusId'];
               if(Object.keys(values).length!==columns.length || Object.keys(values).some((key)=>!columns.includes(key)))throw new Error('Invalid service request fields');
+              // The fixed INSERT supplies note=NULL and status explicitly; no default executes.
+              explicitDefaults('Service_requests',{note:null,status_id:values.pendingStatusId,request_reason:values.request_reason,request_date:values.request_date});
               await validateStrings('Service_requests',{request_reason:values.request_reason,request_date:values.request_date});
               const [rows]=await execute(`INSERT INTO dbo.Service_requests (service_id,luid,request_reason,request_date,status_id,note)
                 OUTPUT INSERTED.request_id AS id
@@ -167,7 +180,18 @@ function createSqlWriteStore(connect = withConnection, { capability = 'admin' } 
                 LEFT JOIN dbo.Services s WITH (UPDLOCK,HOLDLOCK) ON s.service_id=r.service_id
                 LEFT JOIN dbo.Volunteers_libraries v WITH (UPDLOCK,HOLDLOCK) ON v.vlid=s.vlid
                 WHERE r.luid=@luid AND (v.library_id=@libraryId OR v.library_id IS NULL);`,{luid,libraryId});
-              return rows.length > 0;
+              if(rows.length)return true;
+              if(stagePolicy(stage).bridgeHistory){
+                // A bridge may name a service inconsistent with its request. Preserve
+                // all potentially local history; this never authorizes session access.
+                const [bridged]=await execute(`SELECT TOP(1) sm.sr_id FROM dbo.Sessions_meetings sm WITH (UPDLOCK,HOLDLOCK)
+                  JOIN dbo.Service_requests r WITH (UPDLOCK,HOLDLOCK) ON r.request_id=sm.request_id
+                  LEFT JOIN dbo.Services bs WITH (UPDLOCK,HOLDLOCK) ON bs.service_id=sm.service_id
+                  LEFT JOIN dbo.Volunteers_libraries bv WITH (UPDLOCK,HOLDLOCK) ON bv.vlid=bs.vlid
+                  WHERE r.luid=@luid AND (bv.library_id=@libraryId OR bv.library_id IS NULL);`,{luid,libraryId});
+                return bridged.length>0;
+              }
+              return false;
             },
           };
           const result = await work(store);
