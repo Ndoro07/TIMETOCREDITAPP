@@ -3,12 +3,12 @@
 const {DatabaseSync}=require('node:sqlite');
 const assert=require('node:assert/strict');
 const {makeLibraryUserAppFixture}=require('./library-user-app');
-const {stageContract,scopeSql}=require('../backend/database/stages');
+const {stageContract,scopeSql,verifyParticipantFixture}=require('../backend/database/stages');
 const {stageReport,stageRecordsets}=require('./schema-stages');
 const {createReadQuery}=require('../backend/database/read-query');
 const {SCHEMA_QUERY}=require('../backend/database/schema');
 const {createSessionRepository}=require('../backend/sessions/repository');
-const STAGE='desktop-bridge-v1';
+const STAGE='desktop-participants-v1';
 const CLOCK=new Date('2030-01-02T09:30:00Z'); // 11:30 South African time.
 function makeSessionAppFixture() {
   const f=makeLibraryUserAppFixture(),state=f.store.state;f.store.stage=STAGE;
@@ -19,11 +19,11 @@ function makeSessionAppFixture() {
     {request_id:22,service_id:1,luid:16,status_id:4,request_reason:'Eligible unassigned second'});
   const session=(id,title)=>({session_id:id,session_title:title,session_date:'2030-01-02',start_time:'11:00',end_time:'12:00',platform:'Example Meetings',join_link:`https://meet.example.org/session-${id}`,status_id:1,note:'Recorded session note, not an outcome.'});
   state.Online_sessions.push(session(1,'Group mathematics'),session(2,'Library Two Session'),session(3,'Other learner private'),session(4,'Other Volunteer Session'));
-  state.Sessions_meetings=[{sr_id:1,request_id:1,service_id:1,session_id:1,status_id:4,note:null},
-    {sr_id:2,request_id:20,service_id:1,session_id:1,status_id:4,note:null},
-    {sr_id:3,request_id:5,service_id:4,session_id:2,status_id:4,note:null},
-    {sr_id:4,request_id:9,service_id:9,session_id:3,status_id:4,note:null},
-    {sr_id:5,request_id:6,service_id:5,session_id:4,status_id:4,note:null}];
+  state.Session_participants=[{participant_id:1,request_id:1,session_id:1},
+    {participant_id:2,request_id:20,session_id:1},
+    {participant_id:3,request_id:5,session_id:2},
+    {participant_id:4,request_id:9,session_id:3},
+    {participant_id:5,request_id:6,session_id:4}];
   state.Timeslots=[{slot_id:1,timeslot:'10:00'},{slot_id:2,timeslot:'11:00'},{slot_id:3,timeslot:'12:00'},{slot_id:4,timeslot:'18:00'},
     {slot_id:5,timeslot:'09:30'},{slot_id:6,timeslot:'19:00'},{slot_id:7,timeslot:'not a time'}];
   const observed={report:stageReport(STAGE),events:[],calls:[],clock:CLOCK};
@@ -37,7 +37,7 @@ function makeSessionAppFixture() {
       for(const [table,columns] of tables){
         db.exec(`CREATE TABLE "${table}" (${columns.map(c=>`"${c.column_name}" ${c.type_name==='int'?'INTEGER':'TEXT'}`).join(',')});`);
         const insert=db.prepare(`INSERT INTO "${table}" VALUES (${columns.map(()=>'?').join(',')})`);
-        for(const row of rows[table]||[])insert.run(...columns.map(c=>row[c.column_name]??null));
+        for(const row of rows[table]||[])insert.run(...columns.map(c=>row[c.column_name]??row[c.column_name.toLowerCase()]??null));
       }
       const adapted=scopeSql(sql,STAGE).replace(/dbo\./g,'')
         .replace(/TRY_CONVERT\(date,session_date,23\)/g,'date(session_date)')
@@ -60,8 +60,8 @@ function makeSessionAppFixture() {
       observed.calls.push({sql,parameters:this.parameters});return{recordsets:evaluate(sql,this.parameters)};
     }
   }
-  const query=createReadQuery(async work=>work({}, {Transaction,Request,ISOLATION_LEVEL:{READ_COMMITTED:2,SERIALIZABLE:4},Int:1,NVarChar:()=>2,MAX:1000}));
-  const sessionRepository=createSessionRepository({query,inspect:async()=>structuredClone(observed.report),now:()=>observed.clock});
+  const query=createReadQuery(async work=>work({}, {Transaction,Request,ISOLATION_LEVEL:{READ_COMMITTED:2,SERIALIZABLE:4},Int:1,NVarChar:()=>2,MAX:1000}),{verifySchema:verifyParticipantFixture});
+  const sessionRepository=createSessionRepository({query,inspect:async()=>structuredClone(observed.report),now:()=>observed.clock,verifySchema:verifyParticipantFixture});
   for(const key of ['adminRepository','operatorRepository','volunteerRepository','libraryUserRepository'])f[key].sessionList=sessionRepository.list;
   f.volunteerRepository.sessionPlanningOptions=sessionRepository.planningOptions;
   f.volunteerRepository.validateSessionPlan=sessionRepository.validatePlan;

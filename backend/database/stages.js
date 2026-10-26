@@ -3,6 +3,7 @@ const { expressionHash } = require('./sql-expression');
 const baseline = require('./contracts/baseline-v1.json');
 const session = require('./contracts/session-mvp-v1.json');
 const desktop = require('./contracts/desktop-bridge-v1.json');
+const {source:participants}=require('./contracts/participants-source');
 const collections = ['columns','indexes','foreignKeys','checks','triggers'];
 const stages = [baseline, { ...session, ...Object.fromEntries(collections.map((key)=>[key,[...baseline[key],...session[key]]])) }, desktop];
 
@@ -37,14 +38,23 @@ function detectStage(input) {
   } catch(error) { if(error instanceof AccessError)throw error; }
   fail();
 }
+function verifyParticipantFixture(input){
+ const report=Array.isArray(input)?fromRecordsets(input):input;
+ if(report?.context?.database_name!==participants.database||report.context.can_view_definition!==1)fail();
+ const observed=definitionMetadata(report),expected=definitionMetadata(participants);
+ if(!collections.every(k=>matches(observed[k],expected[k])))fail();
+ return participants.stage;
+}
 // Explicit policies for each complete reviewed shape; never infer from arbitrary columns.
 const policies=Object.freeze({
   'baseline-v1':Object.freeze({membershipRevocation:false,bridgeHistory:false}),
   'session-mvp-v1':Object.freeze({membershipRevocation:true,bridgeHistory:false}),
   'desktop-bridge-v1':Object.freeze({membershipRevocation:false,bridgeHistory:true}),
+  // Policy only: not in stages/detectStage until exact metadata review.
+  'desktop-participants-v1':Object.freeze({membershipRevocation:false,bridgeHistory:false,participantHistory:true}),
 });
 function stagePolicy(stage){if(!Object.hasOwn(policies,stage))fail();return policies[stage];}
-function stageContract(stage){const contract=stages.find(s=>s.stage===stage);if(!contract)fail();return contract;}
+function stageContract(stage){const contract=[...stages,participants].find(s=>s.stage===stage);if(!contract)fail();return contract;}
 function activeSql(stage,alias) {
   const policy=stagePolicy(stage);
   if(!/^[A-Za-z_][A-Za-z_0-9]*$/.test(alias))fail();
@@ -63,4 +73,4 @@ function scopeSql(text,stage) {
   if(/\/\*(?:active|state):/.test(scoped))fail();
   return scoped;
 }
-module.exports={detectStage,fromRecordsets,definitionMetadata,stages,stagePolicy,stageContract,activeSql,activeMembership,scopeSql};
+module.exports={verifyParticipantFixture,detectStage,fromRecordsets,definitionMetadata,stages,stagePolicy,stageContract,activeSql,activeMembership,scopeSql};

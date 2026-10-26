@@ -7,15 +7,17 @@ const groups=(rows,key)=>[...new Set(rows.map(r=>r[key]))].map(k=>rows.filter(r=
 const tables=['Session_schedules','Session_request_bindings'];
 const indexes=contract.indexes.filter(x=>!source.indexes.some(s=>s.index_name===x.index_name));
 const fks=contract.foreignKeys.filter(x=>!source.foreignKeys.some(s=>s.constraint_name===x.constraint_name));
-const header=`-- REVIEW ONLY: desktop-bridge-v1 to desktop-session-writer-proposal-v1.
+const header=`-- BLOCKED SYNTHETIC SKETCH: fresh source metadata (including backup) is required.
+-- REVIEW ONLY: desktop-participants-v1 to participants-session-writer-proposal-v1.
 -- Caller: exact full metadata check before/after, SERIALIZABLE transaction, exclusive common app lock.
 -- Never execute on SAVAGEZA\\SQLEXPRESS. No implicit commit, backfill or reference initialization.
 SET XACT_ABORT ON;
+THROW 51000,'Not deployable: no reviewed participant metadata contract is available.',1;
 SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; SET ANSI_PADDING ON;
 SET ANSI_WARNINGS ON; SET CONCAT_NULL_YIELDS_NULL ON; SET ARITHABORT ON; SET NUMERIC_ROUNDABORT OFF;
 IF DB_NAME()<>N'TIMETOCREDITDB' OR @@TRANCOUNT<>1 THROW 51000,'Wrong database or missing caller transaction.',1;
 IF ISNULL(CONVERT(nvarchar(128),SERVERPROPERTY('ServerName')),N'') IN (N'SAVAGEZA\\SQLEXPRESS',N'LAPTOP-PK6NTIG6\\SQLEXPRESS') THROW 51000,'Known live server refused.',1;
-IF ISNULL(CONVERT(nvarchar(128),SESSION_CONTEXT(N'P7_MIGRATION_APPROVAL')),N'')<>N'desktop-session-writer-proposal-v1-reviewed' THROW 51000,'Separate explicit DDL approval required.',1;
+IF ISNULL(CONVERT(nvarchar(128),SESSION_CONTEXT(N'P7_MIGRATION_APPROVAL')),N'')<>N'participants-session-writer-proposal-v1-reviewed' THROW 51000,'Separate explicit DDL approval required.',1;
 IF ISNULL(APPLOCK_MODE(N'public',N'TIMETOCREDITAPP:admin-writes',N'Transaction'),N'NoLock')<>N'Exclusive' THROW 51000,'Exclusive common application lock required.',1;
 `;
 function artifacts(){
@@ -28,7 +30,7 @@ function artifacts(){
  for(const rows of groups(fks,'constraint_name')){const x=rows[0];up+=`ALTER TABLE ${t(x.source_table)} WITH CHECK ADD CONSTRAINT ${q(x.constraint_name)} FOREIGN KEY (${rows.map(r=>q(r.source_column)).join(',')}) REFERENCES ${t(x.target_table)} (${rows.map(r=>q(r.target_column)).join(',')}) ON DELETE NO ACTION ON UPDATE NO ACTION;\n`;}
  for(const c of contract.checks)up+=`ALTER TABLE ${t(c.table_name)} WITH CHECK ADD CONSTRAINT ${q(c.constraint_name)} CHECK (${c.definition});\n`;
  // Application identities cannot run the proposed JS writer with direct DML privileges.
- for(const table of [...tables,'Online_sessions','Sessions_meetings'])up+=`DENY INSERT,UPDATE,DELETE ON OBJECT::${t(table)} TO [public];\n`;
+ for(const table of [...tables,'Online_sessions','Session_participants'])up+=`DENY INSERT,UPDATE,DELETE ON OBJECT::${t(table)} TO [public];\n`;
  let down=header;
  for(const table of tables)down+=`IF EXISTS(SELECT 1 FROM ${t(table)} WITH (UPDLOCK,HOLDLOCK)) THROW 51000,'Managed evidence exists: disable and forward-fix; no destructive downgrade.',1;\n`;
  // DENYs on legacy tables are intentionally retained: SQL has no safe way to infer preexisting grants.
@@ -39,7 +41,7 @@ function artifacts(){
  return {'001-up.sql':up,'001-down-empty-only.sql':down,'target-contract.json':JSON.stringify(contract,null,2)+'\n'};
 }
 if(require.main===module)for(const [name,value]of Object.entries(artifacts())){
- const file=path.join(__dirname,'../migrations/phase7-session-writer',name);
+ const file=path.join(__dirname,'../migrations/phase7-session-participants',name);
  if(process.argv.includes('--check')){if(sqlArtifactText(fs.readFileSync(file,'utf8'))!==value)throw Error('Review artifact drift: '+name);}
  else fs.writeFileSync(file,value);
 }

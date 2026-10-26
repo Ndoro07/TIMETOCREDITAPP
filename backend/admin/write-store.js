@@ -181,6 +181,14 @@ function createSqlWriteStore(connect = withConnection, { capability = 'admin' } 
                 LEFT JOIN dbo.Volunteers_libraries v WITH (UPDLOCK,HOLDLOCK) ON v.vlid=s.vlid
                 WHERE r.luid=@luid AND (v.library_id=@libraryId OR v.library_id IS NULL);`,{luid,libraryId});
               if(rows.length)return true;
+              if(stagePolicy(stage).participantHistory){
+                const [participants]=await execute(`SELECT TOP(1) sp.PARTICIPANT_ID FROM dbo.Session_participants sp WITH (UPDLOCK,HOLDLOCK)
+                  JOIN dbo.Service_requests r WITH (UPDLOCK,HOLDLOCK) ON r.request_id=sp.REQUEST_ID
+                  LEFT JOIN dbo.Services s WITH (UPDLOCK,HOLDLOCK) ON s.service_id=r.service_id
+                  LEFT JOIN dbo.Volunteers_libraries v WITH (UPDLOCK,HOLDLOCK) ON v.vlid=s.vlid
+                  WHERE r.luid=@luid AND (v.library_id=@libraryId OR v.library_id IS NULL);`,{luid,libraryId});
+                return participants.length>0;
+              }
               if(stagePolicy(stage).bridgeHistory){
                 // A bridge may name a service inconsistent with its request. Preserve
                 // all potentially local history; this never authorizes session access.

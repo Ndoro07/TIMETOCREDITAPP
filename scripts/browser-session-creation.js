@@ -25,7 +25,7 @@ const {createApp}=require('../backend/app');const {makeSessionCreationAppFixture
    await page.getByRole('button',{name:'Create Session',exact:true}).click();await page.locator('.session-plan-result').filter({hasText:'already saved'}).waitFor();
    assert.equal(keys.length,2);assert.equal(keys[0],keys[1]);assert.match(keys[0],/^[0-9a-f-]{36}$/);
    assert.equal(await page.getByRole('button',{name:'Create Session',exact:true}).count(),0);
-   assert.equal(f.store.state.Online_sessions.length,before.Online_sessions.length+1);const saved=f.store.state.Online_sessions.at(-1);assert.equal(f.store.state.Sessions_meetings.filter(r=>r.session_id===saved.session_id).length,2);
+   assert.equal(f.store.state.Online_sessions.length,before.Online_sessions.length+1);const saved=f.store.state.Online_sessions.at(-1);assert.equal(f.store.state.Session_participants.filter(r=>r.session_id===saved.session_id).length,2);
    await page.getByRole('button',{name:'View My Sessions',exact:true}).click();await page.waitForURL('**#sessions');await page.locator('#content[aria-busy=false]').waitFor();assert.match(await page.locator('tbody').textContent(),/Browser group creation/);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    f.observed.clock=new Date('2030-01-03T09:00:00Z');

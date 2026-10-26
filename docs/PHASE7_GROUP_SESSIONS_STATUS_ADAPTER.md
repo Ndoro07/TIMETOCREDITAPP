@@ -1,5 +1,7 @@
 # Group sessions: fixed statuses, checkbox selection and guarded SQL adapter
 
+> Historical bridge-based guidance. For the current Session_participants database, see [the participant adaptation guide](PHASE7_SESSION_PARTICIPANTS.md). Do not apply these former migration/deployment steps to the new database.
+
 This branch extends Phase 7 and Draft PR #13. It reuses existing session validation, ownership and membership queries, role/session/CSRF middleware, forms, shared styling and idempotency protections. No application recreation, live connection, migration, native SQL test or certificate setup was performed.
 
 ## Completed application code

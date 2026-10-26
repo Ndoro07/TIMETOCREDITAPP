@@ -12,7 +12,8 @@ async function assertCopy(pool){
  (SELECT CONVERT(nvarchar(128),value) FROM sys.extended_properties WHERE class=0 AND name=N'TIMETOCREDITAPP_DISPOSABLE_COPY') AS copy_marker;`);
  if(!row||typeof row.server_name!=='string'||row.server_name.toLowerCase()!==process.env.PHASE7_COPY_SERVER.toLowerCase()||['savageza\\sqlexpress','laptop-pk6ntig6\\sqlexpress'].includes(row.server_name.toLowerCase())||row.database_name!=='TIMETOCREDITDB'||row.copy_marker!=='desktop-session-writer-disposable-v1')throw Error('Disposable-copy target verification failed');
 }
-async function inCopyTransaction(work,{connect=withConnection,expected='candidate',commit=false}={}){
+async function inCopyTransaction(work,{connect=withConnection,expected='candidate',commit=false,targetContract=null}={}){
+ if(!targetContract||(connect===withConnection&&targetContract.fixture_only))throw Error('Reviewed participant metadata is required before any native connection.');
  return connect(async(pool,sql)=>{
   await assertCopy(pool);
   const transaction=new sql.Transaction(pool);let ended=false;
@@ -27,8 +28,9 @@ async function inCopyTransaction(work,{connect=withConnection,expected='candidat
    const [locks]=await tx.query(`DECLARE @result int;EXEC @result=sys.sp_getapplock @Resource=N'TIMETOCREDITAPP:admin-writes',@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=10000;SELECT @result AS result;`);
    if(locks[0].result<0)throw new AccessError('Scheduling is busy; retry with the same operation key.',409);
    const metadata=await tx.query(SCHEMA_QUERY);
-   if(expected==='candidate')assertCandidate(metadata);
-   else if(expected==='source'){if(detectStage(metadata)!=='desktop-bridge-v1')throw Error('Desktop source contract required');}
+   if(expected==='candidate')assertCandidate(metadata,targetContract);
+   else if(expected==='source'){if(!targetContract||targetContract.fixture_only)throw Error('Reviewed participant source metadata is required before native rehearsal');
+    assertCandidate(metadata,targetContract);}
    else throw Error('Unknown rehearsal stage');
    const result=await work(tx,sql,transaction);
    if(commit){if(ended)throw Error('Transaction was rolled back before commit');await transaction.commit();}

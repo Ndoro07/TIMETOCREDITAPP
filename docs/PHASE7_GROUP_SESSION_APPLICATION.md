@@ -1,5 +1,7 @@
 # Group scheduling application wiring — production disabled
 
+> Historical bridge-based guidance. For the current Session_participants database, see [the participant adaptation guide](PHASE7_SESSION_PARTICIPANTS.md). Do not apply these former migration/deployment steps to the new database.
+
 This follow-on development branch starts at PR #12 (`3381c0a`), which remains draft and unmerged. Inspection confirmed its proposed writer already performs one Online_sessions insert using OUTPUT INSERTED.session_id, then one Sessions_meetings/binding insert per selected approved request. Its native transaction adapter, candidate migration and contracts are reused unchanged. No SQL Server connection or migration is needed for the work here.
 
 ## Application changes

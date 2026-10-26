@@ -1,6 +1,6 @@
 // Only actual, enabled, trusted foreign keys can establish session ownership.
-// No Sessions_meetings column names are assumed.
-const allowedTables = new Set(['Online_sessions', 'Sessions_meetings', 'Service_requests', 'Services']);
+// Legacy metadata remains inspectable; new relationships use Session_participants.
+const allowedTables = new Set(['Online_sessions', 'Sessions_meetings', 'Session_participants', 'Service_requests', 'Services']);
 const quote = (name) => `[${name.replace(/]/g, ']]')}]`;
 function sessionScope(metadata) {
   if (metadata.context?.can_view_definition !== 1) return { available: false, reason: 'Full schema metadata visibility is required to establish session relationships.' };

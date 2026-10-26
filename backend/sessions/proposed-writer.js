@@ -30,10 +30,10 @@ async function scheduleInTransaction(tx,context,body,operationKey){
  if(existing.length){
   const row=existing[0];
   if(existing.length!==1||row.created_by_person_id!==context.personId||row.payload_hash.toString('hex')!==hash)throw conflict();
-  const links=(await tx.query(`SELECT b.*,sm.request_id AS bridge_request_id,sm.service_id AS bridge_service_id,sm.session_id AS bridge_session_id
-   FROM dbo.Sessions_meetings sm FULL JOIN dbo.Session_request_bindings b ON b.sr_id=sm.sr_id
-   WHERE sm.session_id=@sessionId OR b.session_id=@sessionId;`,{sessionId:row.session_id}))[0];
-  if(links.length!==requests.length||requests.some(r=>links.filter(b=>b.request_id===r.request_id&&b.llid===r.llid&&b.luid===r.luid&&b.library_id===r.library_id&&b.service_id===r.service_id&&b.bridge_request_id===r.request_id&&b.bridge_session_id===row.session_id&&b.bridge_service_id===r.service_id).length!==1))throw conflict();
+  const links=(await tx.query(`SELECT b.*,sm.REQUEST_ID AS participant_request_id,sm.SESSION_ID AS participant_session_id
+   FROM dbo.Session_participants sm FULL JOIN dbo.Session_request_bindings b ON b.participant_id=sm.PARTICIPANT_ID
+   WHERE sm.SESSION_ID=@sessionId OR b.session_id=@sessionId;`,{sessionId:row.session_id}))[0];
+  if(links.length!==requests.length||requests.some(r=>links.filter(b=>b.request_id===r.request_id&&b.llid===r.llid&&b.luid===r.luid&&b.library_id===r.library_id&&b.service_id===r.service_id&&b.participant_request_id===r.request_id&&b.participant_session_id===row.session_id).length!==1))throw conflict();
   const records=(await tx.query('SELECT * FROM dbo.Online_sessions WHERE session_id=@sessionId;',{sessionId:row.session_id}))[0];
   if(records.length!==1)throw conflict();
   return {created:false,replayed:true,session:records[0],linked_requests:requests.length};
@@ -42,17 +42,14 @@ async function scheduleInTransaction(tx,context,body,operationKey){
  const [clock]=(await tx.query("SELECT CONVERT(varchar(33),SYSUTCDATETIME(),126)+'Z' AS now_utc;"))[0];
  schedulePlan(body,slots,new Date(clock.now_utc));
  const starts=instant(plan.session_date,plan.start_time),ends=instant(plan.session_date,plan.end_time);
- // Any historical bridge reserves its request. Unknown/cancelled rows are never silently reused.
+ // Any existing participant link reserves its request. Unknown/cancelled rows are never silently reused.
  const overlaps=(await tx.query(`SELECT os.session_id,os.session_date,os.start_time,os.end_time FROM dbo.Online_sessions os
- WHERE EXISTS(SELECT 1 FROM dbo.Sessions_meetings sm
- LEFT JOIN dbo.Service_requests r ON r.request_id=sm.request_id
- LEFT JOIN dbo.Services bs ON bs.service_id=sm.service_id
+ WHERE EXISTS(SELECT 1 FROM dbo.Session_participants sm
+ LEFT JOIN dbo.Service_requests r ON r.request_id=sm.REQUEST_ID
  LEFT JOIN dbo.Services rs ON rs.service_id=r.service_id
- LEFT JOIN dbo.Volunteers_libraries bv ON bv.vlid=bs.vlid
  LEFT JOIN dbo.Volunteers_libraries rv ON rv.vlid=rs.vlid
- LEFT JOIN dbo.Volunteers bo ON bo.volunteer_id=bv.volunteer_id
  LEFT JOIN dbo.Volunteers ro ON ro.volunteer_id=rv.volunteer_id
- WHERE sm.session_id=os.session_id AND (bo.person_id=@personId OR ro.person_id=@personId
+ WHERE sm.SESSION_ID=os.session_id AND (ro.person_id=@personId
  OR r.luid IN (SELECT TRY_CONVERT(int,[value]) FROM OPENJSON(@luids))));`,{personId:context.personId,luids:JSON.stringify([...new Set(requests.map(r=>r.luid))])}))[0];
  const {civilDate}=require('./validation');
  for(const row of overlaps){
@@ -60,8 +57,8 @@ async function scheduleInTransaction(tx,context,body,operationKey){
   if(!date||a===null||b===null||b<=a)throw conflict();
   if(Date.parse(instant(date,row.start_time))<Date.parse(ends)&&Date.parse(instant(date,row.end_time))>Date.parse(starts))throw conflict();
  }
- const reservations=(await tx.query(`SELECT TOP(1) sm.sr_id FROM dbo.Sessions_meetings sm
- WHERE sm.request_id IN (SELECT TRY_CONVERT(int,[value]) FROM OPENJSON(@ids));`,{ids:JSON.stringify(plan.request_ids)}))[0];
+ const reservations=(await tx.query(`SELECT TOP(1) sm.PARTICIPANT_ID FROM dbo.Session_participants sm
+ WHERE sm.REQUEST_ID IN (SELECT TRY_CONVERT(int,[value]) FROM OPENJSON(@ids));`,{ids:JSON.stringify(plan.request_ids)}))[0];
  if(reservations.length)throw conflict();
  const managed=(await tx.query(`SELECT TOP(1) ss.session_id FROM dbo.Session_schedules ss
  WHERE ss.starts_at<CONVERT(datetimeoffset(0),@ends) AND ss.ends_at>CONVERT(datetimeoffset(0),@starts)
@@ -87,13 +84,13 @@ async function scheduleInTransaction(tx,context,body,operationKey){
  VALUES(@sessionId,@serviceId,@vlid,@libraryId,@personId,CONVERT(uniqueidentifier,@key),CONVERT(binary(32),@hash,2),CONVERT(datetimeoffset(0),@starts),CONVERT(datetimeoffset(0),@ends),'Scheduled',SYSUTCDATETIME());`,
  {sessionId,...parameters,vlid:requests[0].vlid,key,hash,starts,ends});
  for(const request of requests){
-  // Bridge status has no reviewed attendance meaning: supply NULL explicitly, never infer participation.
-  const [bridge]=(await tx.query(`INSERT dbo.Sessions_meetings(request_id,service_id,session_id,status_id,note)
-   OUTPUT INSERTED.sr_id VALUES(@requestId,@serviceId,@sessionId,NULL,NULL);`,{requestId:request.request_id,serviceId:plan.service_id,sessionId}))[0];
-  if(!bridge||!validId(bridge.sr_id))throw Error('Missing generated bridge identity');
-  await tx.query(`INSERT dbo.Session_request_bindings(sr_id,session_id,request_id,service_id,luid,llid,library_id,released_at_utc,released_by_person_id,release_reason)
-   VALUES(@srId,@sessionId,@requestId,@serviceId,@luid,@llid,@libraryId,NULL,NULL,NULL);`,
-  {srId:bridge.sr_id,sessionId,requestId:request.request_id,serviceId:plan.service_id,luid:request.luid,llid:request.llid,libraryId:plan.library_id});
+  // A participant row links a request; it is not certified attendance.
+  const [bridge]=(await tx.query(`INSERT dbo.Session_participants(REQUEST_ID,SESSION_ID)
+   OUTPUT INSERTED.PARTICIPANT_ID AS participant_id VALUES(@requestId,@sessionId);`,{requestId:request.request_id,sessionId}))[0];
+  if(!bridge||!validId(bridge.participant_id))throw Error('Missing generated bridge identity');
+  await tx.query(`INSERT dbo.Session_request_bindings(participant_id,session_id,request_id,service_id,luid,llid,library_id,released_at_utc,released_by_person_id,release_reason)
+   VALUES(@participantId,@sessionId,@requestId,@serviceId,@luid,@llid,@libraryId,NULL,NULL,NULL);`,
+  {participantId:bridge.participant_id,sessionId,requestId:request.request_id,serviceId:plan.service_id,luid:request.luid,llid:request.llid,libraryId:plan.library_id});
  }
  const records=(await tx.query('SELECT * FROM dbo.Online_sessions WHERE session_id=@sessionId;',{sessionId}))[0];
  if(records.length!==1)throw Error('Created session could not be read');

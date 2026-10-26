@@ -18,7 +18,7 @@ async function fingerprints(tx){
  return result;
 }
 async function expansion(tx,sql,transaction){
- await tx.query("EXEC sys.sp_set_session_context @key=N'P7_MIGRATION_APPROVAL',@value=N'desktop-session-writer-proposal-v1-reviewed';");
+ await tx.query("EXEC sys.sp_set_session_context @key=N'P7_MIGRATION_APPROVAL',@value=N'participants-session-writer-proposal-v1-reviewed';");
  await new sql.Request(transaction).batch(artifacts()['001-up.sql']);
  assertCandidate(await tx.query(SCHEMA_QUERY));
 }
@@ -50,8 +50,8 @@ async function seed(tx){
 test('native writer identity, two links, durable replay and conflicting retry; down refuses evidence',{skip:!enabled,timeout:180000},()=>inCopyTransaction(async(tx,sql,transaction)=>{
  await expansion(tx,sql,transaction);const {context,body}=await seed(tx),key='13769050-e69b-4b62-bc72-4fd362e7ad86';
  const created=await scheduleInTransaction(tx,context,body,key);assert.equal(created.created,true);
- const [links]=await tx.query('SELECT * FROM dbo.Sessions_meetings WHERE session_id=@id;',{id:created.session.session_id});assert.equal(links.length,2);
- assert.ok(links.every(l=>l.service_id===body.service_id));
+ const [links]=await tx.query('SELECT * FROM dbo.Session_participants WHERE session_id=@id;',{id:created.session.session_id});assert.equal(links.length,2);
+ assert.deepEqual(links.map(l=>l.REQUEST_ID??l.request_id).sort((a,b)=>a-b),[...body.request_ids].sort((a,b)=>a-b));
  const replay=await scheduleInTransaction(tx,context,body,key);assert.equal(replay.replayed,true);assert.equal(replay.session.session_id,created.session.session_id);
  await assert.rejects(scheduleInTransaction(tx,context,{...body,session_title:'Changed'},key),e=>e.status===409);
  await assert.rejects(scheduleInTransaction(tx,context,body,'23769050-e69b-4b62-bc72-4fd362e7ad86'),e=>e.status===409);
@@ -82,7 +82,7 @@ test('native independent-connection same-key, conflicting-payload, duplicate-req
   else assert.equal(results.find(r=>r.status==='rejected').reason.status,409);
   await inCopyTransaction(async tx=>{
    const [counts]=await tx.query('SELECT COUNT(*) AS count FROM dbo.Session_schedules WHERE created_by_person_id=@personId;',{personId:context.personId});assert.equal(counts[0].count,1,mode);
-   const [links]=await tx.query(`SELECT b.sr_id FROM dbo.Session_request_bindings b JOIN dbo.Session_schedules ss ON ss.session_id=b.session_id WHERE ss.created_by_person_id=@personId;`,{personId:context.personId});assert.equal(links.length,mode==='owner-overlap'?1:2,mode);
+   const [links]=await tx.query(`SELECT b.participant_id FROM dbo.Session_request_bindings b JOIN dbo.Session_schedules ss ON ss.session_id=b.session_id WHERE ss.created_by_person_id=@personId;`,{personId:context.personId});assert.equal(links.length,mode==='owner-overlap'?1:2,mode);
   });
  }
 });

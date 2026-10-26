@@ -163,3 +163,5 @@ Run `npm run test:browser:sessions` for the new four-role desktop/mobile session
 The [disabled writer implementation and desktop restored-copy guide](docs/PHASE7_AUTOMATIC_SESSIONS.md) build on Draft PR #11. Production session writes remain disabled. Review-only additive SQL, the proposed target contract and guarded native tests are separate from the historical migration; no live schema change or writer activation is authorized.
 
 The [fixed-status group-session and guarded-adapter update](docs/PHASE7_GROUP_SESSIONS_STATUS_ADAPTER.md) adds checkbox selection, Create Group Session/My Sessions navigation, the existing numeric workflow mappings, and a closed execute-only SQL adapter. Its procedure is an unapplied review artifact. Native database work and writer activation remain separately gated.
+
+For the database with the dropped bridge and three-column Session_participants, use the [participant adaptation and deployment guide](docs/PHASE7_SESSION_PARTICIPANTS.md). The backup table is preserved and is never an authorization source. Fresh complete metadata remains required for production schema admission; isolated fixture metadata does not enable writes.
