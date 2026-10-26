@@ -63,7 +63,7 @@ test('write capabilities preserve Admin boundaries and restrict Librarian writes
  }
 });
 
-const offeringValues={service_name:"Learning'; --",description:'Read and learn',category_id:1,time_credit:2,note:null,status_id:40,created_at:'2026-10-24'};
+const offeringValues={service_name:"Learning'; --",description:'Read and learn',category_id:1,time_credit:2,note:null,status_id:3,created_at:'2026-10-24'};
 test('Volunteer SQL offering inserts fixed fields with server-owned membership and identity OUTPUT',async()=>{
  const f=fakeConnection();const id=await createSqlWriteStore(f.connect,{capability:'volunteer'}).transaction((tx)=>tx.offerService(11,3,offeringValues));assert.equal(id,123);
  const insert=f.log.find((r)=>r[1]?.startsWith('INSERT INTO dbo.Services'));
@@ -88,7 +88,7 @@ test('Volunteer request compare-and-set failure and SQL error roll back',async()
  }
 });
 test('Volunteer SQL capability cannot edit approval, accounts, memberships, references, balances or sessions',async()=>{
- const forbidden=[(tx)=>tx.decideService(2,1,40,1),(tx)=>tx.update('Services',2,{status_id:1}),(tx)=>tx.update('Service_requests',3,{status_id:1}),(tx)=>tx.insert('Services',offeringValues),(tx)=>tx.insert('Persons',{username:'unsafe'}),(tx)=>tx.update('Volunteers_libraries',1,{credit_balance:99}),(tx)=>tx.remove('Services',1),(tx)=>tx.insert('Online_sessions',{session_title:'Unlinked'}),(tx)=>tx.update('Cities',1,{city_name:'Unsafe'}),(tx)=>tx.update('Persons',11,{role:'Admin'})];
+ const forbidden=[(tx)=>tx.decideService(2,1,40,1),(tx)=>tx.update('Services',2,{status_id:4}),(tx)=>tx.update('Service_requests',3,{status_id:4}),(tx)=>tx.insert('Services',offeringValues),(tx)=>tx.insert('Persons',{username:'unsafe'}),(tx)=>tx.update('Volunteers_libraries',1,{credit_balance:99}),(tx)=>tx.remove('Services',1),(tx)=>tx.insert('Online_sessions',{session_title:'Unlinked'}),(tx)=>tx.update('Cities',1,{city_name:'Unsafe'}),(tx)=>tx.update('Persons',11,{role:'Admin'})];
  for(const work of forbidden){const f=fakeConnection();await assert.rejects(createSqlWriteStore(f.connect,{capability:'volunteer'}).transaction(work));assert(!f.log.some((r)=>/^\s*(INSERT|UPDATE|DELETE)\b/.test(r[1])));assert.deepEqual(f.log.at(-1),['rollback']);}
  for(const mode of ['admin','operator'])for(const work of [(tx)=>tx.offerService(11,3,offeringValues),(tx)=>tx.decideRequest(3,11,1,40,1,70)]){
   const f=fakeConnection();await assert.rejects(createSqlWriteStore(f.connect,{capability:mode}).transaction(work));assert(!f.log.some((r)=>/^\s*(INSERT|UPDATE|DELETE)\b/.test(r[1])));
@@ -110,7 +110,7 @@ test('Library User request insertion rolls back on eligibility change, SQL failu
  const f=fakeConnection();await assert.rejects(createSqlWriteStore(f.connect,{capability:'library-user'}).transaction((tx)=>tx.createServiceRequest(10,9,1,{...serviceRequestValues,luid:16})));assert(!f.log.some((r)=>r[1]?.startsWith('INSERT')));
 });
 test('Library User capability cannot grant decisions, registrations, balances, sessions or generic request writes',async()=>{
- for(const work of [(tx)=>tx.decideRequest(3,11,1,40,1,70),(tx)=>tx.decideService(1,1,40,1),(tx)=>tx.insert('Service_requests',{service_id:9}),(tx)=>tx.insert('Libraryusers_libraries',{luid:10,library_id:3}),(tx)=>tx.update('Libraryusers_libraries',1,{credit_balance:99}),(tx)=>tx.update('Service_requests',3,{status_id:1}),(tx)=>tx.remove('Service_requests',1),(tx)=>tx.insert('Online_sessions',{session_title:'Unlinked'}),(tx)=>tx.update('Persons',10,{role:'Admin'})]){
+ for(const work of [(tx)=>tx.decideRequest(3,11,1,40,1,70),(tx)=>tx.decideService(1,1,40,1),(tx)=>tx.insert('Service_requests',{service_id:9}),(tx)=>tx.insert('Libraryusers_libraries',{luid:10,library_id:3}),(tx)=>tx.update('Libraryusers_libraries',1,{credit_balance:99}),(tx)=>tx.update('Service_requests',3,{status_id:4}),(tx)=>tx.remove('Service_requests',1),(tx)=>tx.insert('Online_sessions',{session_title:'Unlinked'}),(tx)=>tx.update('Persons',10,{role:'Admin'})]){
   const f=fakeConnection();await assert.rejects(createSqlWriteStore(f.connect,{capability:'library-user'}).transaction(work));assert(!f.log.some((r)=>/^\s*(INSERT|UPDATE|DELETE)\b/.test(r[1])));assert.deepEqual(f.log.at(-1),['rollback']);
  }
  for(const capability of ['admin','operator','volunteer']){const f=fakeConnection();await assert.rejects(createSqlWriteStore(f.connect,{capability}).transaction((tx)=>tx.createServiceRequest(10,9,1,serviceRequestValues)));assert(!f.log.some((r)=>r[1]?.startsWith('INSERT')));}

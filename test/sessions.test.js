@@ -41,9 +41,9 @@ const corruptions={
  'duplicate request bridge':s=>s.Sessions_meetings.push({...s.Sessions_meetings[0],sr_id:100}),
  'different service, same library':s=>s.Sessions_meetings.push({sr_id:100,request_id:9,service_id:9,session_id:1}),
  'different library binding':s=>s.Sessions_meetings.push({sr_id:100,request_id:5,service_id:4,session_id:1}),
- 'pending request':s=>s.Service_requests.find(r=>r.request_id===20).status_id=40,
- 'rejected request':s=>s.Service_requests.find(r=>r.request_id===20).status_id=70,
- 'unapproved service':s=>s.Services.find(r=>r.service_id===1).status_id=40,
+ 'pending request':s=>s.Service_requests.find(r=>r.request_id===20).status_id=3,
+ 'rejected request':s=>s.Service_requests.find(r=>r.request_id===20).status_id=5,
+ 'unapproved service':s=>s.Services.find(r=>r.service_id===1).status_id=3,
  'missing local membership':s=>s.Libraryusers_libraries=s.Libraryusers_libraries.filter(m=>m.llid!==4),
  'duplicate local membership':s=>s.Libraryusers_libraries.push({...s.Libraryusers_libraries.find(m=>m.llid===4),llid:100}),
  'removed Volunteer membership':s=>s.Volunteers_libraries=s.Volunteers_libraries.filter(m=>m.vlid!==1),
@@ -60,7 +60,7 @@ for(const [name,mutate]of Object.entries(corruptions))test('whole session denied
 test('meeting links require ownership, a unique active status, safe URL and actual join window',async()=>{
   const f=makeSessionAppFixture(),session=f.store.state.Online_sessions.find(s=>s.session_id===1);
   assert.equal((await list(f,'Library User',10,1,{id:1})).rows[0].join_available,true);
-  for(const patch of [{status_id:82},{status_id:83},{status_id:1},{session_date:'tomorrow'},{start_time:'09:00'},{end_time:'11:00'},{join_link:'javascript:alert(1)'},{join_link:'http://meet.example.org'}]){
+  for(const patch of [{status_id:6},{status_id:7},{status_id:4},{session_date:'tomorrow'},{start_time:'09:00'},{end_time:'11:00'},{join_link:'javascript:alert(1)'},{join_link:'http://meet.example.org'}]){
     const before={...session};Object.assign(session,patch);const row=(await list(f,'Library User',10,1,{id:1})).rows[0];assert.equal(row.join_available,false);assert(!row.meeting_link);Object.assign(session,before);
   }
   f.observed.clock=new Date('2030-01-02T07:00:00Z');assert.equal((await list(f,'Library User',10,1,{id:1})).rows[0].join_available,false);
@@ -94,7 +94,7 @@ test('date, time, URL and payload validation reject malformed or invented values
   assert.equal(civilDate('2030-02-30'),null);assert.equal(civilDate('0000-01-01'),null);assert.equal(minutes('6:00 PM'),1080);assert.equal(minutes('18:00:00'),1080);assert.equal(minutes('18:00:01'),null);
   for(const link of ['javascript:alert(1)','http://meet.example.org','https://user:pass@meet.example.org','https://127.0.0.1/','https://[::1]/','https://localhost/','https://private.local/','https://meet.example.org:444/','https://meet.example.org/\n','https://meet.example.org\\evil'])assert.equal(meetingLink(link),null);
   const slots=[{slot_id:1,timeslot:'10:00'},{slot_id:3,timeslot:'12:00'},{slot_id:4,timeslot:'18:00'},{slot_id:5,timeslot:'09:00'}];
-  for(const patch of [{request_ids:[]},{request_ids:[21,21]},{request_ids:['bad']},{request_ids:Array(101).fill(21)},{session_date:'2020-01-01'},{session_date:'2030-02-30'},{start_slot_id:999},{start_slot_id:5},{end_slot_id:1},{end_slot_id:3,start_slot_id:4},{join_link:'data:text/html,evil'},{platform:''},{session_title:'a'.repeat(151)},{note:'a'.repeat(301)},{volunteer_id:11},{vlid:1},{status_id:80}])assert.throws(()=>schedulePlan(plan(patch),slots,CLOCK),e=>e.status===400);
+  for(const patch of [{request_ids:[]},{request_ids:[21,21]},{request_ids:['bad']},{request_ids:Array(101).fill(21)},{session_date:'2020-01-01'},{session_date:'2030-02-30'},{start_slot_id:999},{start_slot_id:5},{end_slot_id:1},{end_slot_id:3,start_slot_id:4},{join_link:'data:text/html,evil'},{platform:''},{session_title:'a'.repeat(151)},{note:'a'.repeat(301)},{volunteer_id:11},{vlid:1},{status_id:1}])assert.throws(()=>schedulePlan(plan(patch),slots,CLOCK),e=>e.status===400);
   assert.equal(joinWindow({session_date:'2030-01-02',start_time:'11:00',end_time:'12:00'},CLOCK),true);assert.equal(timeChoices(slots).length,3);
   assert.equal(timeChoices([{slot_id:90,timeslot:'10:00           AM'},{slot_id:91,timeslot:'10:00\n'}]).length,0);
 });
@@ -133,9 +133,9 @@ test('four-role API protection, safe redirects, CSRF and closed writers preserve
 test('membership and approval changes after listing revoke direct join access immediately',async t=>{
   const f=await setup(t),c=f.client();await c.login('shared');
   assert.equal((await c.request('/api/library-user/sessions/1')).status,200);
-  f.store.state.Service_requests.find(r=>r.request_id===1).status_id=70;
+  f.store.state.Service_requests.find(r=>r.request_id===1).status_id=5;
   assert.equal((await c.request('/api/library-user/sessions/1/join')).status,404);
-  f.store.state.Service_requests.find(r=>r.request_id===1).status_id=1;
+  f.store.state.Service_requests.find(r=>r.request_id===1).status_id=4;
   f.store.state.Libraryusers_libraries=f.store.state.Libraryusers_libraries.filter(m=>m.llid!==1);
   assert.equal((await c.request('/api/library-user/sessions/1/join')).status,404);
   assert.equal((await c.request('/api/library-user/sessions/1/join?libraryId=1')).status,403);

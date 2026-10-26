@@ -13,8 +13,8 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
   try{
     for(const viewport of [{width:1440,height:900},{width:1366,height:600},{width:390,height:640},{width:320,height:568},{width:844,height:390}]){
       const data=makeVolunteerAppFixture();
-      for(let id=20;id<=41;id++)data.store.state.Services.push({service_id:id,vlid:1,service_name:`Practice service ${id}`,description:`Learning support ${id}`,category_id:1,time_credit:2,status_id:40,created_at:'2026-10-23'});
-      for(let id=20;id<=40;id++)data.store.state.Service_requests.push({request_id:id,service_id:1,luid:10,request_reason:`Practice request ${id}`,request_date:'2026-10-23',status_id:40});
+      for(let id=20;id<=41;id++)data.store.state.Services.push({service_id:id,vlid:1,service_name:`Practice service ${id}`,description:`Learning support ${id}`,category_id:1,time_credit:2,status_id:3,created_at:'2026-10-23'});
+      for(let id=20;id<=40;id++)data.store.state.Service_requests.push({request_id:id,service_id:1,luid:10,request_reason:`Practice request ${id}`,request_date:'2026-10-23',status_id:3});
       const initial=await data.volunteerRepository.dashboard(11,null),originalCredits=structuredClone(data.store.state.Volunteers_libraries),originalTransactions=structuredClone(data.store.state.Transactions);
       const server=createApp({...data,repository:data.identityRepository,sessionSecret:randomBytes(32).toString('hex')}).listen(0,'127.0.0.1');await once(server,'listening');
       const base=`http://127.0.0.1:${server.address().port}`,mobile=viewport.width<600;
@@ -30,7 +30,7 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
         const sidebar=page.locator('#sidebar'),toggle=page.locator('#nav-toggle');await toggle.click();await toggle.click();assert.equal(await sidebar.isVisible(),false);await toggle.click();
         assert.deepEqual(await page.locator('nav > *').evaluateAll((items)=>items.map((item)=>item.tagName==='A'?{menu:item.textContent,links:[]}:{menu:item.querySelector('summary').textContent,links:[...item.querySelectorAll('a')].map((link)=>[link.textContent,link.dataset.page])})),[
           {menu:'Dashboard',links:[]},{menu:'Services',links:[['Offer Service','offer-service'],['Manage My Services','services']]},
-          {menu:'Service Requests',links:[['Manage Requests','requests']]},{menu:'Sessions',links:[['Schedule Session','schedule-session'],['Manage My Sessions','sessions']]},
+          {menu:'Service Requests',links:[['Manage Requests','requests']]},{menu:'Sessions',links:[['Create Group Session','create-group-session'],['Schedule Session','schedule-session'],['Manage My Sessions','sessions']]},
           {menu:'Time Credits',links:[['My Credits','credits'],['Transaction History','transactions']]},
           {menu:'My Profile',links:[['View Profile','profile'],['Edit Profile','edit-profile'],['Change Password','change-password']]},
         ]);
@@ -62,7 +62,7 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
         // A synthetic second submit must also be ignored while the first is pending.
         await page.locator('.editor-form').evaluate((form)=>form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));releaseRequest();
         await page.waitForURL('**#services');await page.getByText('Browser educational service',{exact:true}).waitFor();await page.getByText('Service offered. It is Pending Librarian review.',{exact:true}).waitFor();
-        assert.equal(await page.locator('#workspace-library').inputValue(),'2');assert.equal(data.store.state.Services.filter((s)=>s.service_name==='Browser educational service').length,1);const created=data.store.state.Services.find((s)=>s.service_name==='Browser educational service');assert.equal(created.vlid,3);assert.equal(created.status_id,40);
+        assert.equal(await page.locator('#workspace-library').inputValue(),'2');assert.equal(data.store.state.Services.filter((s)=>s.service_name==='Browser educational service').length,1);const created=data.store.state.Services.find((s)=>s.service_name==='Browser educational service');assert.equal(created.vlid,3);assert.equal(created.status_id,3);
         await page.unroute('**/api/volunteer/services');
         for(const caption of ['Service Name','Category','Library Name','Time Credits','Date Offered','Status'])await page.getByRole('columnheader',{name:caption,exact:true}).waitFor();
         await scope('');await page.getByText('27 records · page 1 of 2',{exact:true}).waitFor();await page.getByRole('button',{name:'Next',exact:true}).click();await page.getByText('27 records · page 2 of 2',{exact:true}).waitFor();
@@ -73,7 +73,7 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
         for(const caption of ['Request ID','Service Name','Requesting Library User','Request Reason','Request Date','Request Status','Library Name'])await page.getByRole('columnheader',{name:caption,exact:true}).waitFor();
         const ineligible=page.locator('tbody tr').filter({has:page.getByText('Unapproved service request',{exact:true})});assert.equal(await ineligible.getByRole('button',{name:'Approve',exact:true}).count(),0);
         let row=page.locator('tbody tr').filter({has:page.getByText('Owned local request',{exact:true})});await row.getByRole('button',{name:'View record 3',exact:true}).click();await page.locator('#record-dialog[open]').getByText('Preserve request note',{exact:true}).waitFor();await page.getByRole('button',{name:'Close',exact:true}).click();
-        await row.getByRole('button',{name:'Approve',exact:true}).click();await page.locator('#record-dialog').getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(data.store.state.Service_requests.find((r)=>r.request_id===3).status_id,40);
+        await row.getByRole('button',{name:'Approve',exact:true}).click();await page.locator('#record-dialog').getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(data.store.state.Service_requests.find((r)=>r.request_id===3).status_id,3);
         let releaseDecision,decisionStarted;const decisionReady=new Promise((resolve)=>{decisionStarted=resolve;});
         await page.route('**/api/volunteer/requests/3/approve',async(route)=>{await new Promise((resolve)=>{releaseDecision=resolve;decisionStarted();});await route.continue();});
         await row.getByRole('button',{name:'Approve',exact:true}).click();await page.locator('#record-dialog').getByRole('button',{name:'Approve',exact:true}).click();await decisionReady;assert(await page.locator('#record-dialog').getByRole('button',{name:'Approve',exact:true}).isDisabled());releaseDecision();

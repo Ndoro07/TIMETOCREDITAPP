@@ -51,9 +51,9 @@ function createOperatorRepository({ query=runQuery, inspect=inspectSchema }={}) 
   }
   async function dashboard(libraryId,sessionContext) {
     const result=await query(`SELECT COUNT(*) AS total_services,
-      COALESCE(SUM(CASE WHEN LOWER(LTRIM(RTRIM(st.status_name)))='pending' THEN 1 ELSE 0 END),0) AS pending_services,
-      COALESCE(SUM(CASE WHEN LOWER(LTRIM(RTRIM(st.status_name)))='approved' THEN 1 ELSE 0 END),0) AS approved_services,
-      COALESCE(SUM(CASE WHEN LOWER(LTRIM(RTRIM(st.status_name)))='rejected' THEN 1 ELSE 0 END),0) AS rejected_services ${SERVICE_SCOPE};
+      COALESCE(SUM(CASE WHEN s.status_id=3 THEN 1 ELSE 0 END),0) AS pending_services,
+      COALESCE(SUM(CASE WHEN s.status_id=4 THEN 1 ELSE 0 END),0) AS approved_services,
+      COALESCE(SUM(CASE WHEN s.status_id=5 THEN 1 ELSE 0 END),0) AS rejected_services ${SERVICE_SCOPE};
       WITH members AS (${MEMBERS}) SELECT COUNT(*) AS total_members FROM members;
       WITH volunteers AS (${VOLUNTEERS}) SELECT COUNT(*) AS total_volunteers FROM volunteers;
       SELECT TOP(5) s.service_id AS id,s.service_name,s.created_at,st.status_name ${SERVICE_SCOPE}
@@ -64,7 +64,7 @@ function createOperatorRepository({ query=runQuery, inspect=inspectSchema }={}) 
     const result=await query(`SELECT COALESCE(st.status_name,'Unspecified') AS label,COUNT(*) AS value ${SERVICE_SCOPE} GROUP BY st.status_name;
       WITH requests AS (${REQUESTS}) SELECT COALESCE(status_name,'Unspecified') AS label,COUNT(*) AS value FROM requests GROUP BY status_name;
       WITH volunteers AS (${VOLUNTEERS}) SELECT CONCAT(first_name,' ',last_name,' · ',membership_no) AS label,offered_services AS value FROM volunteers WHERE offered_services>0;
-      SELECT s.service_name AS label,COUNT(*) AS value ${SERVICE_SCOPE} AND LOWER(LTRIM(RTRIM(st.status_name)))='pending' GROUP BY s.service_id,s.service_name;
+      SELECT s.service_name AS label,COUNT(*) AS value ${SERVICE_SCOPE} AND s.status_id=3 GROUP BY s.service_id,s.service_name;
       WITH members AS (${MEMBERS}) SELECT 'Library members' AS label,COUNT(*) AS value FROM members;`,{libraryId});
     const sessions=await sessionAvailability(sessionContext);
     return {servicesByStatus:result[0],requestsByStatus:result[1],volunteersOffering:result[2],pendingApprovals:result[3],memberships:result[4],sessionsByStatus:sessions.byStatus??null,sessionAvailability:sessions};

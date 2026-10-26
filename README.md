@@ -156,3 +156,10 @@ Run `npm run check:db-stage -- schema-updated.json` locally; it should recognize
 [PHASE7_MILESTONE2.md](docs/PHASE7_MILESTONE2.md) lists the implemented four-role session pages, protected endpoints, Timeslots-based multi-request plan validation, strict whole-session authorization and guarded join links. The independent nullable bridge FKs cannot provide durable ownership/reservation/idempotency guarantees for a new scheduler. **Session creation remains closed**, as authorized by the brief's safety fallback. The document proposes the exact non-destructive managed scheduling extension and restored-copy concurrency/rollback review needed before a writer can be enabled. No Session_participants, financial/attendance tables, migrations, live records or passwords are created or changed.
 
 Run `npm run test:browser:sessions` for the new four-role desktop/mobile session suite alongside all six existing browser suites. New SQL join/anti-join tests use test-only in-memory SQLite through a narrow dialect adapter; they are not native SQL Server lock/concurrency certification. Existing native SQL tests remain opt-in and must not target the real desktop.
+
+
+## Phase 7 automatic session creation review
+
+The [disabled writer implementation and desktop restored-copy guide](docs/PHASE7_AUTOMATIC_SESSIONS.md) build on Draft PR #11. Production session writes remain disabled. Review-only additive SQL, the proposed target contract and guarded native tests are separate from the historical migration; no live schema change or writer activation is authorized.
+
+The [fixed-status group-session and guarded-adapter update](docs/PHASE7_GROUP_SESSIONS_STATUS_ADAPTER.md) adds checkbox selection, Create Group Session/My Sessions navigation, the existing numeric workflow mappings, and a closed execute-only SQL adapter. Its procedure is an unapplied review artifact. Native database work and writer activation remain separately gated.

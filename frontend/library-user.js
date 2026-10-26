@@ -13,10 +13,11 @@ function configureLibraryUserWorkspace(){
     profile:{title:'Library User Profile',description:'Your personal details. Role, library registrations, membership numbers and balances are protected.'},
     'edit-profile':editProfile,'change-password':password,
   });
+  pages['my-sessions']={...pages.sessions,title:'My Sessions',resource:'sessions'};
   document.querySelector('.header-role').textContent='Library User';sidebar.setAttribute('aria-label','Library User Navigation');
   buildNavigation([
     ['home','Dashboard',null],['services','Services',[['Browse Services','services'],['My Service Requests','requests']]],
-    ['sessions','Sessions',[['Available Sessions','sessions'],['My Joined Sessions','joined-sessions']]],
+    ['sessions','Sessions',[['My Sessions','my-sessions'],['Available Sessions','sessions'],['My Joined Sessions','joined-sessions']]],
     ['credits','Time Credits',[['My Credits','credits'],['Transaction History','transactions']]],
     ['profile','My Profile',[['View Profile','profile'],['Edit Profile','edit-profile'],['Change Password','change-password']]],
   ]);
@@ -50,7 +51,7 @@ async function openServiceRequest(row){
     const form=await buildForm([{name:'request_reason',label:'Request Reason',type:'textarea',max:155}],{},async(data)=>{
       const result=await api('requests','POST',{service_id:record.id,...data});
       memberLibraryId=String(result.library_id);state.set('requests',{page:1});await saved(result.message,'requests');
-    },()=>dialog.close(),{submitLabel:'Submit',warning:'Your request will be Pending Volunteer review. Submitting does not deduct time credits. Existing Pending or Approved requests prevent a duplicate.'});
+    },()=>dialog.close(),{submitLabel:'Submit',warning:'Your request will be Awaiting Response from Volunteer (status 3). Submitting does not deduct time credits. Existing Pending or Approved requests prevent a duplicate.'});
     if(request!==editorRequest || requestedPage!==currentPage())return;
     document.querySelector('#dialog-title').textContent='Request Service';
     document.querySelector('#record-details').replaceChildren(detailGrid({service_name:record.service_name,description:record.description,volunteer:record.volunteer,library_name:record.library_name,time_credit:record.time_credit}),form);dialog.showModal();

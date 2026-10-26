@@ -21,10 +21,10 @@ function makeWriteStore() {
   state.Libraryusers_libraries=[{llid:1,luid:10,library_id:1,membership_no:'MEM001',credit_balance:0},{llid:2,luid:10,library_id:2,membership_no:'MEM002',credit_balance:8},{llid:3,luid:13,library_id:2,membership_no:'MEM003',credit_balance:0}];
   state.Volunteers_libraries=[{vlid:1,volunteer_id:11,library_id:1,membership_no:'MEM004',credit_balance:0},{vlid:2,volunteer_id:14,library_id:2,membership_no:'MEM005',credit_balance:0}];
   state.Service_categories=[{category_id:1,category_name:'Tutoring',description:'Learning'},{category_id:2,category_name:'Unused',description:null}];
-  state.Services=[{service_id:1,vlid:1,category_id:1,service_name:'Mathematics',status_id:1,time_credit:2}];
-  state.Statuses=[{status_id:1,status_name:'Approved'}];
-  state.Service_requests=[{request_id:1,service_id:1,luid:10,status_id:1}];
-  state.Transactions=[{transaction_id:1,request_id:1,operator_id:12,credit_amount:2,ttid:1,status_id:1}];
+  state.Services=[{service_id:1,vlid:1,category_id:1,service_name:'Mathematics',status_id:4,time_credit:2}];
+  state.Statuses=[{status_id:4,status_name:'Approved'}];
+  state.Service_requests=[{request_id:1,service_id:1,luid:10,status_id:4}];
+  state.Transactions=[{transaction_id:1,request_id:1,operator_id:12,credit_amount:2,ttid:1,status_id:4}];
   if(schemaStage==='desktop-bridge-v1'){state.Sessions_meetings=[];state.Timeslots=[];}
   let chain=Promise.resolve();
   let failTable=null;

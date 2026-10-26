@@ -113,3 +113,7 @@ nav details.active > summary { color: #fff; background: #203b5d; }
 
 .workspace-filter { min-width: min(260px,100%); }
 .stat-hint { overflow-wrap: anywhere; }
+
+#edit-request_ids { min-width:0; border:1px solid var(--border, #d7d4c8); border-radius:.5rem; padding:.75rem; }
+#edit-request_ids label { display:flex; gap:.6rem; align-items:flex-start; padding:.4rem 0; overflow-wrap:anywhere; }
+#edit-request_ids input { width:auto; flex:0 0 auto; margin-top:.2rem; }

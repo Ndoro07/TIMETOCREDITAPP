@@ -29,9 +29,9 @@ test('Volunteer login, dashboard, library filters, own services and separate cre
 });
 test('offering is session-owned and Pending, with retry prevention and strict input validation',async(t)=>{
   const f=await setup(t),c=f.client();await c.login();
-  const result=await c.request('/api/volunteer/services','POST',offering());assert.equal(result.status,201);const {id}=await result.json();assert.equal(f.store.state.Services.find((s)=>s.service_id===id).vlid,3);assert.equal(f.store.state.Services.find((s)=>s.service_id===id).status_id,40);
+  const result=await c.request('/api/volunteer/services','POST',offering());assert.equal(result.status,201);const {id}=await result.json();assert.equal(f.store.state.Services.find((s)=>s.service_id===id).vlid,3);assert.equal(f.store.state.Services.find((s)=>s.service_id===id).status_id,3);
   assert.equal((await c.request('/api/volunteer/services','POST',offering())).status,409);
-  for(const body of [offering({time_credit:0}),offering({time_credit:1.2}),offering({time_credit:'2'}),offering({time_credit:2147483648}),offering({service_name:'x'.repeat(101)}),offering({description:'x'.repeat(301)}),offering({note:'x'.repeat(151)}),offering({category_id:999}),offering({status_id:1}),offering({vlid:2}),offering({person_id:14}),offering({volunteer_id:14}),{},[]])assert.equal((await c.request('/api/volunteer/services','POST',body)).status,400);
+  for(const body of [offering({time_credit:0}),offering({time_credit:1.2}),offering({time_credit:'2'}),offering({time_credit:2147483648}),offering({service_name:'x'.repeat(101)}),offering({description:'x'.repeat(301)}),offering({note:'x'.repeat(151)}),offering({category_id:999}),offering({status_id:4}),offering({vlid:2}),offering({person_id:14}),offering({volunteer_id:14}),{},[]])assert.equal((await c.request('/api/volunteer/services','POST',body)).status,400);
   assert.equal((await c.request('/api/volunteer/services','POST',offering({library_id:3}))).status,403);
 });
 test('all protected Volunteer reads/writes deny anonymous/other roles and missing CSRF',async(t)=>{

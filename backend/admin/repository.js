@@ -101,12 +101,12 @@ function createAdminRepository({ query = runQuery, inspect = inspectSchema } = {
       SELECT (SELECT COUNT(DISTINCT luid) FROM Libraryusers_libraries m WHERE library_id=@libraryId /*active:m*/) AS library_users,
         (SELECT COUNT(DISTINCT volunteer_id) FROM Volunteers_libraries m WHERE library_id=@libraryId /*active:m*/) AS volunteers,
         (SELECT COUNT(DISTINCT person_id) FROM Operators WHERE library_id=@libraryId) AS operators,
-        CASE WHEN EXISTS(SELECT 1 FROM Statuses WHERE LOWER(LTRIM(RTRIM(status_name)))='approved') THEN
+        CASE WHEN EXISTS(SELECT 1 FROM Statuses WHERE status_id=4) THEN
           (SELECT COUNT(*) FROM Services s JOIN Volunteers_libraries v ON v.vlid=s.vlid JOIN Statuses st ON st.status_id=s.status_id
-          WHERE v.library_id=@libraryId /*active:v*/ AND LOWER(LTRIM(RTRIM(st.status_name)))='approved') ELSE NULL END AS approved_services,
-        CASE WHEN EXISTS(SELECT 1 FROM Statuses WHERE LOWER(LTRIM(RTRIM(status_name)))='pending') THEN
+          WHERE v.library_id=@libraryId /*active:v*/ AND s.status_id=4) ELSE NULL END AS approved_services,
+        CASE WHEN EXISTS(SELECT 1 FROM Statuses WHERE status_id=3) THEN
           (SELECT COUNT(*) FROM Services s JOIN Volunteers_libraries v ON v.vlid=s.vlid JOIN Statuses st ON st.status_id=s.status_id
-          WHERE v.library_id=@libraryId /*active:v*/ AND LOWER(LTRIM(RTRIM(st.status_name)))='pending') ELSE NULL END AS pending_services,
+          WHERE v.library_id=@libraryId /*active:v*/ AND s.status_id=3) ELSE NULL END AS pending_services,
         (SELECT COUNT(*) FROM Service_requests r JOIN Services s ON s.service_id=r.service_id JOIN Volunteers_libraries v ON v.vlid=s.vlid
           WHERE v.library_id=@libraryId) AS service_requests;
       SELECT TOP(5) s.service_id,s.service_name,s.created_at,st.status_name FROM Services s

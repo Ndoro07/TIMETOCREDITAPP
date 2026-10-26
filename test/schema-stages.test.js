@@ -75,7 +75,7 @@ test('real repository SQL has active predicates on all member/action surfaces, w
  const f=captureReader('session-mvp-v1');const options={page:1,pageSize:20};
  const volunteer=createVolunteerRepository({query:f.query});for(const resource of ['services','requests','credits'])await volunteer.list(resource,11,null,options);
  for(const call of f.queries){assert.match(call.sql,/m.revoked_at_utc IS NULL/);if(call.sql.includes('can_decide'))assert.match(call.sql,/um.revoked_at_utc IS NULL/);}
- f.queries.length=0;const user=createLibraryUserRepository({query:async(sql,p)=>sql==='SELECT status_id,status_name FROM dbo.Statuses;'?[[{status_id:1,status_name:'Approved'}]]:f.query(sql,p)});
+ f.queries.length=0;const user=createLibraryUserRepository({query:async(sql,p)=>sql==='SELECT status_id,status_name FROM dbo.Statuses;'?[[{status_id:4,status_name:'Approved'}]]:f.query(sql,p)});
  for(const resource of ['services','requests','credits'])await user.list(resource,10,null,options);
  for(const call of f.queries){assert.match(call.sql,/um.revoked_at_utc IS NULL/);if(call.sql.includes('dbo.Services'))assert.match(call.sql,/vl.revoked_at_utc IS NULL/);}
  f.queries.length=0;const librarian=createOperatorRepository({query:f.query});for(const resource of ['members','volunteers','services'])await librarian.list(resource,1,options);
@@ -91,7 +91,7 @@ test('Admin reporting never auto-activates on a trusted session FK or environmen
 });
 test('migration review artifacts match the contract and have no implicit commit, backfill, reference initialization or financial structures',()=>{
  for(const[name,text]of Object.entries(artifacts())){
-  assert.equal(fs.readFileSync(path.join(__dirname,'../migrations/phase7-session-mvp',name),'utf8'),text);
+  assert.equal(require('../scripts/sql-artifact-text').sqlArtifactText(fs.readFileSync(path.join(__dirname,'../migrations/phase7-session-mvp',name),'utf8')),text);
   assert.match(text,/@@TRANCOUNT <> 1/);assert.match(text,/P7_MIGRATION_APPROVAL/);assert.match(text,/APPLOCK_MODE/);
   const statements=text.split('\n').filter(l=>!l.trim().startsWith('--')).join('\n');
   assert(!/\b(?:COMMIT|TRUNCATE|MERGE)\b|INSERT\s+INTO|UPDATE\s+(?:dbo|\[dbo\])|Credit_accounts|Credit_ledger_entries/.test(statements));
