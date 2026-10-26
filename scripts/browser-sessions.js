@@ -35,7 +35,7 @@ const {makeSessionAppFixture}=require('../fixtures/session-app');const {createAp
         await page.locator('#close-dialog').click();
         if(role==='Volunteer'){
           await navigate('Sessions','Schedule Session','schedule-session');assert.match(await page.locator('#content').textContent(),/no session will be saved/i);
-          await page.selectOption('#edit-library_id','1');await page.selectOption('#edit-service_id','1');await page.selectOption('#edit-request_ids',['21','22']);
+          await page.selectOption('#edit-library_id','1');await page.selectOption('#edit-service_id','1');await page.locator('#edit-request_ids input[value="21"]').check();await page.locator('#edit-request_ids input[value="22"]').check();
           await page.fill('#edit-session_title','Browser proposed group');await page.fill('#edit-session_date','2030-01-03');await page.selectOption('#edit-start_slot_id','1');await page.selectOption('#edit-end_slot_id','3');await page.fill('#edit-platform','Example Meetings');await page.fill('#edit-join_link','https://meet.example.org/proposal');
           await page.getByRole('button',{name:'Validate Session Plan',exact:true}).click();await page.locator('.session-plan-result').waitFor();assert.match(await page.locator('.session-plan-result').textContent(),/No session was created/);
           await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:path.join(artifacts,`planner-${viewport.width}.png`),fullPage:true});

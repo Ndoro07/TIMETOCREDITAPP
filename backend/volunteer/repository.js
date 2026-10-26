@@ -2,6 +2,7 @@ const {createAdminRepository,runQuery}=require('../admin/repository');
 const {inspectSchema}=require('../database/schema');
 const {sessionScope}=require('../admin/session-scope');
 const {createSessionRepository}=require('../sessions/repository');
+const {statusSql,requestLabelSql}=require('../auth/statuses');
 const SESSION_REASON='Session scheduling and management are awaiting database integration. Sessions must first be linked to your approved requests and library.';
 const TRANSACTION_REASON='Transaction history is unavailable until transactions can be linked to your Volunteer membership credit account.';
 
@@ -17,9 +18,9 @@ const OWNER_PREDICATE='v.person_id=@personId AND (@libraryId IS NULL OR m.librar
 const SERVICES=`SELECT s.service_id AS id,s.service_name,s.description,s.category_id,c.category_name,s.time_credit,s.created_at,s.note,
   s.status_id,st.status_name,m.library_id,l.library_name,m.membership_no ${SERVICE_JOINS} WHERE ${OWNER_PREDICATE}`;
 // EXISTS avoids multiplying requests when legacy data contains duplicate membership rows.
-const REQUESTS=`SELECT r.request_id AS id,r.service_id,s.service_name,r.request_reason,r.request_date,r.note,r.status_id,st.status_name,
+const REQUESTS=`SELECT r.request_id AS id,r.service_id,s.service_name,r.request_reason,r.request_date,r.note,r.status_id,${requestLabelSql('r')} AS status_name,
   CONCAT(p.first_name,' ',p.last_name) AS requester,m.library_id,l.library_name,
-  CAST(CASE WHEN LOWER(LTRIM(RTRIM(st.status_name)))='pending' AND LOWER(LTRIM(RTRIM(service_status.status_name)))='approved'
+  CAST(CASE WHEN (${statusSql('st','pending')}) AND (${statusSql('service_status','approved')})
     AND (SELECT COUNT(*) FROM dbo.Libraryusers_libraries um WHERE um.luid=r.luid AND um.library_id=m.library_id /*active:um*/)=1
     THEN 1 ELSE 0 END AS bit) AS can_decide
   FROM dbo.Service_requests r JOIN dbo.Services s ON s.service_id=r.service_id
@@ -50,7 +51,7 @@ function createVolunteerRepository({query=runQuery,inspect=inspectSchema}={}) {
     const filters=[`(@search='' OR CHARINDEX(@search,CONCAT(${SEARCH[resource].map((column)=>`COALESCE(${column},'')`).join(",' ',")}))>0)`];
     const parameters={personId,libraryId,search:options.search || '',offset:(options.page-1)*options.pageSize,pageSize:options.pageSize};
     if(options.id){filters.push('id=@id');parameters.id=options.id;}
-    if(options.status){filters.push('LOWER(LTRIM(RTRIM(status_name)))=LOWER(@status)');parameters.status=options.status;}
+    if(options.status){filters.push('status_id=@statusId');parameters.statusId=({pending:3,approved:4,rejected:5,'awaiting response from volunteer':3,'approved, awaiting scheduled session':4})[options.status.toLowerCase()]??0;}
     const cte=`WITH owned AS (${source})`,where=filters.join(' AND ');
     const results=await query(`${cte} SELECT COUNT(*) AS total FROM owned WHERE ${where};
       ${cte} SELECT * FROM owned WHERE ${where} ORDER BY id OFFSET @offset ROWS FETCH NEXT @pageSize ROWS ONLY;`,parameters);
@@ -58,11 +59,11 @@ function createVolunteerRepository({query=runQuery,inspect=inspectSchema}={}) {
   }
   async function dashboard(personId,libraryId) {
     const results=await query(`WITH owned AS (${SERVICES}) SELECT COUNT(*) AS total_services,
-      COALESCE(SUM(CASE WHEN LOWER(LTRIM(RTRIM(status_name)))='pending' THEN 1 ELSE 0 END),0) AS pending_services,
-      COALESCE(SUM(CASE WHEN LOWER(LTRIM(RTRIM(status_name)))='approved' THEN 1 ELSE 0 END),0) AS approved_services,
-      COALESCE(SUM(CASE WHEN LOWER(LTRIM(RTRIM(status_name)))='rejected' THEN 1 ELSE 0 END),0) AS rejected_services FROM owned;
+      COALESCE(SUM(CASE WHEN status_id=3 THEN 1 ELSE 0 END),0) AS pending_services,
+      COALESCE(SUM(CASE WHEN status_id=4 THEN 1 ELSE 0 END),0) AS approved_services,
+      COALESCE(SUM(CASE WHEN status_id=5 THEN 1 ELSE 0 END),0) AS rejected_services FROM owned;
       WITH owned AS (${REQUESTS}) SELECT COUNT(*) AS requests_received,
-        COALESCE(SUM(CASE WHEN LOWER(LTRIM(RTRIM(status_name)))='pending' THEN 1 ELSE 0 END),0) AS pending_requests FROM owned;
+        COALESCE(SUM(CASE WHEN status_id=3 THEN 1 ELSE 0 END),0) AS pending_requests FROM owned;
       SELECT COUNT(DISTINCT m.library_id) AS registered_libraries ${MEMBERSHIP_SCOPE};
       ${CREDITS} ORDER BY m.library_id,m.vlid;
       WITH owned AS (${SERVICES}) SELECT TOP(5) id,service_name,library_name,created_at,status_name FROM owned ORDER BY TRY_CONVERT(datetime2,created_at) DESC,id DESC;`,{personId,libraryId});

@@ -10,7 +10,7 @@ const body={library_id:1,service_id:5,request_ids:[10,11],session_title:'Review'
 const key='13769050-e69b-4b62-bc72-4fd362e7ad86';
 const requests=[10,11].map((request_id,i)=>({request_id,service_id:5,vlid:4,library_id:1,llid:20+i,luid:30+i}));
 function recordsets(){return [contract.columns,contract.indexes,contract.foreignKeys,contract.checks,contract.triggers,[{database_name:'TIMETOCREDITDB',can_view_definition:1}]];}
-function fixture({failAt,eligible=requests,existing=[],overlaps=[],reserved=[],managed=[],statuses=[{status_id:2}],links=[],clock='2026-10-26T00:00:00Z',lossy=false}={}){
+function fixture({failAt,eligible=requests,existing=[],overlaps=[],reserved=[],managed=[],statuses=[{status_id:1,status_name:'Scheduled'}],links=[],clock='2026-10-26T00:00:00Z',lossy=false}={}){
  const calls=[],state={sessions:[],schedules:[],bridges:[],bindings:[]};
  const query=async(text,p={})=>{
   calls.push({text,p});if(failAt&&text.includes(failAt))throw Error('Injected insert failure');
@@ -40,9 +40,9 @@ test('one generated session identity is shared by N bridge/binding inserts; no a
  assert.ok(f.state.bridges.every(x=>x.sessionId===70));assert.ok(f.state.bindings.every(x=>x.sessionId===70));
  assert.match(f.calls.find(x=>x.text.startsWith('INSERT dbo.Online_sessions')).text,/OUTPUT INSERTED.session_id/);
  assert.ok(f.calls.every(x=>!/(UPDATE|DELETE|INSERT).*credit_balance|INSERT.*participation/i.test(x.text)));
- assert.equal(f.state.sessions[0].note,null);assert.equal(f.state.sessions[0].status_id,2);
+ assert.equal(f.state.sessions[0].note,null);assert.equal(f.state.sessions[0].status_id,1);
 });
-for(const [name,options]of Object.entries({revoked:{eligible:requests.slice(1)},duplicateStatus:{statuses:[{status_id:2},{status_id:3}]},existingRequest:{reserved:[{sr_id:99}]},managedOverlap:{managed:[{session_id:9}]},legacyOverlap:{overlaps:[{session_date:'2099-01-01',start_time:'10:30',end_time:'12:00'}]},ambiguousHistory:{overlaps:[{session_date:'01/02/2099',start_time:'10:00',end_time:'11:00'}]},lossyEncoding:{lossy:true},pastStart:{clock:'2099-01-01T09:00:00Z'}})){
+for(const [name,options]of Object.entries({revoked:{eligible:requests.slice(1)},duplicateStatus:{statuses:[{status_id:1,status_name:'Scheduled'},{status_id:99,status_name:'Scheduled'}]},existingRequest:{reserved:[{sr_id:99}]},managedOverlap:{managed:[{session_id:9}]},legacyOverlap:{overlaps:[{session_date:'2099-01-01',start_time:'10:30',end_time:'12:00'}]},ambiguousHistory:{overlaps:[{session_date:'01/02/2099',start_time:'10:00',end_time:'11:00'}]},lossyEncoding:{lossy:true},pastStart:{clock:'2099-01-01T09:00:00Z'}})){
  test('revalidation rejects '+name+' before inserting a session',async()=>{const f=fixture(options);await assert.rejects(scheduleInTransaction(f,context,body,key));assert.equal(f.state.sessions.length,0);});
 }
 test('adjacent legacy intervals can proceed; overlap checks include requester identity across services',async()=>{

@@ -59,7 +59,7 @@ test('modeled concurrent API operations cannot assign requests twice or overlap 
  const f=await setup(t),c=f.client();await c.login('tutor');const responses=await Promise.all([c.request(path,'POST',plan({request_ids:[21]}),{key:randomUUID()}),c.request(path,'POST',plan({request_ids:[22]}),{key:randomUUID()})]);assert.deepEqual(responses.map(r=>r.status).sort(),[201,409]);
 });
 test('changed approval or membership rejects a previously displayed plan',async t=>{
- for(const mutate of [s=>{s.Service_requests.find(r=>r.request_id===21).status_id=70;},s=>{s.Libraryusers_libraries=s.Libraryusers_libraries.filter(m=>m.luid!==16);},s=>{s.Services.find(r=>r.service_id===1).vlid=4;}]){
+ for(const mutate of [s=>{s.Service_requests.find(r=>r.request_id===21).status_id=5;},s=>{s.Libraryusers_libraries=s.Libraryusers_libraries.filter(m=>m.luid!==16);},s=>{s.Services.find(r=>r.service_id===1).vlid=4;}]){
   const f=await setup(t),c=f.client();await c.login('tutor');assert.equal((await c.request('/api/volunteer/session-scheduling')).status,200);mutate(f.store.state);const before=structuredClone(f.store.state);
   assert.equal((await c.request(path,'POST',plan(),{key:randomUUID()})).status,409);assert.deepEqual(f.store.state,before);
  }
@@ -71,7 +71,7 @@ test('application service returns only the committed session projection',async()
 });
 test('different Volunteers cannot schedule overlapping sessions for the same learner in the model',async t=>{
  const f=await setup(t),first=f.client(),second=f.client();await first.login('tutor');await second.login('newvolunteer');
- f.store.state.Service_requests.push({request_id:30,service_id:5,luid:16,status_id:1,request_reason:'Second service'});
+ f.store.state.Service_requests.push({request_id:30,service_id:5,luid:16,status_id:4,request_reason:'Second service'});
  assert.equal((await first.request(path,'POST',plan(),{key:randomUUID()})).status,201);
  const before=structuredClone(f.store.state);
  assert.equal((await second.request(path,'POST',plan({service_id:5,request_ids:[30]}),{key:randomUUID()})).status,409);assert.deepEqual(f.store.state,before);
@@ -84,4 +84,16 @@ test('HTTP rejects mixed-service requests and invalid schedule inputs atomically
 test('closed production capability rejects even a supplied commit adapter without calling it',async()=>{
  let called=false;const service=createSessionCreationService({commit:async()=>{called=true;}});
  assert.equal(service.available,false);await assert.rejects(service.create({personId:11,role:'Volunteer'},plan(),randomUUID()),e=>e.status===405);assert.equal(called,false);
+});
+test('completion and processed status do not authorize automatic or repeated credit posting',async t=>{
+ const f=await setup(t),librarian=f.client(),learner=f.client();await librarian.login('librarian');await learner.login('shared');
+ f.store.state.Statuses.push({status_id:8,status_name:'Credits Processed'});
+ const before=structuredClone(f.store.state);
+ for(const status_id of [6,8]){
+  f.store.state.Online_sessions.find(s=>s.session_id===1).status_id=status_id;
+  assert.equal((await learner.request('/api/library-user/sessions/1/join')).status,409);
+  for(let i=0;i<2;i++)assert.equal((await librarian.request('/api/operator/sessions/1/process-credits','POST',{})).status,405);
+ }
+ for(const table of ['Transactions','Libraryusers_libraries','Volunteers_libraries','Service_requests'])assert.deepEqual(f.store.state[table],before[table]);
+ assert.equal(require('../backend/config/phase7').creditPosting,false);
 });

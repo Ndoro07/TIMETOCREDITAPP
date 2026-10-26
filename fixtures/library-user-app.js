@@ -8,13 +8,13 @@ function makeLibraryUserAppFixture(){
   state.Persons.push({...state.Persons.find((p)=>p.person_id===10),person_id:16,first_name:'Other Reader',username:'other-reader',email:'other-reader@example.invalid'});
   state.Library_users.push({luid:16,person_id:16});state.Libraryusers_libraries.push({llid:4,luid:16,library_id:1,membership_no:'MEM008',credit_balance:6});
   state.Volunteers_libraries.push({vlid:5,volunteer_id:14,library_id:3,membership_no:'MEM009',credit_balance:4});
-  state.Services.push({service_id:8,vlid:5,service_name:'Unregistered library service',description:'Not accessible to shared',category_id:1,time_credit:2,status_id:1,note:'Private Volunteer note'},
-    {service_id:9,vlid:1,service_name:'Digital literacy',description:'Learn safe digital skills',category_id:2,time_credit:2,status_id:1,note:'Internal service note'},
-    {service_id:10,vlid:3,service_name:'Library Two Computing',description:'Computer learning',category_id:2,time_credit:3,status_id:1});
-  state.Service_requests.push({request_id:9,service_id:9,luid:16,request_reason:'Private other-reader reason',status_id:40,note:'Private moderation note'},
-    {request_id:10,service_id:10,luid:13,request_reason:'Private existing-user reason',status_id:1},
-    {request_id:11,service_id:8,luid:10,request_reason:'Unregistered membership request',status_id:40},
-    {request_id:12,service_id:10,luid:10,request_reason:'Rejected previous computing request',request_date:'2026-10-23',status_id:70});
+  state.Services.push({service_id:8,vlid:5,service_name:'Unregistered library service',description:'Not accessible to shared',category_id:1,time_credit:2,status_id:4,note:'Private Volunteer note'},
+    {service_id:9,vlid:1,service_name:'Digital literacy',description:'Learn safe digital skills',category_id:2,time_credit:2,status_id:4,note:'Internal service note'},
+    {service_id:10,vlid:3,service_name:'Library Two Computing',description:'Computer learning',category_id:2,time_credit:3,status_id:4});
+  state.Service_requests.push({request_id:9,service_id:9,luid:16,request_reason:'Private other-reader reason',status_id:3,note:'Private moderation note'},
+    {request_id:10,service_id:10,luid:13,request_reason:'Private existing-user reason',status_id:4},
+    {request_id:11,service_id:8,luid:10,request_reason:'Unregistered membership request',status_id:3},
+    {request_id:12,service_id:10,luid:10,request_reason:'Rejected previous computing request',request_date:'2026-10-23',status_id:5});
   const status=(id)=>store.state.Statuses.find((s)=>s.status_id===id)?.status_name?.trim();
   const memberships=(personId,libraryId)=>store.state.Libraryusers_libraries.filter((m)=>activeMembership(m,store.stage) && store.state.Library_users.some((u)=>u.luid===m.luid && u.person_id===personId) && store.state.Libraries.some((l)=>l.library_id===m.library_id) && (!libraryId || m.library_id===libraryId));
   const credits=(personId,libraryId)=>memberships(personId,libraryId).map((m)=>({id:m.llid,library_id:m.library_id,library_name:store.state.Libraries.find((l)=>l.library_id===m.library_id).library_name,membership_no:m.membership_no,credit_balance:m.credit_balance}));

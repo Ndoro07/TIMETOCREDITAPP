@@ -1,7 +1,7 @@
 const {createAdminRepository,runQuery}=require('../admin/repository');
 const {inspectSchema}=require('../database/schema');
 const {sessionScope}=require('../admin/session-scope');
-const {resolveStatus}=require('../auth/statuses');
+const {resolveStatus,statusSql,requestLabelSql}=require('../auth/statuses');
 const SESSION_REASON='Available sessions are awaiting database integration. Sessions must first be linked to your approved requests and library before meeting links can be shared.';
 const JOINED_REASON='Joined sessions are unavailable until a verified participation model records the sessions you actually joined. An approved request does not prove attendance.';
 const TRANSACTION_REASON='Transaction history is unavailable until transactions identify your exact library membership account and verified debit or credit entries.';
@@ -11,14 +11,13 @@ const MEMBERSHIP_SCOPE=`FROM dbo.Libraryusers_libraries um JOIN dbo.Library_user
 const SERVICE_MEMBERSHIP=`EXISTS(SELECT 1 FROM dbo.Library_users u JOIN dbo.Persons owner ON owner.person_id=u.person_id AND owner.role='Library User'
   JOIN dbo.Libraryusers_libraries um ON um.luid=u.luid WHERE u.person_id=@personId AND um.library_id=vl.library_id /*active:um*/)`;
 const SERVICES=`SELECT s.service_id AS id,s.service_name,s.description,s.category_id,c.category_name,s.time_credit,
-  CONCAT(vp.first_name,' ',vp.last_name) AS volunteer,vl.library_id,l.library_name,st.status_name
+  CONCAT(vp.first_name,' ',vp.last_name) AS volunteer,vl.library_id,l.library_name,s.status_id,st.status_name
   FROM dbo.Services s JOIN dbo.Volunteers_libraries vl ON vl.vlid=s.vlid JOIN dbo.Libraries l ON l.library_id=vl.library_id
   JOIN dbo.Volunteers v ON v.volunteer_id=vl.volunteer_id JOIN dbo.Persons vp ON vp.person_id=v.person_id AND vp.role='Volunteer'
   LEFT JOIN dbo.Service_categories c ON c.category_id=s.category_id JOIN dbo.Statuses st ON st.status_id=s.status_id
-  WHERE s.status_id=@approvedStatusId AND LOWER(LTRIM(RTRIM(st.status_name)))='approved'
-  AND (SELECT COUNT(*) FROM dbo.Statuses current_status WHERE LOWER(LTRIM(RTRIM(current_status.status_name)))='approved')=1
+  WHERE s.status_id=@approvedStatusId AND (${statusSql('st','approved')})
   AND (@libraryId IS NULL OR vl.library_id=@libraryId) /*active:vl*/ AND ${SERVICE_MEMBERSHIP}`;
-const REQUESTS=`SELECT r.request_id AS id,r.service_id,s.service_name,r.request_date,r.request_reason,st.status_name,
+const REQUESTS=`SELECT r.request_id AS id,r.service_id,s.service_name,r.request_date,r.request_reason,r.status_id,${requestLabelSql('r')} AS status_name,
   CONCAT(vp.first_name,' ',vp.last_name) AS volunteer,vl.library_id,l.library_name
   FROM dbo.Service_requests r JOIN dbo.Library_users u ON u.luid=r.luid
   JOIN dbo.Persons owner ON owner.person_id=u.person_id AND owner.role='Library User'
@@ -47,7 +46,7 @@ function createLibraryUserRepository({query=runQuery,inspect=inspectSchema}={}) 
     const parameters={personId,libraryId,search:options.search || '',offset:(options.page-1)*options.pageSize,pageSize:options.pageSize};
     if(resource==='services')Object.assign(parameters,await statusIds(['approved']));
     if(options.id){filters.push('id=@id');parameters.id=options.id;}
-    if(options.status){filters.push('LOWER(LTRIM(RTRIM(status_name)))=LOWER(@status)');parameters.status=options.status;}
+    if(options.status){filters.push('status_id=@statusId');parameters.statusId=({pending:3,approved:4,rejected:5,'awaiting response from volunteer':3,'approved, awaiting scheduled session':4})[options.status.toLowerCase()]??0;}
     if(options.categoryId){filters.push('category_id=@categoryId');parameters.categoryId=options.categoryId;}
     const cte=`WITH scoped AS (${source})`,where=filters.join(' AND ');
     const result=await query(`${cte} SELECT COUNT(*) AS total FROM scoped WHERE ${where};
@@ -58,8 +57,8 @@ function createLibraryUserRepository({query=runQuery,inspect=inspectSchema}={}) 
     const ids=await statusIds(['approved','pending']);
     const result=await query(`WITH scoped AS (${SERVICES}) SELECT COUNT(*) AS available_services FROM scoped;
       WITH scoped AS (${REQUESTS}) SELECT COUNT(*) AS total_requests,
-        COALESCE(SUM(CASE WHEN LOWER(LTRIM(RTRIM(status_name)))='pending' THEN 1 ELSE 0 END),0) AS pending_requests,
-        COALESCE(SUM(CASE WHEN LOWER(LTRIM(RTRIM(status_name)))='approved' THEN 1 ELSE 0 END),0) AS approved_requests FROM scoped;
+        COALESCE(SUM(CASE WHEN status_id=3 THEN 1 ELSE 0 END),0) AS pending_requests,
+        COALESCE(SUM(CASE WHEN status_id=4 THEN 1 ELSE 0 END),0) AS approved_requests FROM scoped;
       SELECT COUNT(DISTINCT um.library_id) AS registered_libraries ${MEMBERSHIP_SCOPE};
       ${CREDITS} ORDER BY um.library_id,um.llid;
       WITH scoped AS (${REQUESTS}) SELECT TOP(5) id,service_name,volunteer,library_name,request_date,status_name FROM scoped

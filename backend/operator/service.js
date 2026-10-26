@@ -26,11 +26,7 @@ function createOperatorService(store = createSqlWriteStore(undefined,{capability
         if (services.length !== 1 || (await tx.select('Volunteers_libraries',{vlid:services[0].vlid,library_id:context.libraryId})).filter((m)=>activeMembership(m,tx.stage)).length !== 1) throw new AccessError('Service not found at your library.',404);
         const statuses = await tx.select('Statuses');
         const targetName = decision === 'approve' ? 'approved' : 'rejected';
-        const resolveStatus = (name) => {
-          const matches = statuses.filter((s) => typeof s.status_name === 'string' && s.status_name.trim().toLowerCase() === name);
-          if (matches.length !== 1) throw new AccessError(`A unique ${name} service status is required. Ask the database owner to review Statuses. Nothing was changed.`,409);
-          return matches[0].status_id;
-        };
+        const resolveStatus=name=>require('../auth/statuses').resolveStatus(statuses,name);
         const pendingId = resolveStatus('pending'), targetId = resolveStatus(targetName);
         if (services[0].status_id !== pendingId) throw new AccessError('Only pending services can be approved or rejected. Refresh to see the latest decision.',409);
         await tx.decideService(serviceId,context.libraryId,pendingId,targetId);

@@ -44,7 +44,7 @@ function createLibraryUserService(store=createSqlWriteStore(undefined,{capabilit
         const requestId=await tx.createServiceRequest(context.personId,serviceId,memberships[0].llid,{
           request_reason:reason,request_date:new Date().toISOString().slice(0,10),pendingStatusId:pendingId,approvedStatusId:approvedId,
         });
-        return {id:requestId,library_id:libraryId,message:'Service requested. Your request is Pending. No time credits were deducted.'};
+        return {id:requestId,library_id:libraryId,message:'Service requested. Your request is Awaiting Response from Volunteer (status 3). No time credits were deducted.'};
       });
     },
   };

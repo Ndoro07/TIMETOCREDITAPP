@@ -20,13 +20,13 @@ function appendSessionLinks(container,row) {
 async function renderSessionPlanner(run) {
   const options=await api('session-scheduling');if(run!==generation)return;
   if(!options.available){content.replaceChildren(info(options.reason));return;}
-  const box=panel('Session scheduling plan');box.append(info(options.reason));content.replaceChildren(box);
+  const box=panel('Create Group Session');box.append(info(options.reason));content.replaceChildren(box);
   if(!options.services.length||options.timeslots.length<2){
     box.append(element('p','No eligible approved requests or usable Timeslots are available in this scope. Existing session assignments are excluded.','empty'));return;
   }
   const fields=[{name:'library_id',label:'Registered Library',numeric:true,choices:identity.libraries.map(l=>({value:l.library_id,label:l.library_name}))},
     {name:'service_id',label:'Approved Service',numeric:true,choices:[]},
-    {name:'request_ids',label:'Approved Requests',numeric:true,multiple:true,choices:[],hint:'Select one or more requests for the same service. Linked requests are not attendance.'},
+    {name:'request_ids',label:'Approved Requests',numeric:true,multiple:true,checkboxGroup:true,hint:'Check one or more requests for the same service and library. Linked requests are not attendance.'},
     {name:'session_title',label:'Session Title',max:150},{name:'session_date',label:'Session Date',type:'date',hint:'South African time (UTC+02:00).'},
     {name:'start_slot_id',label:'Start Time',numeric:true,choices:options.timeslots.map(s=>({value:s.slot_id,label:s.timeslot}))},
     {name:'end_slot_id',label:'End Time',numeric:true,choices:options.timeslots.map(s=>({value:s.slot_id,label:s.timeslot}))},
@@ -56,12 +56,15 @@ async function renderSessionPlanner(run) {
     preview.setAttribute('role','status');preview.append(info(result.message),detailGrid({session_title:result.plan.session_title,session_date:result.plan.session_date,start_time:result.plan.start_time,end_time:result.plan.end_time,linked_requests:result.linked_requests}));box.append(preview);
   },()=>{location.hash='sessions';},{submitLabel:options.writingEnabled===true?'Create Session':'Validate Session Plan'});
   if(run!==generation)return;
-  const library=form.elements.library_id,service=form.elements.service_id,requests=form.elements.request_ids;
+  const library=form.elements.library_id,service=form.elements.service_id,requests=form.querySelector('#edit-request_ids');
   const selection=element('p','0 approved requests selected. One session will link all selected requests.','field-hint');selection.setAttribute('role','status');requests.after(selection);
-  const updateCount=()=>{selection.textContent=`${requests.selectedOptions.length} approved requests selected. One session will link all selected requests.`;};
+  const updateCount=()=>{selection.textContent=`${requests.querySelectorAll('input:checked').length} approved requests selected. One session will link all selected requests.`;};
   requests.addEventListener('change',updateCount);
   function updateRequests(){
-    requests.replaceChildren();for(const r of options.requests.filter(r=>r.service_id===Number(service.value)&&r.library_id===Number(library.value)))requests.add(new Option(`${r.requester} · request ${r.request_id} · ${r.request_reason}`,r.request_id));
+    requests.replaceChildren();for(const r of options.requests.filter(r=>r.service_id===Number(service.value)&&r.library_id===Number(library.value))){
+      const caption=element('label'),check=element('input');check.type='checkbox';check.name='request_ids';check.value=r.request_id;
+      caption.append(check,document.createTextNode(`${r.requester} · request ${r.request_id} · ${r.request_reason}`));requests.append(caption);
+    }
     box.querySelector('.session-plan-result')?.remove();
     updateCount();
   }

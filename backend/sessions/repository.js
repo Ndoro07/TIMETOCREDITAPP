@@ -3,12 +3,13 @@ const {inspectSchema}=require('../database/schema');
 const {detectStage}=require('../database/stages');
 const {AccessError}=require('../auth/authorization');
 const {schedulePlan,timeChoices,meetingLink,joinWindow,civilDate}=require('./validation');
+const {statusSql,sessionLabelSql}=require('../auth/statuses');
 const REQUIRED_STAGE='desktop-bridge-v1';
 const WRITE_REASON='Session creation is unavailable pending approval of database consistency, membership and duplicate-assignment protections. You can validate a scheduling plan; no session will be saved.';
 const READ_REASON='Session views require the reviewed desktop bridge schema and complete metadata visibility.';
 const normalized=alias=>`LOWER(LTRIM(RTRIM(${alias}.status_name)))`;
 const roleCount=person=>`(SELECT COUNT(*) FROM (SELECT person_id FROM dbo.Itadmins UNION ALL SELECT person_id FROM dbo.Operators UNION ALL SELECT person_id FROM dbo.Volunteers UNION ALL SELECT person_id FROM dbo.Library_users) roles WHERE roles.person_id=${person})=1`;
-const APPROVED=`(SELECT COUNT(*) FROM dbo.Statuses approved WHERE ${normalized('approved')}='approved')=1`;
+
 // The same service/request/membership source is used for plans and every session view.
 // Exact current membership is a read authorization fact, never historical attendance evidence.
 const REQUEST_SOURCE=`SELECT r.request_id,r.service_id,r.luid,s.vlid,vl.library_id,l.library_name,s.service_name,
@@ -21,7 +22,7 @@ const REQUEST_SOURCE=`SELECT r.request_id,r.service_id,r.luid,s.vlid,vl.library_
   JOIN dbo.Volunteers v ON v.volunteer_id=vl.volunteer_id JOIN dbo.Persons vp ON vp.person_id=v.person_id AND vp.role='Volunteer'
   JOIN dbo.Library_users u ON u.luid=r.luid JOIN dbo.Persons up ON up.person_id=u.person_id AND up.role='Library User'
   JOIN dbo.Libraryusers_libraries um ON um.luid=r.luid AND um.library_id=vl.library_id
-  WHERE ${normalized('rs')}='approved' AND ${normalized('ss')}='approved' AND ${APPROVED}
+  WHERE ${statusSql('rs','approved')} AND ${statusSql('ss','approved')}
     AND ${roleCount('vp.person_id')} AND ${roleCount('up.person_id')}
     AND (SELECT COUNT(*) FROM dbo.Libraryusers_libraries unique_um WHERE unique_um.luid=r.luid AND unique_um.library_id=vl.library_id /*active:unique_um*/)=1
     AND (SELECT COUNT(*) FROM dbo.Volunteers_libraries unique_vl WHERE unique_vl.volunteer_id=v.volunteer_id AND unique_vl.library_id=vl.library_id /*active:unique_vl*/)=1
@@ -36,8 +37,8 @@ const SESSION_CTE=`WITH approved_requests AS (${REQUEST_SOURCE}),
       AND COUNT(*)=COUNT(DISTINCT request_id)),
   authorized AS (SELECT os.session_id AS id,os.session_title,s.service_name,b.service_id,b.library_id,l.library_name,
       CONCAT(vp.first_name,' ',vp.last_name) AS volunteer,os.session_date,os.start_time,os.end_time,os.platform,
-      os.note,st.status_name,b.linked_requests,os.join_link,
-      (SELECT COUNT(*) FROM dbo.Statuses unique_status WHERE ${normalized('unique_status')}=${normalized('st')}) AS status_matches
+      os.note,os.status_id,${sessionLabelSql('os')} AS status_name,b.linked_requests,os.join_link,
+      CASE WHEN (${statusSql('st','scheduled')}) OR (${statusSql('st','live')}) THEN 1 ELSE 0 END AS status_matches
     FROM dbo.Online_sessions os JOIN bindings b ON b.session_id=os.session_id
     JOIN dbo.Services s ON s.service_id=b.service_id JOIN dbo.Libraries l ON l.library_id=b.library_id
     JOIN dbo.Persons vp ON vp.person_id=b.volunteer_person_id LEFT JOIN dbo.Statuses st ON st.status_id=os.status_id
@@ -73,7 +74,7 @@ function createSessionRepository({query=runQuery,inspect=inspectSchema,now=()=>n
       ${SESSION_CTE} SELECT * FROM authorized WHERE ${where} ORDER BY id DESC OFFSET @offset ROWS FETCH NEXT @pageSize ROWS ONLY;`,parameters);
     const rows=result[1].map(({join_link,status_matches,...row})=>{
       const isOwner=context.role==='Volunteer',isLearner=context.role==='Library User';
-      const active=status_matches===1&&['scheduled','live'].includes(row.status_name?.trim().toLowerCase());
+      const active=status_matches===1&&[1,2].includes(row.status_id)&&['scheduled','live'].includes(row.status_name?.trim().toLowerCase());
       const safe=meetingLink(join_link),canJoin=isLearner&&active&&joinWindow(row,now())&&!!safe;
       return {...row,join_available:canJoin,
         ...((isOwner&&safe||canJoin)?{meeting_link:safe}:{}),
