@@ -1,5 +1,7 @@
 # Automatic session creation: disabled review implementation
 
+> Historical bridge-based guidance. For the current Session_participants database, see [the participant adaptation guide](PHASE7_SESSION_PARTICIPANTS.md). Do not apply these former migration/deployment steps to the new database.
+
 Prepared 26 October 2026. This branch is based on `phase-7-milestone-2` at `c0e2f4b7e453af5c787ea1e0d76ae166825b389d` (PR #11 Git head), above main `27ca1ae`. GitHub API access initially failed, then succeeded after api.github.com was added to the environment network configuration. PR #11 is confirmed draft against main, with one commit and 32 changed files; no reviews or comments were present at inspection. The existing PR is not merged or modified.
 
 ## Recovery and delivery status

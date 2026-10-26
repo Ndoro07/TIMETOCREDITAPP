@@ -1,6 +1,7 @@
 // Fake driver only. This file does not load a native SQL driver or open a database.
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {createSqlSessionAdapter,definitionHash,candidateDefinition,SECURE_BOUNDARY_QUERY,PROCEDURE}=require('../backend/sessions/sql-adapter');
+const {assertCandidate}=require('../backend/sessions/schema-contract');
 const {contract}=require('../backend/sessions/proposed-contract');const {SCHEMA_QUERY}=require('../backend/database/schema');
 const {plan}=require('../fixtures/session-app');const {REQUEST_SOURCE}=require('../backend/sessions/repository');
 const approval={approved:true,definitionSha256:definitionHash(candidateDefinition())},key='13769050-e69b-4b62-bc72-4fd362e7ad86',context={role:'Volunteer',personId:11,libraryId:1};
@@ -8,7 +9,7 @@ function fake({mutateBoundary,metadataDrift=false,lock=-0,failExecute=false,fail
  const events=[],inputs={};let executed=0;
  const boundary=[[
   {definition:candidateDefinition(),can_execute:1,is_owner:0,is_sysadmin:0,database_control:0,schema_alter:0,procedure_alter:0,procedure_control:0,database_impersonate:0,dbo_impersonate:0}
- ],[{name:'@person_id',type_name:'int',max_length:4,is_output:false},{name:'@operation_key',type_name:'uniqueidentifier',max_length:16,is_output:false},{name:'@payload',type_name:'nvarchar',max_length:-1,is_output:false}],['Online_sessions','Sessions_meetings','Session_schedules','Session_request_bindings'].map(table_name=>({table_name,can_insert:0,can_update:0,can_delete:0}))];
+ ],[{name:'@person_id',type_name:'int',max_length:4,is_output:false},{name:'@operation_key',type_name:'uniqueidentifier',max_length:16,is_output:false},{name:'@payload',type_name:'nvarchar',max_length:-1,is_output:false}],['Online_sessions','Session_participants','Session_schedules','Session_request_bindings'].map(table_name=>({table_name,can_insert:0,can_update:0,can_delete:0}))];
  mutateBoundary?.(boundary);
  class Transaction{on(_event,cb){this.rollbackEvent=cb;}async begin(level){events.push(['begin',level]);}async commit(){events.push(['commit']);if(failCommit)throw Error('Uncertain commit');}async rollback(){events.push(['rollback']);this.rollbackEvent();}}
  class Request{input(name,type,value){inputs[name]={type,value};return this;}
@@ -23,7 +24,7 @@ function fake({mutateBoundary,metadataDrift=false,lock=-0,failExecute=false,fail
   async execute(name){executed++;assert.equal(name,PROCEDURE);events.push(['execute',name]);if(failExecute)throw Object.assign(Error('SQL conflict'),{number:2627});return {recordsets:[[{created:true,replayed:false,session_id:42,status_id:1,session_title:'Group',linked_requests:invalidResult?1:2}]]};}
  }
  const connect=async work=>work({}, {Transaction,Request,Int:'int',UniqueIdentifier:'uuid',NVarChar:n=>'nvarchar('+n+')',MAX:'MAX',ISOLATION_LEVEL:{SERIALIZABLE:4}});
- return {adapter:createSqlSessionAdapter({connect,capabilities:{sessions:true},boundaryApproval:approval}),events,inputs,executed:()=>executed};
+ return {adapter:createSqlSessionAdapter({connect,capabilities:{sessions:true},boundaryApproval:approval,targetContract:{fixture_only:false},verifyTarget:sets=>assertCandidate(sets,contract)}),events,inputs,executed:()=>executed};
 }
 test('native adapter stays closed before opening a connection unless both approvals exist',async()=>{
  for(const options of [{},{capabilities:{sessions:true}},{boundaryApproval:approval}]){
@@ -44,6 +45,6 @@ for(const [name,options]of [
 ])test('adapter rejects '+name+' before procedure execution',async()=>{const f=fake(options);await assert.rejects(f.adapter.commit(context,plan(),key));assert.equal(f.executed(),0);assert.deepEqual(f.events.at(-1),['rollback']);});
 for(const [name,options]of [['constraint failure',{failExecute:true}],['invalid result',{invalidResult:true}],['commit uncertainty',{failCommit:true}]])test('adapter rolls back and exposes no success after '+name,async()=>{const f=fake(options);await assert.rejects(f.adapter.commit(context,plan(),key));assert.deepEqual(f.events.at(-1),['rollback']);});
 test('procedure review artifact reuses exact eligibility SQL and contains one session insert, no credit writes or internal commit',()=>{
- const sql=candidateDefinition();assert.ok(sql.includes(REQUEST_SOURCE));assert.equal((sql.match(/INSERT dbo.Online_sessions\(/g)||[]).length,1);assert.equal((sql.match(/INSERT dbo.Sessions_meetings\(/g)||[]).length,1);assert.match(sql,/OUTPUT INSERTED.session_id/);assert.match(sql,/IF @existing_owner<>@person_id OR @existing_hash<>@hash/);assert.doesNotMatch(sql,/\bCOMMIT\b|UPDATE\s+dbo|INSERT\s+dbo\.(Transactions|Session_participations)/i);
+ const sql=candidateDefinition();assert.ok(sql.includes(REQUEST_SOURCE));assert.equal((sql.match(/INSERT dbo.Online_sessions\(/g)||[]).length,1);assert.equal((sql.match(/INSERT dbo.Session_participants\(/g)||[]).length,1);assert.match(sql,/OUTPUT INSERTED.session_id/);assert.match(sql,/IF @existing_owner<>@person_id OR @existing_hash<>@hash/);assert.doesNotMatch(sql,/\bCOMMIT\b|UPDATE\s+dbo|INSERT\s+dbo\.(Transactions|Session_participations)/i);
  assert.equal(definitionHash(sql),definitionHash(sql.replace(/\n/g,'\r\n')));
 });

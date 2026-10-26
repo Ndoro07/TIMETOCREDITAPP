@@ -35,12 +35,12 @@ test('session summaries count the same verified records as each role list',async
   }
 });
 const corruptions={
- 'NULL request':s=>s.Sessions_meetings[0].request_id=null,
- 'NULL service':s=>s.Sessions_meetings[0].service_id=null,
- 'mismatched request/service':s=>s.Sessions_meetings[0].service_id=9,
- 'duplicate request bridge':s=>s.Sessions_meetings.push({...s.Sessions_meetings[0],sr_id:100}),
- 'different service, same library':s=>s.Sessions_meetings.push({sr_id:100,request_id:9,service_id:9,session_id:1}),
- 'different library binding':s=>s.Sessions_meetings.push({sr_id:100,request_id:5,service_id:4,session_id:1}),
+ 'NULL request':s=>s.Session_participants[0].request_id=null,
+ 'missing request service':s=>s.Service_requests.find(r=>r.request_id===1).service_id=null,
+ 'changed request service':s=>s.Service_requests.find(r=>r.request_id===1).service_id=9,
+ 'duplicate request bridge':s=>s.Session_participants.push({...s.Session_participants[0],participant_id:100}),
+ 'different service, same library':s=>s.Session_participants.push({participant_id:100,request_id:9,session_id:1}),
+ 'different library binding':s=>s.Session_participants.push({participant_id:100,request_id:5,session_id:1}),
  'pending request':s=>s.Service_requests.find(r=>r.request_id===20).status_id=3,
  'rejected request':s=>s.Service_requests.find(r=>r.request_id===20).status_id=5,
  'unapproved service':s=>s.Services.find(r=>r.service_id===1).status_id=3,
@@ -86,7 +86,7 @@ test('schema guard revalidates stage inside the same read transaction and closes
     const f=makeSessionAppFixture();f.observed.beforeSchemaRead=()=>{
       if(recognized)f.observed.report=stageReport('baseline-v1');else f.observed.report.columns[0].max_length++;
     };
-    await assert.rejects(list(f,'Admin',5,1),e=>e.status===(recognized?409:503));
+    await assert.rejects(list(f,'Admin',5,1),e=>e.status===503);
     assert.equal(f.observed.events.at(-1),'rollback');assert.equal(f.observed.calls.length,0);
   }
 });

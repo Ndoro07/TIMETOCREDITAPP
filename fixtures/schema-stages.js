@@ -1,6 +1,6 @@
-const {stages}=require('../backend/database/stages');
+const {stageContract}=require('../backend/database/stages');
 function stageReport(stage='baseline-v1'){
- const report=structuredClone(stages.find((s)=>s.stage===stage));
+ const report=structuredClone(stageContract(stage));
  report.context={database_name:'TIMETOCREDITDB',can_view_definition:1};
  report.columns=report.columns.map((c)=>({...c,collation_name:['varchar','nvarchar'].includes(c.type_name)?'SQL_Latin1_General_CP1_CI_AS':null}));
  return report;

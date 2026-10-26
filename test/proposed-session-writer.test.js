@@ -26,7 +26,7 @@ function fixture({failAt,eligible=requests,existing=[],overlaps=[],reserved=[],m
   if(text.startsWith('SELECT CONVERT(nvarchar(max)'))return [[{roundtrip:lossy?'?':p.value,bytes:Buffer.byteLength(p.value)}]];
   if(text.startsWith('INSERT dbo.Online_sessions')){state.sessions.push({session_id:70,...p});return [[{session_id:70}]];}
   if(text.startsWith('INSERT dbo.Session_schedules')){state.schedules.push(p);return [];}
-  if(text.startsWith('INSERT dbo.Sessions_meetings')){const sr_id=80+state.bridges.length;state.bridges.push({sr_id,...p});return [[{sr_id}]];}
+  if(text.startsWith('INSERT dbo.Session_participants')){const participant_id=80+state.bridges.length;state.bridges.push({participant_id,...p});return [[{participant_id}]];}
   if(text.startsWith('INSERT dbo.Session_request_bindings')){state.bindings.push(p);return [];}
   if(text.startsWith('SELECT * FROM dbo.Online_sessions'))return [[state.sessions[0]||{session_id:70}]];
   throw Error('Unexpected SQL: '+text);
@@ -42,7 +42,7 @@ test('one generated session identity is shared by N bridge/binding inserts; no a
  assert.ok(f.calls.every(x=>!/(UPDATE|DELETE|INSERT).*credit_balance|INSERT.*participation/i.test(x.text)));
  assert.equal(f.state.sessions[0].note,null);assert.equal(f.state.sessions[0].status_id,1);
 });
-for(const [name,options]of Object.entries({revoked:{eligible:requests.slice(1)},duplicateStatus:{statuses:[{status_id:1,status_name:'Scheduled'},{status_id:99,status_name:'Scheduled'}]},existingRequest:{reserved:[{sr_id:99}]},managedOverlap:{managed:[{session_id:9}]},legacyOverlap:{overlaps:[{session_date:'2099-01-01',start_time:'10:30',end_time:'12:00'}]},ambiguousHistory:{overlaps:[{session_date:'01/02/2099',start_time:'10:00',end_time:'11:00'}]},lossyEncoding:{lossy:true},pastStart:{clock:'2099-01-01T09:00:00Z'}})){
+for(const [name,options]of Object.entries({revoked:{eligible:requests.slice(1)},duplicateStatus:{statuses:[{status_id:1,status_name:'Scheduled'},{status_id:99,status_name:'Scheduled'}]},existingRequest:{reserved:[{participant_id:99}]},managedOverlap:{managed:[{session_id:9}]},legacyOverlap:{overlaps:[{session_date:'2099-01-01',start_time:'10:30',end_time:'12:00'}]},ambiguousHistory:{overlaps:[{session_date:'01/02/2099',start_time:'10:00',end_time:'11:00'}]},lossyEncoding:{lossy:true},pastStart:{clock:'2099-01-01T09:00:00Z'}})){
  test('revalidation rejects '+name+' before inserting a session',async()=>{const f=fixture(options);await assert.rejects(scheduleInTransaction(f,context,body,key));assert.equal(f.state.sessions.length,0);});
 }
 test('adjacent legacy intervals can proceed; overlap checks include requester identity across services',async()=>{
@@ -58,7 +58,7 @@ test('canonical retries sort request selection but bind owner and payload',()=>{
 });
 test('same key and payload replay the existing identity without writes after session start',async()=>{
  const initial=fixture();await scheduleInTransaction(initial,context,body,key);
- const links=requests.map((r,i)=>({...r,session_id:70,sr_id:80+i,bridge_request_id:r.request_id,bridge_service_id:5,bridge_session_id:70}));
+ const links=requests.map((r,i)=>({...r,session_id:70,participant_id:80+i,participant_request_id:r.request_id,participant_session_id:70}));
  const existing=[{session_id:70,created_by_person_id:3,payload_hash:Buffer.from(initial.state.schedules[0].hash,'hex')}];
  const retry=fixture({existing,links,clock:'2100-01-01T00:00:00Z'});const result=await scheduleInTransaction(retry,context,body,key);
  assert.equal(result.replayed,true);assert.equal(result.session.session_id,70);assert.equal(retry.state.sessions.length,0);
@@ -66,16 +66,17 @@ test('same key and payload replay the existing identity without writes after ses
  await assert.rejects(scheduleInTransaction(fixture({existing,links}),context,{...body,session_title:'Changed'},key));
 });
 test('proposal is not an admitted production schema; exact rehearsal guard rejects metadata drift',()=>{
- assertCandidate(recordsets());assert.throws(()=>detectStage(recordsets()));
- for(const key of [0,1,2,3,4]){const changed=structuredClone(recordsets());if(changed[key].length)changed[key].pop();else changed[key].push({trigger_name:'unexpected'});assert.throws(()=>assertCandidate(changed));}
- const disabled=structuredClone(recordsets());disabled[2][0].is_disabled=true;assert.throws(()=>assertCandidate(disabled));
+ assertCandidate(recordsets(),contract);assert.throws(()=>detectStage(recordsets()));
+ for(const key of [0,1,2,3,4]){const changed=structuredClone(recordsets());if(changed[key].length)changed[key].pop();else changed[key].push({trigger_name:'unexpected'});assert.throws(()=>assertCandidate(changed,contract));}
+ const disabled=structuredClone(recordsets());disabled[2][0].is_disabled=true;assert.throws(()=>assertCandidate(disabled,contract));
 });
 test('review SQL is reproducible, additive and refuses destructive down when evidence exists',()=>{
- for(const [name,value]of Object.entries(artifacts()))assert.equal(require('../scripts/sql-artifact-text').sqlArtifactText(fs.readFileSync(path.join(__dirname,'../migrations/phase7-session-writer',name),'utf8')),value);
+ for(const [name,value]of Object.entries(artifacts()))assert.equal(require('../scripts/sql-artifact-text').sqlArtifactText(fs.readFileSync(path.join(__dirname,'../migrations/phase7-session-participants',name),'utf8')),value);
  const up=artifacts()['001-up.sql'],down=artifacts()['001-down-empty-only.sql'];
  assert.equal((up.match(/CREATE TABLE/g)||[]).length,2);assert.doesNotMatch(up,/ALTER TABLE.*(?:DROP|ALTER COLUMN)|INSERT INTO|COMMIT|UPDATE dbo/);
  assert.match(up,/released_at_utc\] IS NULL/);assert.match(up,/release_reason\] IS NOT NULL/);assert.match(down,/IF EXISTS/);assert.doesNotMatch(down,/DELETE|TRUNCATE|REVOKE/);
- assert.equal(source.columns.length,90);
+ assert.equal(source.columns.length,93); // Includes six verified backup columns; no original column is removed by the expansion.
+ for(const column of source.columns)assert.ok(contract.columns.some(c=>c.table_name===column.table_name&&c.column_name===column.column_name));
 });
 // Simulates the native driver's transaction lifecycle; these are not native SQL tests.
 function nativeFixture(failAt){
@@ -85,9 +86,9 @@ function nativeFixture(failAt){
  const pool={request:()=>({query:async()=>({recordset:[{server_name:'P7TEST\\SESSIONCOPY',database_name:'TIMETOCREDITDB',copy_marker:'desktop-session-writer-disposable-v1'}]})})};
  return {...f,connect:async work=>work(pool,{Transaction,Request,Int:'int',NVarChar:()=>'',MAX:'max',ISOLATION_LEVEL:{SERIALIZABLE:'SERIALIZABLE'}}),outcome:()=>({committed,rolledBack,begun})};
 }
-for(const failAt of ['INSERT dbo.Online_sessions','INSERT dbo.Session_schedules','INSERT dbo.Sessions_meetings','INSERT dbo.Session_request_bindings','SELECT * FROM dbo.Online_sessions','COMMIT'])test('caller transaction rolls everything back on '+failAt,async()=>{
+for(const failAt of ['INSERT dbo.Online_sessions','INSERT dbo.Session_schedules','INSERT dbo.Session_participants','INSERT dbo.Session_request_bindings','SELECT * FROM dbo.Online_sessions','COMMIT'])test('caller transaction rolls everything back on '+failAt,async()=>{
  const previous=[process.env.PHASE7_WRITER_COPY_TESTS,process.env.PHASE7_COPY_SERVER];process.env.PHASE7_WRITER_COPY_TESTS=CONFIRM;process.env.PHASE7_COPY_SERVER='P7TEST\\SESSIONCOPY';
- try{const f=nativeFixture(failAt);await assert.rejects(inCopyTransaction(()=>scheduleInTransaction(f,context,body,key),{connect:f.connect,commit:true}));assert.deepEqual(f.outcome(),{committed:0,rolledBack:1,begun:'SERIALIZABLE'});assert.ok(Object.values(f.state).every(x=>x.length===0));}
+ try{const f=nativeFixture(failAt);await assert.rejects(inCopyTransaction(()=>scheduleInTransaction(f,context,body,key),{connect:f.connect,commit:true,targetContract:contract}),/Injected/);assert.deepEqual(f.outcome(),{committed:0,rolledBack:1,begun:'SERIALIZABLE'});assert.ok(Object.values(f.state).every(x=>x.length===0));}
  finally{for(const [i,name]of ['PHASE7_WRITER_COPY_TESTS','PHASE7_COPY_SERVER'].entries()){if(previous[i]===undefined)delete process.env[name];else process.env[name]=previous[i];}}
 });
 // A serialized in-memory model checks operation semantics only, never SQL lock behavior.
@@ -95,7 +96,7 @@ function concurrentModel(){
  const f=fixture();let tail=Promise.resolve();
  const query=async(text,p)=>{
   if(text.startsWith('SELECT * FROM dbo.Session_schedules'))return [f.state.schedules.filter(s=>s.key===p.key).map(s=>({session_id:s.sessionId,created_by_person_id:s.personId,payload_hash:Buffer.from(s.hash,'hex')}))];
-  if(text.includes('FULL JOIN'))return [f.state.bindings.map(b=>({request_id:b.requestId,llid:b.llid,luid:b.luid,library_id:b.libraryId,service_id:b.serviceId,bridge_request_id:b.requestId,bridge_service_id:b.serviceId,bridge_session_id:b.sessionId}))];
+  if(text.includes('FULL JOIN'))return [f.state.bindings.map(b=>({request_id:b.requestId,llid:b.llid,luid:b.luid,library_id:b.libraryId,service_id:b.serviceId,participant_request_id:b.requestId,participant_session_id:b.sessionId}))];
   if(text.startsWith('SELECT TOP(1) sm.'))return [f.state.bridges.filter(b=>JSON.parse(p.ids).includes(b.requestId))];
   if(text.startsWith('SELECT TOP(1) ss.'))return [f.state.schedules];
   return f.query(text,p);

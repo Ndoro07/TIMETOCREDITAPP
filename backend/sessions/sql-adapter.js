@@ -22,7 +22,7 @@ const SECURE_BOUNDARY_QUERY=`SELECT OBJECT_DEFINITION(OBJECT_ID(N'dbo.Create_gro
  SELECT p.name,t.name AS type_name,p.max_length,p.is_output FROM sys.parameters p JOIN sys.types t ON t.user_type_id=p.user_type_id WHERE p.object_id=OBJECT_ID(N'dbo.Create_group_online_session',N'P') ORDER BY p.parameter_id;
  SELECT t.name AS table_name,HAS_PERMS_BY_NAME(N'dbo.'+t.name,N'OBJECT',N'INSERT') AS can_insert,
  HAS_PERMS_BY_NAME(N'dbo.'+t.name,N'OBJECT',N'UPDATE') AS can_update,HAS_PERMS_BY_NAME(N'dbo.'+t.name,N'OBJECT',N'DELETE') AS can_delete
- FROM sys.tables t WHERE SCHEMA_NAME(t.schema_id)=N'dbo' AND t.name IN (N'Online_sessions',N'Sessions_meetings',N'Session_schedules',N'Session_request_bindings');`;
+ FROM sys.tables t WHERE SCHEMA_NAME(t.schema_id)=N'dbo' AND t.name IN (N'Online_sessions',N'Session_participants',N'Session_schedules',N'Session_request_bindings');`;
 function assertBoundary(sets,approved){
  const [modules,parameters,permissions]=sets,object=modules?.[0];
  if(modules?.length!==1||typeof object.definition!=='string'||object.can_execute!==1||object.is_owner!==0||object.is_sysadmin!==0
@@ -30,11 +30,11 @@ function assertBoundary(sets,approved){
   ||definitionHash(object.definition)!==approved.definitionSha256||approved.definitionSha256!==definitionHash(candidateDefinition()))throw new AccessError('The approved execute-only scheduling boundary is unavailable.',503);
  const expected=[['@person_id','int',4],['@operation_key','uniqueidentifier',16],['@payload','nvarchar',-1]];
  if(parameters?.length!==expected.length||expected.some((e,i)=>parameters[i].name!==e[0]||parameters[i].type_name!==e[1]||parameters[i].max_length!==e[2]||parameters[i].is_output!==false))throw new AccessError('Scheduling parameters require security review.',503);
- const tables=['Online_sessions','Sessions_meetings','Session_schedules','Session_request_bindings'];
+ const tables=['Online_sessions','Session_participants','Session_schedules','Session_request_bindings'];
  if(permissions?.length!==4||tables.some(name=>permissions.filter(p=>p.table_name===name&&p.can_insert===0&&p.can_update===0&&p.can_delete===0).length!==1))throw new AccessError('Direct scheduling writes must remain denied.',503);
 }
-function createSqlSessionAdapter({connect=withConnection,capabilities=phase7,boundaryApproval=approval}={}){
- const available=capabilities.sessions===true&&boundaryApproval.approved===true&&/^[a-f0-9]{64}$/.test(boundaryApproval.definitionSha256||'');
+function createSqlSessionAdapter({connect=withConnection,capabilities=phase7,boundaryApproval=approval,targetContract=null,verifyTarget=assertCandidate}={}){
+ const available=targetContract!==null&&targetContract.fixture_only!==true&&capabilities.sessions===true&&boundaryApproval.approved===true&&/^[a-f0-9]{64}$/.test(boundaryApproval.definitionSha256||'');
  return Object.freeze({available,
   async commit(context,body,key){
    if(!available)throw new AccessError('Session creation remains disabled pending database compatibility and security approval.',405);
@@ -47,7 +47,7 @@ function createSqlSessionAdapter({connect=withConnection,capabilities=phase7,bou
     try{
      const [lock]=await query(`DECLARE @result int;EXEC @result=sys.sp_getapplock @Resource=N'TIMETOCREDITAPP:admin-writes',@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=10000;SELECT @result AS result;`);
      if(lock[0].result<0)throw new AccessError('Scheduling is busy. Retry the unchanged operation.',409);
-     assertCandidate(await query(SCHEMA_QUERY));
+     verifyTarget(await query(SCHEMA_QUERY),targetContract);
      assertBoundary(await query(SECURE_BOUNDARY_QUERY),boundaryApproval);
      const [statuses]=await query('SELECT status_id,status_name FROM dbo.Statuses WITH (UPDLOCK,HOLDLOCK);');
      resolveStatus(statuses,'approved');resolveStatus(statuses,'scheduled');

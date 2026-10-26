@@ -4,9 +4,9 @@ const {detectStage}=require('../database/stages');
 const {AccessError}=require('../auth/authorization');
 const {schedulePlan,timeChoices,meetingLink,joinWindow,civilDate}=require('./validation');
 const {statusSql,sessionLabelSql}=require('../auth/statuses');
-const REQUIRED_STAGE='desktop-bridge-v1';
+const REQUIRED_STAGE='desktop-participants-v1';
 const WRITE_REASON='Session creation is unavailable pending approval of database consistency, membership and duplicate-assignment protections. You can validate a scheduling plan; no session will be saved.';
-const READ_REASON='Session views require the reviewed desktop bridge schema and complete metadata visibility.';
+const READ_REASON='Session views require the reviewed Session_participants schema and complete metadata visibility.';
 const normalized=alias=>`LOWER(LTRIM(RTRIM(${alias}.status_name)))`;
 const roleCount=person=>`(SELECT COUNT(*) FROM (SELECT person_id FROM dbo.Itadmins UNION ALL SELECT person_id FROM dbo.Operators UNION ALL SELECT person_id FROM dbo.Volunteers UNION ALL SELECT person_id FROM dbo.Library_users) roles WHERE roles.person_id=${person})=1`;
 
@@ -28,8 +28,8 @@ const REQUEST_SOURCE=`SELECT r.request_id,r.service_id,r.luid,s.vlid,vl.library_
     AND (SELECT COUNT(*) FROM dbo.Volunteers_libraries unique_vl WHERE unique_vl.volunteer_id=v.volunteer_id AND unique_vl.library_id=vl.library_id /*active:unique_vl*/)=1
     /*active:vl*/ /*active:um*/`;
 const SESSION_CTE=`WITH approved_requests AS (${REQUEST_SOURCE}),
-  valid_links AS (SELECT sm.sr_id,sm.session_id,ar.* FROM dbo.Sessions_meetings sm
-    JOIN approved_requests ar ON ar.request_id=sm.request_id AND ar.service_id=sm.service_id),
+  valid_links AS (SELECT sm.PARTICIPANT_ID AS participant_id,sm.SESSION_ID AS session_id,ar.* FROM dbo.Session_participants sm
+    JOIN approved_requests ar ON ar.request_id=sm.REQUEST_ID),
   bindings AS (SELECT session_id,MIN(service_id) AS service_id,MIN(vlid) AS vlid,MIN(library_id) AS library_id,
     MIN(volunteer_person_id) AS volunteer_person_id,COUNT(*) AS linked_requests
     FROM valid_links GROUP BY session_id
@@ -42,20 +42,20 @@ const SESSION_CTE=`WITH approved_requests AS (${REQUEST_SOURCE}),
     FROM dbo.Online_sessions os JOIN bindings b ON b.session_id=os.session_id
     JOIN dbo.Services s ON s.service_id=b.service_id JOIN dbo.Libraries l ON l.library_id=b.library_id
     JOIN dbo.Persons vp ON vp.person_id=b.volunteer_person_id LEFT JOIN dbo.Statuses st ON st.status_id=os.status_id
-    WHERE NOT EXISTS(SELECT 1 FROM dbo.Sessions_meetings dirty WHERE dirty.session_id=os.session_id
-      AND NOT EXISTS(SELECT 1 FROM valid_links good WHERE good.sr_id=dirty.sr_id))
+    WHERE NOT EXISTS(SELECT 1 FROM dbo.Session_participants dirty WHERE dirty.SESSION_ID=os.session_id
+      AND NOT EXISTS(SELECT 1 FROM valid_links good WHERE good.participant_id=dirty.PARTICIPANT_ID))
     AND (@libraryId IS NULL OR b.library_id=@libraryId)
     AND EXISTS(SELECT 1 FROM dbo.Persons actor WHERE actor.person_id=@personId AND actor.role=@role AND ${roleCount('actor.person_id')}
       AND ((@role='Admin' AND EXISTS(SELECT 1 FROM dbo.Itadmins a WHERE a.person_id=actor.person_id AND a.library_id=b.library_id))
         OR (@role='Operator' AND EXISTS(SELECT 1 FROM dbo.Operators o WHERE o.person_id=actor.person_id AND o.library_id=b.library_id))
         OR (@role='Volunteer' AND b.volunteer_person_id=actor.person_id)
         OR (@role='Library User' AND EXISTS(SELECT 1 FROM valid_links mine WHERE mine.session_id=os.session_id AND mine.user_person_id=actor.person_id)))))`;
-function createSessionRepository({query=runQuery,inspect=inspectSchema,now=()=>new Date()}={}) {
+function createSessionRepository({query=runQuery,inspect=inspectSchema,now=()=>new Date(),verifySchema=detectStage}={}) {
   // Session-wide anti-joins must see stable bindings, including against non-app writers.
   // Range/read locks hold metadata, eligibility checks and returned rows in one transaction.
   const read=(sql,parameters)=>query(sql,parameters,{requiredStage:REQUIRED_STAGE,serializable:true});
   async function availability() {
-    try {return detectStage(await inspect())===REQUIRED_STAGE?{available:true}:{available:false,reason:READ_REASON};}
+    try {return verifySchema(await inspect())===REQUIRED_STAGE?{available:true}:{available:false,reason:READ_REASON};}
     catch {return {available:false,reason:READ_REASON};}
   }
   async function list(context,options={page:1,pageSize:20}) {
@@ -88,7 +88,7 @@ function createSessionRepository({query=runQuery,inspect=inspectSchema,now=()=>n
     if(context.role!=='Volunteer')throw new AccessError('Only Volunteers can validate scheduling plans.');
     const result=await read(`WITH candidates AS (${REQUEST_SOURCE})
       SELECT * FROM candidates c WHERE c.volunteer_person_id=@personId AND (@libraryId IS NULL OR c.library_id=@libraryId)
-        AND NOT EXISTS(SELECT 1 FROM dbo.Sessions_meetings existing WHERE existing.request_id=c.request_id)
+        AND NOT EXISTS(SELECT 1 FROM dbo.Session_participants existing WHERE existing.REQUEST_ID=c.request_id)
       ORDER BY service_id,request_id;
       SELECT slot_id,timeslot FROM dbo.Timeslots ORDER BY slot_id;`,{personId:context.personId,libraryId:context.libraryId??null});
     // Only services with eligible requests appear; no unrelated user information is returned.

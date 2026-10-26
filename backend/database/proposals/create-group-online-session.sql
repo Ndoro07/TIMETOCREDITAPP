@@ -95,26 +95,26 @@ BEGIN
  IF @session_id IS NOT NULL
  BEGIN
   IF @existing_owner<>@person_id OR @existing_hash<>@hash THROW 51001,'Operation key conflicts with another payload.',1;
-  IF (SELECT COUNT(*) FROM dbo.Sessions_meetings WHERE session_id=@session_id)<>(SELECT COUNT(*) FROM #selected)
+  IF (SELECT COUNT(*) FROM dbo.Session_participants WHERE SESSION_ID=@session_id)<>(SELECT COUNT(*) FROM #selected)
    OR (SELECT COUNT(*) FROM dbo.Session_request_bindings WHERE session_id=@session_id)<>(SELECT COUNT(*) FROM #selected)
-   OR EXISTS(SELECT 1 FROM #selected x WHERE NOT EXISTS(SELECT 1 FROM dbo.Session_request_bindings b JOIN dbo.Sessions_meetings sm ON sm.sr_id=b.sr_id
+   OR EXISTS(SELECT 1 FROM #selected x WHERE NOT EXISTS(SELECT 1 FROM dbo.Session_request_bindings b JOIN dbo.Session_participants sm ON sm.PARTICIPANT_ID=b.participant_id
     JOIN #eligible e ON e.request_id=b.request_id AND e.llid=b.llid AND e.luid=b.luid
     WHERE b.session_id=@session_id AND b.request_id=x.request_id AND b.service_id=@service AND b.library_id=@library
-     AND sm.session_id=@session_id AND sm.request_id=b.request_id AND sm.service_id=@service))
+     AND sm.SESSION_ID=@session_id AND sm.REQUEST_ID=b.request_id ))
    THROW 51001,'Existing session bindings require review.',1;
   SELECT CAST(0 AS bit) AS created,CAST(1 AS bit) AS replayed,(SELECT COUNT(*) FROM #selected) AS linked_requests,os.* FROM dbo.Online_sessions os WHERE os.session_id=@session_id;
   RETURN;
  END;
  IF @starts<=TODATETIMEOFFSET(SYSUTCDATETIME(),'+00:00') THROW 51001,'Session must start in the future.',1;
- IF EXISTS(SELECT 1 FROM dbo.Sessions_meetings sm JOIN #selected s ON s.request_id=sm.request_id)
+ IF EXISTS(SELECT 1 FROM dbo.Session_participants sm JOIN #selected s ON s.request_id=sm.REQUEST_ID)
   OR EXISTS(SELECT 1 FROM dbo.Session_request_bindings b JOIN #selected s ON s.request_id=b.request_id)
   THROW 51001,'A selected request is already assigned.',1;
  -- Legacy history reserves known actors too; ambiguous legacy times fail closed.
- SELECT os.* INTO #history FROM dbo.Online_sessions os WHERE EXISTS(SELECT 1 FROM dbo.Sessions_meetings sm
-  LEFT JOIN dbo.Service_requests r ON r.request_id=sm.request_id LEFT JOIN dbo.Services bs ON bs.service_id=sm.service_id LEFT JOIN dbo.Services rs ON rs.service_id=r.service_id
-  LEFT JOIN dbo.Volunteers_libraries bv ON bv.vlid=bs.vlid LEFT JOIN dbo.Volunteers_libraries rv ON rv.vlid=rs.vlid
-  LEFT JOIN dbo.Volunteers bo ON bo.volunteer_id=bv.volunteer_id LEFT JOIN dbo.Volunteers ro ON ro.volunteer_id=rv.volunteer_id
-  WHERE sm.session_id=os.session_id AND (bo.person_id=@person_id OR ro.person_id=@person_id OR r.luid IN(SELECT luid FROM #eligible e JOIN #selected s ON s.request_id=e.request_id)));
+ SELECT os.* INTO #history FROM dbo.Online_sessions os WHERE EXISTS(SELECT 1 FROM dbo.Session_participants sm
+  LEFT JOIN dbo.Service_requests r ON r.request_id=sm.REQUEST_ID LEFT JOIN dbo.Services rs ON rs.service_id=r.service_id
+  LEFT JOIN dbo.Volunteers_libraries rv ON rv.vlid=rs.vlid
+  LEFT JOIN dbo.Volunteers ro ON ro.volunteer_id=rv.volunteer_id
+  WHERE sm.SESSION_ID=os.session_id AND (ro.person_id=@person_id OR r.luid IN(SELECT luid FROM #eligible e JOIN #selected s ON s.request_id=e.request_id)));
  IF EXISTS(SELECT 1 FROM #history WHERE LEN(session_date)<>10 OR TRY_CONVERT(date,session_date,23) IS NULL OR CONVERT(char(10),TRY_CONVERT(date,session_date,23),23)<>session_date
   OR DATALENGTH(start_time)>15 OR DATALENGTH(end_time)>15 OR CHARINDEX(':',start_time)=0 OR CHARINDEX(':',end_time)=0
   OR start_time COLLATE Latin1_General_100_BIN2 LIKE '%[^0-9: AMPamp]%' OR end_time COLLATE Latin1_General_100_BIN2 LIKE '%[^0-9: AMPamp]%'
@@ -136,12 +136,12 @@ BEGIN
  SELECT @session_id=session_id FROM @identity;
  INSERT dbo.Session_schedules(session_id,service_id,vlid,library_id,created_by_person_id,operation_key,payload_hash,starts_at,ends_at,lifecycle,created_at_utc)
  VALUES(@session_id,@service,@vlid,@library,@person_id,@operation_key,@hash,@starts,@ends,'Scheduled',SYSUTCDATETIME());
- DECLARE @links TABLE(sr_id int NOT NULL,request_id int NOT NULL);
- INSERT dbo.Sessions_meetings(request_id,service_id,session_id,status_id,note)
- OUTPUT INSERTED.sr_id,INSERTED.request_id INTO @links
- SELECT request_id,@service,@session_id,NULL,NULL FROM #selected;
- INSERT dbo.Session_request_bindings(sr_id,session_id,request_id,service_id,luid,llid,library_id,released_at_utc,released_by_person_id,release_reason)
- SELECT sm.sr_id,@session_id,e.request_id,@service,e.luid,e.llid,@library,NULL,NULL,NULL FROM @links sm JOIN #eligible e ON e.request_id=sm.request_id;
+ DECLARE @links TABLE(PARTICIPANT_ID int NOT NULL,REQUEST_ID int NOT NULL);
+ INSERT dbo.Session_participants(REQUEST_ID,SESSION_ID)
+ OUTPUT INSERTED.PARTICIPANT_ID,INSERTED.REQUEST_ID INTO @links
+ SELECT request_id,@session_id FROM #selected;
+ INSERT dbo.Session_request_bindings(participant_id,session_id,request_id,service_id,luid,llid,library_id,released_at_utc,released_by_person_id,release_reason)
+ SELECT sm.PARTICIPANT_ID,@session_id,e.request_id,@service,e.luid,e.llid,@library,NULL,NULL,NULL FROM @links sm JOIN #eligible e ON e.request_id=sm.REQUEST_ID;
  DECLARE @bound_count int=@@ROWCOUNT;
  IF (SELECT COUNT(*) FROM @links)<>(SELECT COUNT(*) FROM #selected) OR @bound_count<>(SELECT COUNT(*) FROM #selected)
   THROW 51000,'Incomplete request linking.',1;

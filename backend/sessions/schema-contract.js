@@ -1,8 +1,9 @@
 // Candidate schema checker shared by guarded execution and disposable rehearsal.
 const {fromRecordsets}=require('../database/stages');
 const {expressionHash}=require('../database/sql-expression');
-const {contract}=require('./proposed-contract');
-function assertCandidate(recordsets){
+const approvedContract=null; // No fresh reviewed metadata exists for the new structure.
+function assertCandidate(recordsets,contract=approvedContract){
+ if(!contract)throw Error('A fresh reviewed participant schema contract is required.');
  const definitions=report=>({...report,
   indexes:report.indexes.map(({filter_definition,...row})=>({...row,filter_hash:row.has_filter?expressionHash(filter_definition):null})),
   checks:report.checks.map(({definition,...row})=>({...row,definition_hash:expressionHash(definition,{temporalProposal:true})})),

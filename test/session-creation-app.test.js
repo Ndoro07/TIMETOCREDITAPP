@@ -24,7 +24,7 @@ test('HTTP multi-request creation commits one session; owner and selected learne
  assert.equal((await(await c.request('/api/volunteer/session-scheduling')).json()).writingEnabled,true);
  const response=await c.request(path,'POST',plan(),{key});assert.equal(response.status,201);const created=await response.json(),id=created.session.session_id;
  assert.equal(created.linked_requests,2);assert.equal(created.saved,true);assert.equal(f.store.state.Online_sessions.length,before.Online_sessions.length+1);
- assert.deepEqual(f.store.state.Sessions_meetings.filter(r=>r.session_id===id).map(r=>r.request_id),[21,22]);
+ assert.deepEqual(f.store.state.Session_participants.filter(r=>r.session_id===id).map(r=>r.request_id),[21,22]);
  const retry=await c.request(path,'POST',plan({request_ids:[22,21]}),{key});assert.equal(retry.status,200);assert.equal((await retry.json()).session.session_id,id);
  assert.deepEqual((await(await c.request('/api/volunteer/session-scheduling?libraryId=1')).json()).requests,[]);
  assert.equal((await c.request(path,'POST',plan({session_title:'Changed'}),{key})).status,409);
@@ -45,7 +45,7 @@ test('identity, role, CSRF, body/library and operation-key guards fail before co
  for(const [url,body,options,status]of [[path,plan(),{key:randomUUID(),csrf:'invalid'},403],[path,plan({library_id:3}),{key:randomUUID()},403],[path+'?libraryId=2',plan(),{key:randomUUID()},403],[path,plan(),{},400],[path,plan(),{key:'bad'},400],[path,plan({volunteer_id:11}),{key:randomUUID()},400],[path+'?unsafe=1',plan(),{key:randomUUID()},400]])assert.equal((await c.request(url,'POST',body,options)).status,status);
  assert.equal(f.creation.commits,0);
 });
-for(const failAt of ['INSERT dbo.Online_sessions','INSERT dbo.Session_schedules','INSERT dbo.Sessions_meetings','INSERT dbo.Session_request_bindings','commit'])test('HTTP failure rolls back and same-key retry succeeds after '+failAt,async t=>{
+for(const failAt of ['INSERT dbo.Online_sessions','INSERT dbo.Session_schedules','INSERT dbo.Session_participants','INSERT dbo.Session_request_bindings','commit'])test('HTTP failure rolls back and same-key retry succeeds after '+failAt,async t=>{
  const f=await setup(t),c=f.client();await c.login('tutor');const before=structuredClone(f.store.state),key=randomUUID();f.creation.failAt=failAt;
  assert.equal((await c.request(path,'POST',plan(),{key})).status,503);assert.deepEqual(f.store.state,before);assert.equal(f.creation.events.at(-1),'rollback');
  f.creation.failAt=null;assert.equal((await c.request(path,'POST',plan(),{key})).status,201);assert.equal(f.store.state.Online_sessions.length,before.Online_sessions.length+1);
