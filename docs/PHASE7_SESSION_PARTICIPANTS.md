@@ -59,3 +59,7 @@ Review still required: complete catalog metadata (including backup indexes/FKs/t
 The procedure proposal remains uninstalled and unapproved. It explicitly writes Scheduled=1 and N/A rather than trusting defaults. Confirm SQL Server compilation, OUTPUT identities, rollback/races/retries and execute-only privilege behavior on a separately authorized disposable copy before deployment. Verify module definition/signature/hash, ownership chain, EXECUTE grants and effective direct-DML/DDL/impersonation denial under the real application identity. No new live migration can be approved from this partial metadata alone; both sketch scripts still throw before DDL, and production capability and approval descriptors remain closed.
 
 Follow-up validation: default and historical-desktop configurations each passed **430 tests, zero failures, 13 native tests skipped**. The desktop/mobile group creation, uncertain-response retry, one-session/two-participant and shared My Sessions browser flow passed. Syntax, both artifact consistency checks and whitespace checks passed. No live/native database work or activation occurred.
+
+## Integration into main
+
+See [the PR #16 integration report](PR16_MAIN_INTEGRATION.md) for reconciliation against main `0bf4988`, the identifier casing correction, complete isolated/browser results and unchanged activation blockers. The PR targets main while remaining draft and unmerged; this does not admit the live schema or activate writes.

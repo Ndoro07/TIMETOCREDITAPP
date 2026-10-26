@@ -42,7 +42,7 @@ const SESSION_CTE=`WITH approved_requests AS (${REQUEST_SOURCE}),
     FROM dbo.Online_sessions os JOIN bindings b ON b.session_id=os.session_id
     JOIN dbo.Services s ON s.service_id=b.service_id JOIN dbo.Libraries l ON l.library_id=b.library_id
     JOIN dbo.Persons vp ON vp.person_id=b.volunteer_person_id LEFT JOIN dbo.Statuses st ON st.status_id=os.status_id
-    WHERE NOT EXISTS(SELECT 1 FROM dbo.Session_participants dirty WHERE dirty.session_id=os.session_id
+    WHERE NOT EXISTS(SELECT 1 FROM dbo.Session_participants dirty WHERE dirty.SESSION_ID=os.session_id
       AND NOT EXISTS(SELECT 1 FROM valid_links good WHERE good.participant_id=dirty.PARTICIPANT_ID))
     AND (@libraryId IS NULL OR b.library_id=@libraryId)
     AND EXISTS(SELECT 1 FROM dbo.Persons actor WHERE actor.person_id=@personId AND actor.role=@role AND ${roleCount('actor.person_id')}
@@ -88,7 +88,7 @@ function createSessionRepository({query=runQuery,inspect=inspectSchema,now=()=>n
     if(context.role!=='Volunteer')throw new AccessError('Only Volunteers can validate scheduling plans.');
     const result=await read(`WITH candidates AS (${REQUEST_SOURCE})
       SELECT * FROM candidates c WHERE c.volunteer_person_id=@personId AND (@libraryId IS NULL OR c.library_id=@libraryId)
-        AND NOT EXISTS(SELECT 1 FROM dbo.Session_participants existing WHERE existing.request_id=c.request_id)
+        AND NOT EXISTS(SELECT 1 FROM dbo.Session_participants existing WHERE existing.REQUEST_ID=c.request_id)
       ORDER BY service_id,request_id;
       SELECT slot_id,timeslot FROM dbo.Timeslots ORDER BY slot_id;`,{personId:context.personId,libraryId:context.libraryId??null});
     // Only services with eligible requests appear; no unrelated user information is returned.

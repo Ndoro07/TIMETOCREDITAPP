@@ -50,8 +50,8 @@ async function seed(tx){
 test('native writer identity, two links, durable replay and conflicting retry; down refuses evidence',{skip:!enabled,timeout:180000},()=>inCopyTransaction(async(tx,sql,transaction)=>{
  await expansion(tx,sql,transaction);const {context,body}=await seed(tx),key='13769050-e69b-4b62-bc72-4fd362e7ad86';
  const created=await scheduleInTransaction(tx,context,body,key);assert.equal(created.created,true);
- const [links]=await tx.query('SELECT * FROM dbo.Session_participants WHERE session_id=@id;',{id:created.session.session_id});assert.equal(links.length,2);
- assert.deepEqual(links.map(l=>l.REQUEST_ID??l.request_id).sort((a,b)=>a-b),[...body.request_ids].sort((a,b)=>a-b));
+ const [links]=await tx.query('SELECT * FROM dbo.Session_participants WHERE SESSION_ID=@id;',{id:created.session.session_id});assert.equal(links.length,2);
+ assert.deepEqual(links.map(l=>l.REQUEST_ID).sort((a,b)=>a-b),[...body.request_ids].sort((a,b)=>a-b));
  const replay=await scheduleInTransaction(tx,context,body,key);assert.equal(replay.replayed,true);assert.equal(replay.session.session_id,created.session.session_id);
  await assert.rejects(scheduleInTransaction(tx,context,{...body,session_title:'Changed'},key),e=>e.status===409);
  await assert.rejects(scheduleInTransaction(tx,context,body,'23769050-e69b-4b62-bc72-4fd362e7ad86'),e=>e.status===409);

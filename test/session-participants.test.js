@@ -5,6 +5,19 @@ const {detectStage,verifyParticipantFixture}=require('../backend/database/stages
 const {assertCandidate}=require('../backend/sessions/schema-contract');const {createSqlSessionAdapter,definitionHash,candidateDefinition}=require('../backend/sessions/sql-adapter');
 const {sessionScope}=require('../backend/admin/session-scope');const {artifacts}=require('../scripts/prepare-session-writer');
 const list=(f,role,personId,id=1)=>f.sessionRepository.list({role,personId,libraryId:1},{id,page:1,pageSize:20});
+test('session reads use the verified participant column casing without relying on catalog collation',async()=>{
+ const f=makeSessionAppFixture();
+ await list(f,'Library User',10);
+ await f.sessionRepository.planningOptions({role:'Volunteer',personId:11,libraryId:1});
+ const columns=new Set(['PARTICIPANT_ID','SESSION_ID','REQUEST_ID']);
+ const aliases=new Set();
+ // SQLite is case-insensitive for identifiers; check the actual emitted SQL too.
+ for(const {sql}of f.observed.calls)for(const [,alias]of sql.matchAll(/(?:FROM|JOIN) dbo\.Session_participants (\w+)/g)){
+  aliases.add(alias);
+  for(const [,column]of sql.matchAll(new RegExp('\\b'+alias+'\\.(\\w+)','g')))assert.ok(columns.has(column),alias+'.'+column);
+ }
+ assert.deepEqual([...aliases].sort(),['dirty','existing','sm']);
+});
 test('current session code uses only the participant/request relationship and never the backup',()=>{
  const files=['backend/sessions/repository.js','backend/sessions/proposed-writer.js','backend/sessions/proposed-contract.js','backend/sessions/sql-adapter.js','backend/database/proposals/create-group-online-session.sql','fixtures/session-app.js','fixtures/session-creation-app.js'];
  for(const file of files){const text=fs.readFileSync(path.join(__dirname,'..',file),'utf8');assert.doesNotMatch(text,/Sessions_meetings|Sessions_meetings_backup|\bos\.request_id\b|\bsm\.service_id\b/i,file);}
