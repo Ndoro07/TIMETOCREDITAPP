@@ -1,0 +1,246 @@
+{
+  "database": "TIMETOCREDITDB",
+  "provenance": "User-supplied verified live definitions, 27 October 2026; no live connection made",
+  "review_status": "verified-partial-not-production-approved",
+  "complete": false,
+  "absent_tables": [
+    "Sessions_meetings"
+  ],
+  "tables": {
+    "Online_sessions": {
+      "columns": [
+        {
+          "column_name": "session_id",
+          "type_name": "int",
+          "is_nullable": false,
+          "is_identity": true
+        },
+        {
+          "column_name": "session_date",
+          "type_name": "varchar",
+          "is_nullable": true,
+          "is_identity": false,
+          "max_length": 20
+        },
+        {
+          "column_name": "start_time",
+          "type_name": "varchar",
+          "is_nullable": true,
+          "is_identity": false,
+          "max_length": 15
+        },
+        {
+          "column_name": "end_time",
+          "type_name": "varchar",
+          "is_nullable": true,
+          "is_identity": false,
+          "max_length": 15
+        },
+        {
+          "column_name": "platform",
+          "type_name": "varchar",
+          "is_nullable": true,
+          "is_identity": false,
+          "max_length": 200
+        },
+        {
+          "column_name": "join_link",
+          "type_name": "varchar",
+          "is_nullable": true,
+          "is_identity": false,
+          "max_length": 1050
+        },
+        {
+          "column_name": "session_title",
+          "type_name": "varchar",
+          "is_nullable": true,
+          "is_identity": false,
+          "max_length": 150
+        },
+        {
+          "column_name": "note",
+          "type_name": "varchar",
+          "is_nullable": true,
+          "is_identity": false,
+          "max_length": 300,
+          "default_value": "N/A"
+        },
+        {
+          "column_name": "status_id",
+          "type_name": "int",
+          "is_nullable": true,
+          "is_identity": false,
+          "default_value": 1
+        }
+      ]
+    },
+    "Service_requests": {
+      "columns": [
+        {
+          "column_name": "request_id",
+          "type_name": "int",
+          "is_nullable": false,
+          "is_identity": true
+        },
+        {
+          "column_name": "service_id",
+          "type_name": "int",
+          "is_nullable": true,
+          "is_identity": false
+        },
+        {
+          "column_name": "luid",
+          "type_name": "int",
+          "is_nullable": true,
+          "is_identity": false
+        },
+        {
+          "column_name": "request_reason",
+          "type_name": "varchar",
+          "is_nullable": true,
+          "is_identity": false,
+          "max_length": 155
+        },
+        {
+          "column_name": "request_date",
+          "type_name": "varchar",
+          "is_nullable": true,
+          "is_identity": false,
+          "max_length": 15
+        },
+        {
+          "column_name": "status_id",
+          "type_name": "int",
+          "is_nullable": true,
+          "is_identity": false
+        },
+        {
+          "column_name": "note",
+          "type_name": "varchar",
+          "is_nullable": true,
+          "is_identity": false,
+          "max_length": 200,
+          "default_value": "N/A"
+        }
+      ]
+    },
+    "Session_participants": {
+      "columns": [
+        {
+          "column_name": "PARTICIPANT_ID",
+          "type_name": "int",
+          "is_nullable": false,
+          "is_identity": true,
+          "identity_seed": 1,
+          "identity_increment": 1
+        },
+        {
+          "column_name": "SESSION_ID",
+          "type_name": "int",
+          "is_nullable": false,
+          "is_identity": false
+        },
+        {
+          "column_name": "REQUEST_ID",
+          "type_name": "int",
+          "is_nullable": false,
+          "is_identity": false
+        }
+      ],
+      "primary_key": {
+        "name": "PK__Session___AD7E5E38D5C095B0",
+        "columns": [
+          "PARTICIPANT_ID"
+        ]
+      },
+      "unique_constraints": [
+        {
+          "name": "UQ_Session_Request",
+          "columns": [
+            "SESSION_ID",
+            "REQUEST_ID"
+          ]
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "FK_Participants_Request",
+          "columns": [
+            "REQUEST_ID"
+          ],
+          "target_table": "Service_requests",
+          "target_columns": [
+            "request_id"
+          ]
+        },
+        {
+          "name": "FK_Participants_Session",
+          "columns": [
+            "SESSION_ID"
+          ],
+          "target_table": "Online_sessions",
+          "target_columns": [
+            "session_id"
+          ]
+        }
+      ]
+    },
+    "Sessions_meetings_backup": {
+      "columns": [
+        {
+          "column_name": "sr_id",
+          "type_name": "int",
+          "is_nullable": false,
+          "is_identity": true
+        },
+        {
+          "column_name": "request_id",
+          "type_name": "int",
+          "is_nullable": true,
+          "is_identity": false
+        },
+        {
+          "column_name": "service_id",
+          "type_name": "int",
+          "is_nullable": true,
+          "is_identity": false
+        },
+        {
+          "column_name": "session_id",
+          "type_name": "int",
+          "is_nullable": true,
+          "is_identity": false
+        },
+        {
+          "column_name": "status_id",
+          "type_name": "int",
+          "is_nullable": true,
+          "is_identity": false
+        },
+        {
+          "column_name": "note",
+          "type_name": "varchar",
+          "is_nullable": true,
+          "is_identity": false,
+          "max_length": 200
+        }
+      ]
+    }
+  },
+  "remaining_unverified": [
+    "Full schema including Services, memberships, Timeslots, status and identity dependencies",
+    "Schema names and varchar/database collations",
+    "Default constraint names and exact SQL expressions; defaults not explicitly supplied",
+    "Identity seed/increment except Session_participants.PARTICIPANT_ID",
+    "Index clustering, sort order, included columns, filters, disabled/hypothetical state and any additional indexes",
+    "FK schema, actions, trust/disabled state; checks, triggers and backup dependencies",
+    "Complete catalog confirms duplicate FK/unique constraint removals; removed names unspecified",
+    "Existing Session_schedules/Session_request_bindings and durable operation/reservation constraints",
+    "Procedure definition, signature, hash, transaction behavior and effective execution/direct-DML permissions"
+  ],
+  "reported_changes": [
+    "Duplicate participant foreign keys and unique constraint removed; removed object names not supplied",
+    "Online_sessions.status_id default changed to 1",
+    "Sessions_meetings dropped; Sessions_meetings_backup retained"
+  ]
+}

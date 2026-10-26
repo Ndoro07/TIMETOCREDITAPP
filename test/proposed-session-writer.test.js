@@ -75,7 +75,8 @@ test('review SQL is reproducible, additive and refuses destructive down when evi
  const up=artifacts()['001-up.sql'],down=artifacts()['001-down-empty-only.sql'];
  assert.equal((up.match(/CREATE TABLE/g)||[]).length,2);assert.doesNotMatch(up,/ALTER TABLE.*(?:DROP|ALTER COLUMN)|INSERT INTO|COMMIT|UPDATE dbo/);
  assert.match(up,/released_at_utc\] IS NULL/);assert.match(up,/release_reason\] IS NOT NULL/);assert.match(down,/IF EXISTS/);assert.doesNotMatch(down,/DELETE|TRUNCATE|REVOKE/);
- assert.equal(source.columns.length,87);
+ assert.equal(source.columns.length,93); // Includes six verified backup columns; no original column is removed by the expansion.
+ for(const column of source.columns)assert.ok(contract.columns.some(c=>c.table_name===column.table_name&&c.column_name===column.column_name));
 });
 // Simulates the native driver's transaction lifecycle; these are not native SQL tests.
 function nativeFixture(failAt){

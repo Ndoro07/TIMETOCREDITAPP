@@ -10,7 +10,7 @@ test('current session code uses only the participant/request relationship and ne
  for(const file of files){const text=fs.readFileSync(path.join(__dirname,'..',file),'utf8');assert.doesNotMatch(text,/Sessions_meetings|Sessions_meetings_backup|\bos\.request_id\b|\bsm\.service_id\b/i,file);}
  assert.match(SESSION_CTE,/FROM dbo.Session_participants sm/);assert.match(SESSION_CTE,/ar.request_id=sm.REQUEST_ID/);assert.match(REQUEST_SOURCE,/JOIN dbo.Services s ON s.service_id=r.service_id/);
  const procedure=candidateDefinition();assert.match(procedure,/INSERT dbo.Session_participants\(REQUEST_ID,SESSION_ID\)/);assert.match(procedure,/OUTPUT INSERTED.PARTICIPANT_ID,INSERTED.REQUEST_ID/);
- assert.doesNotMatch(Object.values(artifacts()).join('\n'),/Sessions_meetings|CREATE TABLE \[dbo\]\.\[Session_participants\]|DROP TABLE \[dbo\]\.\[Session_participants\]/);
+ assert.doesNotMatch(Object.entries(artifacts()).filter(([name])=>name.endsWith('.sql')).map(([,text])=>text).join('\n'),/Sessions_meetings|CREATE TABLE \[dbo\]\.\[Session_participants\]|DROP TABLE \[dbo\]\.\[Session_participants\]/);
  assert.match(artifacts()['001-up.sql'],/Not deployable: no reviewed participant metadata/);
 });
 test('fixture participant rows contain exactly the three declared relationship fields',()=>{
@@ -37,4 +37,32 @@ test('synthetic participant metadata is never production-admitted or a writer ap
 });
 test('metadata-only path discovery follows Online_sessions to participant/request/service, not a copied service column',()=>{
  const result=sessionScope(stageReport('desktop-participants-v1'));assert.equal(result.available,true);assert.deepEqual(result.path,['Online_sessions','Session_participants','Service_requests','Services']);assert.match(result.from,/\[REQUEST_ID\]/);assert.doesNotMatch(result.from,/Sessions_meetings/);
+});
+
+test('verified partial definitions retain exact columns, defaults and participant keys without production approval',()=>{
+ const verified=require('../backend/database/contracts/participants-verified-partial.json');
+ assert.equal(verified.complete,false);assert.equal(source.fixture_only,true);assert.equal(contract.fixture_only,true);
+ for(const [table_name,table]of Object.entries(verified.tables)){
+  const actual=source.columns.filter(c=>c.table_name===table_name);
+  assert.deepEqual(actual.map(c=>c.column_name),table.columns.map(c=>c.column_name));
+  for(const fact of table.columns){const row=actual.find(c=>c.column_name===fact.column_name);
+   for(const key of ['type_name','max_length','is_nullable','is_identity'])if(Object.hasOwn(fact,key))assert.equal(row[key],fact[key],table_name+'.'+fact.column_name+'.'+key);
+   if(Object.hasOwn(fact,'default_value'))assert.equal(row.has_default,1);
+  }
+ }
+ assert.equal(verified.tables.Online_sessions.columns.find(c=>c.column_name==='status_id').default_value,1);
+ for(const table of ['Online_sessions','Service_requests'])assert.equal(verified.tables[table].columns.find(c=>c.column_name==='note').default_value,'N/A');
+ const participant=verified.tables.Session_participants;
+ assert.deepEqual(participant.columns[0],{column_name:'PARTICIPANT_ID',type_name:'int',is_nullable:false,is_identity:true,identity_seed:1,identity_increment:1});
+ const indexes=source.indexes.filter(i=>i.table_name==='Session_participants');
+ assert.deepEqual(indexes.filter(i=>i.is_primary_key).map(i=>[i.index_name,i.column_name]),[['PK__Session___AD7E5E38D5C095B0','PARTICIPANT_ID']]);
+ assert.deepEqual(indexes.filter(i=>i.is_unique_constraint).map(i=>[i.index_name,i.column_name,i.key_ordinal]),[['UQ_Session_Request','SESSION_ID',1],['UQ_Session_Request','REQUEST_ID',2]]);
+ assert.deepEqual(source.foreignKeys.filter(f=>f.source_table==='Session_participants').map(f=>[f.constraint_name,f.source_column,f.target_table,f.target_column]).sort(),[
+  ['FK_Participants_Request','REQUEST_ID','Service_requests','request_id'],['FK_Participants_Session','SESSION_ID','Online_sessions','session_id']]);
+ assert.ok(!source.columns.some(c=>c.table_name==='Sessions_meetings'));
+ assert.equal(source.columns.filter(c=>c.table_name==='Sessions_meetings_backup').length,6);
+ // The exact fixture matcher still rejects missing/extra keys: no permissive subset admission.
+ for(const mutate of [r=>{r.indexes=r.indexes.filter(i=>i.index_name!=='UQ_Session_Request');},r=>{r.foreignKeys.push({...r.foreignKeys.find(f=>f.source_table==='Session_participants'),constraint_name:'duplicate_fk'});},r=>{r.columns.find(c=>c.table_name==='Session_participants').is_identity=false;}]){
+  const report=stageReport('desktop-participants-v1');mutate(report);assert.throws(()=>verifyParticipantFixture(report));
+ }
 });
