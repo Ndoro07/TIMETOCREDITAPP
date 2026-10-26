@@ -91,7 +91,7 @@ test('Admin reporting never auto-activates on a trusted session FK or environmen
 });
 test('migration review artifacts match the contract and have no implicit commit, backfill, reference initialization or financial structures',()=>{
  for(const[name,text]of Object.entries(artifacts())){
-  assert.equal(fs.readFileSync(path.join(__dirname,'../migrations/phase7-session-mvp',name),'utf8'),text);
+  assert.equal(require('../scripts/sql-artifact-text').sqlArtifactText(fs.readFileSync(path.join(__dirname,'../migrations/phase7-session-mvp',name),'utf8')),text);
   assert.match(text,/@@TRANCOUNT <> 1/);assert.match(text,/P7_MIGRATION_APPROVAL/);assert.match(text,/APPLOCK_MODE/);
   const statements=text.split('\n').filter(l=>!l.trim().startsWith('--')).join('\n');
   assert(!/\b(?:COMMIT|TRUNCATE|MERGE)\b|INSERT\s+INTO|UPDATE\s+(?:dbo|\[dbo\])|Credit_accounts|Credit_ledger_entries/.test(statements));

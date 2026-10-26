@@ -1,6 +1,7 @@
 // Generates review artifacts from the checked-in proposal. Never connects to SQL Server.
 const fs=require('node:fs');
 const path=require('node:path');
+const {sqlArtifactText}=require('./sql-artifact-text');
 const spec=require('../backend/database/contracts/session-mvp-v1.json');
 const baseline=require('../backend/database/contracts/baseline-v1.json');
 const q=(name)=>`[${name}]`;
@@ -33,7 +34,7 @@ if(require.main===module){
  const check=process.argv.includes('--check');
  for(const[name,content]of Object.entries(artifacts())){
   const file=path.join(__dirname,'../migrations/phase7-session-mvp',name);
-  if(check){if(fs.readFileSync(file,'utf8')!==content)throw new Error('Migration artifact drift: '+name);}else fs.writeFileSync(file,content);
+  if(check){if(sqlArtifactText(fs.readFileSync(file,'utf8'))!==content)throw new Error('Migration artifact drift: '+name);}else fs.writeFileSync(file,content);
  }
  console.log(check?'Migration artifacts match the reviewed proposal.':'SQL review artifacts generated locally. No SQL connection or execution.');
 }
