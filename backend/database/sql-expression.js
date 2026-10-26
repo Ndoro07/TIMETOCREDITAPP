@@ -2,7 +2,7 @@ const { createHash } = require('node:crypto');
 
 // Restricted SQL expression parser for reviewed CHECK/filter metadata, not arbitrary SQL.
 // SQL Server can add parentheses/brackets and expand IN; preserve precedence/strings.
-function expressionHash(sql) {
+function expressionHash(sql, {temporalProposal = false} = {}) {
   if (typeof sql !== 'string' || !sql.trim()) throw new Error('Missing constraint definition');
   const tokens = sql.match(/N?'(?:''|[^'])*'|\[(?:\]\]|[^\]])+\]|<>|>=|<=|[=><(),]|\b\d+\b|[A-Za-z_][A-Za-z_0-9]*/g) || [];
   if (tokens.join('').replace(/\s/g,'') !== sql.replace(/\s/g,'')) throw new Error('Unsupported SQL definition');
@@ -19,6 +19,16 @@ function expressionHash(sql) {
     const identifier = token.replace(/^\[|\]$/g,'').toLowerCase();
     if (!/^[a-z_][a-z_0-9]*$/.test(identifier)) throw new Error('Unsupported identifier');
     if (peek('(')) {
+      // Opt-in only for the unregistered writer proposal; existing stage guards
+      // retain their original grammar. No arbitrary SQL functions are accepted.
+      if (temporalProposal && ['convert','datepart'].includes(identifier)) {
+        take('(');
+        const selector=tokens[i++]?.replace(/^\[|\]$/g,'').toLowerCase();
+        if (!(identifier==='convert'?['date','time']:['tzoffset','tz']).includes(selector)) throw new Error('Unsupported temporal selector');
+        take(',');const value=atom();
+        if(identifier==='convert'&&peek(',')){take(',');take('0');}
+        take(')');return [identifier,selector==='tz'?'tzoffset':selector,value];
+      }
       if (!['len','ltrim','rtrim'].includes(identifier)) throw new Error('Unsupported function');
       take('('); const value = atom(); take(')'); return [identifier,value];
     }
