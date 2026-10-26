@@ -64,10 +64,10 @@ function createLibraryUserRepository({query=runQuery,inspect=inspectSchema}={}) 
       ${CREDITS} ORDER BY um.library_id,um.llid;
       WITH scoped AS (${REQUESTS}) SELECT TOP(5) id,service_name,volunteer,library_name,request_date,status_name FROM scoped
         ORDER BY TRY_CONVERT(datetime2,request_date) DESC,id DESC;`,{personId,libraryId,...ids});
-    const sessions=await unavailable('sessions');
-    return {counts:{...result[0][0],...result[1][0],...result[2][0],available_sessions:null},balances:result[3],recentRequests:result[4],
-      sessionAvailability:{available:false,reason:sessions.reason},scope:libraryId?'selected-library':'all-registered-libraries'};
+    const sessions=await shared.sessionSummary({role:'Library User',personId,libraryId});
+    return {counts:{...result[0][0],...result[1][0],...result[2][0],available_sessions:sessions.total},balances:result[3],recentRequests:result[4],
+      sessionAvailability:{available:sessions.available,reason:sessions.reason},scope:libraryId?'selected-library':'all-registered-libraries'};
   }
-  return {list,dashboard,profile:shared.profile};
+  return {list,dashboard,profile:shared.profile,sessionList:shared.sessionList};
 }
 module.exports={createLibraryUserRepository,SERVICES,REQUESTS,CREDITS,SESSION_REASON,JOINED_REASON,TRANSACTION_REASON};

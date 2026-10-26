@@ -1,5 +1,7 @@
 # Phase 5 Volunteer functionality
 
+**Current session update (Milestone 2):** desktop-bridge-v1 provides read-only My Sessions/details and a Timeslots-based multiple-approved-request scheduling-plan validator. The form explicitly validates without saving/reserving; creation stays disabled pending the database protections proposed in [PHASE7_MILESTONE2.md](PHASE7_MILESTONE2.md). This supersedes the earlier unavailable session pages below only for this exact schema stage. No attendance/credits or other role functionality changes.
+
 Phase 5 starts from merged `main` (including Phase 4) on `phase-5-volunteer`. It adds protected Volunteer functionality without migrations, seeds, new tables, invented relationships or automatic repairs. The reviewed structural contract remains `backend/database/admin-schema.json`, based on the actual supplied `TIMETOCREDITDB` metadata. Existing Admin and Librarian permissions and role mapping remain intact; `Operator`/`Operators` are still internal and the interface displays Librarian.
 
 ## Shared interface and navigation

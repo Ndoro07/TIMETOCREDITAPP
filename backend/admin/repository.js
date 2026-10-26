@@ -2,6 +2,7 @@ const phase7=require('../config/phase7');
 const { inspectSchema } = require('../database/schema');
 
 const { runQuery } = require('../database/read-query');
+const { createSessionRepository } = require('../sessions/repository');
 
 const PEOPLE = `
 SELECT p.person_id AS id,p.first_name,p.last_name,p.username,p.email,p.phone,p.street,p.location_id,p.role,
@@ -57,6 +58,7 @@ const SEARCH_COLUMNS = {
   sessions: ['session_title','platform'],
 };
 function createAdminRepository({ query = runQuery, inspect = inspectSchema } = {}) {
+  const sessionViews=createSessionRepository({query,inspect});
   async function sessionSource() {
     if (!phase7.sessionReporting) return { available:false, reason:'Session reporting is disabled pending separate Phase 7 session implementation and activation approval.' };
     throw new Error('Session reporting requires a reviewed implementation.');
@@ -94,7 +96,7 @@ function createAdminRepository({ query = runQuery, inspect = inspectSchema } = {
       l.location_name,c.city_name FROM Persons p LEFT JOIN Locations l ON l.location_id=p.location_id
       LEFT JOIN Cities c ON c.city_id=l.city_id WHERE p.person_id=@personId;`, { personId }))[0][0];
   }
-  async function dashboard(libraryId) {
+  async function dashboard(libraryId,sessionContext) {
     const results = await query(`
       SELECT (SELECT COUNT(DISTINCT luid) FROM Libraryusers_libraries m WHERE library_id=@libraryId /*active:m*/) AS library_users,
         (SELECT COUNT(DISTINCT volunteer_id) FROM Volunteers_libraries m WHERE library_id=@libraryId /*active:m*/) AS volunteers,
@@ -110,13 +112,17 @@ function createAdminRepository({ query = runQuery, inspect = inspectSchema } = {
       SELECT TOP(5) s.service_id,s.service_name,s.created_at,st.status_name FROM Services s
         JOIN Volunteers_libraries v ON v.vlid=s.vlid LEFT JOIN Statuses st ON st.status_id=s.status_id
         WHERE v.library_id=@libraryId ORDER BY TRY_CONVERT(datetime2,s.created_at) DESC,s.service_id DESC;`, { libraryId });
+    if(sessionContext){
+      const plan=await sessionViews.summary(sessionContext);
+      return {counts:{...results[0][0],online_sessions:plan.total},recentServices:results[1],sessionAvailability:{available:plan.available,reason:plan.reason},managementAvailable:true};
+    }
     const plan = await sessionSource();
     let sessions = null;
     if (plan.available) sessions = (await query(`SELECT COUNT(*) AS total FROM (${plan.source}) scoped;`, { libraryId }))[0][0].total;
     return { counts: { ...results[0][0], online_sessions: sessions }, recentServices: results[1],
       sessionAvailability: { available: plan.available, reason: plan.reason }, managementAvailable: true };
   }
-  async function reports(libraryId) {
+  async function reports(libraryId,sessionContext) {
     const result = await query(`
       WITH people AS (${PEOPLE}) SELECT role AS label,COUNT(DISTINCT id) AS value FROM people GROUP BY role;
       SELECT COALESCE(st.status_name,'Unspecified') AS label,COUNT(*) AS value FROM Services s
@@ -127,6 +133,10 @@ function createAdminRepository({ query = runQuery, inspect = inspectSchema } = {
       WITH balances AS (${BALANCES}) SELECT role AS label,COUNT(*) AS memberships,COALESCE(SUM(CAST(credit_balance AS bigint)),0) AS value FROM balances GROUP BY role;
       WITH transactions_scoped AS (${TRANSACTIONS}) SELECT COALESCE(type_name,'Unspecified') AS label,COUNT(*) AS transactions,
         COALESCE(SUM(CAST(credit_amount AS bigint)),0) AS value FROM transactions_scoped GROUP BY type_name;`, { libraryId });
+    if(sessionContext){
+      const plan=await sessionViews.summary(sessionContext);
+      return {usersByRole:result[0],servicesByStatus:result[1],requestsByStatus:result[2],creditBalances:result[3],transactionsByType:result[4],sessionsByStatus:plan.byStatus,sessionAvailability:{available:plan.available,reason:plan.reason}};
+    }
     const plan = await sessionSource();
     let sessions = null;
     if (plan.available) sessions = (await query(`WITH sessions_scoped AS (${plan.source})
@@ -136,6 +146,6 @@ function createAdminRepository({ query = runQuery, inspect = inspectSchema } = {
       creditBalances: result[3], transactionsByType: result[4], sessionsByStatus: sessions,
       sessionAvailability: { available: plan.available, reason: plan.reason } };
   }
-  return { list, library, profile, dashboard, reports };
+  return { list, library, profile, dashboard, reports, sessionList:sessionViews.list, sessionSummary:sessionViews.summary };
 }
 module.exports = { createAdminRepository, runQuery };

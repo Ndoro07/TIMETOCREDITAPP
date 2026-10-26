@@ -6,7 +6,7 @@ function configureLibraryUserWorkspace(){
     dashboard:{title:'Library User Dashboard',description:'Learning opportunities, your requests and separate library membership balances.'},
     services:{title:'Browse Services',description:'Approved services at your registered libraries. Choose a service to request educational support.',columns:['service_name','description','category_name','volunteer','library_name','time_credit','status_name'],detail:true},
     requests:{title:'My Service Requests',description:'Your requests at libraries where you remain registered. Refresh or revisit to see Volunteer responses.',columns:['id','service_name','volunteer','library_name','request_date','request_reason','status_name'],detail:true},
-    sessions:{title:'Available Sessions',description:'Eligible session details and meeting links require a verified link to your approved requests.'},
+    sessions:{title:'Available Sessions',description:'Sessions linked to your approved requests at registered libraries. Join during the recorded session time; opening a link is not attendance.',columns:['session_title','service_name','volunteer','library_name','session_date','start_time','end_time','platform','status_name'],detail:true},
     'joined-sessions':{title:'My Joined Sessions',description:'Attendance must be recorded before joined-session information can be displayed.'},
     credits:{title:'My Credits',description:'Your recorded balance at each library, shown separately. A dash means no balance is recorded.',columns:['library_name','membership_no','credit_balance'],detail:true},
     transactions:{title:'Transaction History',description:'Personal history requires an exact membership account and verified debit or credit semantics.'},

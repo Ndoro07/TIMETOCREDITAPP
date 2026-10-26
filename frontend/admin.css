@@ -8,7 +8,7 @@ button, a, summary { -webkit-tap-highlight-color: transparent; }
 button, .button { cursor: pointer; border: 1px solid transparent; border-radius: 7px; padding: .7rem 1rem; background: var(--blue); color: white; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: .5rem; }
 button:disabled { opacity: .55; cursor: wait; }
 button.secondary { background: var(--surface); border-color: #ced8e7; color: var(--navy); }
-button.text-button { color: var(--blue); background: #edf3ff; padding: .4rem .7rem; }
+button.text-button, .button.text-button { color: var(--blue); background: #edf3ff; padding: .4rem .7rem; }
 :focus-visible { outline: 3px solid #df9a27; outline-offset: 3px; }
 .topbar { height: var(--header-height); display: flex; gap: 1rem; align-items: center; padding: 0 clamp(1rem, 3vw, 2.5rem); background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 30; }
 .topbar .icon-button { font-size: 1.6rem; background: transparent; color: var(--navy); padding: .45rem .65rem; min-width: 44px; min-height: 44px; }
@@ -94,7 +94,7 @@ input[type=checkbox] { width: 22px; min-height: 22px; accent-color: var(--blue);
 .field-hint { color: var(--muted); font-size: .72rem; margin: .4rem 0; }
 .form-error { color: #a42b35; font-size: .85rem; }
 .row-actions { min-width: 190px; }
-.row-actions button { margin: .2rem; }
+.row-actions button, .row-actions .button { margin: .2rem; }
 button.danger { background: #aa303b; }
 button.danger-text { background: #fceff1; color: #99303a; }
 #notification.success { color: #226b46; background: #edf8f1; padding: .75rem 1rem; border: 1px solid #c6e6d2; border-radius: 7px; }

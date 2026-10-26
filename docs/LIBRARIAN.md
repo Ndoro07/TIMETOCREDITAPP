@@ -1,5 +1,7 @@
 # Phase 4 Librarian workspace
 
+**Current session update (Milestone 2):** desktop-bridge-v1 Session Reports now shows read-only records/status summaries only when every linked request/service resolves consistently to the assigned Operators library. This supersedes the earlier missing-relationship unavailable state below for this exact stage. No meeting URLs, attendance counts or inferred outcomes are provided. All existing nested menus/permissions remain. See [PHASE7_MILESTONE2.md](PHASE7_MILESTONE2.md).
+
 The display name is **Librarian**. The existing `Persons.role = 'Operator'`, `Operators(operator_id, person_id, library_id)`, `/dashboard/operator` and `/api/operator` remain unchanged internally. No tables, columns, role values or existing records are renamed, migrated or seeded.
 
 ## Navigation and supported actions
