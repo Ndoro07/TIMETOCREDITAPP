@@ -27,7 +27,7 @@ function makeSessionAppFixture() {
   state.Timeslots=[{slot_id:1,timeslot:'10:00'},{slot_id:2,timeslot:'11:00'},{slot_id:3,timeslot:'12:00'},{slot_id:4,timeslot:'18:00'},
     {slot_id:5,timeslot:'09:30'},{slot_id:6,timeslot:'19:00'},{slot_id:7,timeslot:'not a time'}];
   const observed={report:stageReport(STAGE),events:[],calls:[],clock:CLOCK};
-  function evaluate(sql,parameters) {
+  function evaluate(sql,parameters,rows=f.store.state) {
     assert(!/\b(INSERT|UPDATE|DELETE|MERGE|ALTER|CREATE|DROP|TRUNCATE)\b/i.test(sql),'Session paths must remain read-only');
     const db=new DatabaseSync(':memory:');
     try {
@@ -37,7 +37,7 @@ function makeSessionAppFixture() {
       for(const [table,columns] of tables){
         db.exec(`CREATE TABLE "${table}" (${columns.map(c=>`"${c.column_name}" ${c.type_name==='int'?'INTEGER':'TEXT'}`).join(',')});`);
         const insert=db.prepare(`INSERT INTO "${table}" VALUES (${columns.map(()=>'?').join(',')})`);
-        for(const row of f.store.state[table]||[])insert.run(...columns.map(c=>row[c.column_name]??null));
+        for(const row of rows[table]||[])insert.run(...columns.map(c=>row[c.column_name]??null));
       }
       const adapted=scopeSql(sql,STAGE).replace(/dbo\./g,'')
         .replace(/TRY_CONVERT\(date,session_date,23\)/g,'date(session_date)')
@@ -65,7 +65,7 @@ function makeSessionAppFixture() {
   for(const key of ['adminRepository','operatorRepository','volunteerRepository','libraryUserRepository'])f[key].sessionList=sessionRepository.list;
   f.volunteerRepository.sessionPlanningOptions=sessionRepository.planningOptions;
   f.volunteerRepository.validateSessionPlan=sessionRepository.validatePlan;
-  return {...f,sessionRepository,observed,stageRecordsets};
+  return {...f,sessionRepository,observed,stageRecordsets,readSessionSql:evaluate};
 }
 const plan=(extra={})=>({library_id:1,service_id:1,request_ids:[21,22],session_title:'Proposed group lesson',session_date:'2030-01-03',start_slot_id:1,end_slot_id:3,platform:'Example Meetings',join_link:'https://meet.example.org/proposal',note:null,...extra});
 module.exports={makeSessionAppFixture,plan,CLOCK};
