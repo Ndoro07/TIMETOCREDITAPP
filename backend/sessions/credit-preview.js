@@ -60,7 +60,7 @@ function buildPreview(record,linked,types){
   const potential=credit!==null&&Number.isSafeInteger(credit*linked.length)?credit*linked.length:null;
   const warnings=[
     'Linked requests are not proof of attendance. No one has been marked Present or Absent.',
-    'No credits can be processed until attendance and a durable duplicate-posting safeguard are implemented.',
+    'This preview performs no transfers. Credit processing requires a Librarian to select every learner\'s attendance and explicitly confirm the protected settlement action.',
   ];
   if(!types.ready)warnings.push(types.reason);
   if(credit===null)warnings.push('The service must have one consistent positive integer credit amount.');

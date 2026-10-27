@@ -8,8 +8,9 @@ const {createOperatorRepository}=require('./repository');
 const {createOperatorService}=require('./service');
 const {createSessionCompletionService,canCompleteSession}=require('../sessions/completion-service');
 const {createCreditPreviewService}=require('../sessions/credit-preview');
+const {createCreditSettlementService}=require('../sessions/credit-settlement');
 const RESOURCES=new Set(['services','requests','members','volunteers','sessions','locations']);
-function createOperatorRouter(repository=createOperatorRepository(),service=createOperatorService(),sessionSecret,sessionCompletion=createSessionCompletionService(),creditPreview=createCreditPreviewService()) {
+function createOperatorRouter(repository=createOperatorRepository(),service=createOperatorService(),sessionSecret,sessionCompletion=createSessionCompletionService(),creditPreview=createCreditPreviewService(),creditSettlement=createCreditSettlementService()) {
   const router=express.Router();
   router.use(requireRole('Operator'));
   router.use((req,_res,next)=>{
@@ -30,9 +31,11 @@ function createOperatorRouter(repository=createOperatorRepository(),service=crea
   router.post('/sessions/:id/complete',async(req,res)=>res.json(await sessionCompletion.complete({...context(req),role:'Operator'},recordId(req.params.id),req.body)));
   // Read-only attendance/credit preview: no attendance is inferred, and no balances are updated.
   router.get('/sessions/:id/credit-preview',async(req,res)=>res.json(await creditPreview.preview({...context(req),role:'Operator'},recordId(req.params.id))));
+  // Opt-in, explicit attendance decisions plus atomic per-request Earned/Spent credits.
+  router.post('/sessions/:id/process-credits',async(req,res)=>res.json(await creditSettlement.process({...context(req),role:'Operator'},recordId(req.params.id),req.body)));
   const annotateSessions=(result)=>{
     if(result.available===true&&Array.isArray(result.rows))
-      result.rows=result.rows.map(row=>({...row,can_complete:sessionCompletion.available===true&&canCompleteSession(row)}));
+      result.rows=result.rows.map(row=>({...row,can_complete:sessionCompletion.available===true&&canCompleteSession(row),can_process_credits:creditSettlement.available===true&&row.status_id===6}));
     return result;
   };
   router.get('/dashboard',async(req,res)=>res.json(await repository.dashboard(req.librarianLibraryId,{...context(req),role:'Operator'})));

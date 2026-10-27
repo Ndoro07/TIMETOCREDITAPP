@@ -542,6 +542,59 @@ function sessionRowActions(cell,row) {
   if(isLibrarian&&row.status_id===6)
     cell.append(action('Review Credits',()=>showCreditPreview(row),'text-button'));
 }
+function appendAttendanceSettlementForm(details,row,preview){
+  details.append(element('h3','Confirm attendance and process credits'));
+  details.append(info('Select Present or Absent for EVERY linked learner. Confirmed Present learners spend the service credits; the Volunteer earns the same amount per Present learner. This will change real library balances.'));
+  details.append(element('p','The original schema stores the resulting decisions through the processed session and request transactions. It does not maintain a separate attendance audit for Absent learners.','field-hint'));
+  const form=element('form',undefined,'editor-form');
+  const selectors=[];
+  for(const learner of preview.learners){
+    const wrap=element('div');
+    const name='credit-attendance-'+learner.request_id;
+    const caption=element('label',learner.requester+' · Request '+learner.request_id+' · '+display(learner.service_credits)+' credits');
+    caption.htmlFor=name;
+    const select=element('select');select.id=name;select.name=name;select.required=true;
+    select.append(new Option('Choose attendance',''),new Option('Present','present'),new Option('Absent','absent'));
+    selectors.push({request_id:learner.request_id,select,learner});
+    wrap.append(caption,select);form.append(wrap);
+  }
+  const confirmLabel=element('label');
+  const acknowledge=element('input');acknowledge.type='checkbox';
+  confirmLabel.append(acknowledge,document.createTextNode(' I verified attendance and authorize these time-credit transfers.'));
+  form.append(confirmLabel);
+  const status=element('p',undefined,'field-hint');status.setAttribute('role','status');form.append(status);
+  const error=element('p',undefined,'form-error');error.setAttribute('role','alert');form.append(error);
+  const button=element('button','Process Credits');button.type='submit';button.className='button';
+  const update=()=>{
+    const completed=selectors.every(({select})=>select.value==='present'||select.value==='absent');
+    const present=selectors.filter(({select})=>select.value==='present');
+    const sufficient=present.every(({learner})=>learner.enough_credits===true);
+    const calculated=present.length*(preview.service_credits||0);
+    status.textContent=completed?(present.length+' Present · '+(selectors.length-present.length)+' Absent · '+calculated+' total Volunteer credits'):'Choose attendance for all '+selectors.length+' learners.';
+    button.disabled=!completed||!present.length||!sufficient||!acknowledge.checked||
+      !Number.isSafeInteger(calculated)||preview.earned_type_id!==1||preview.spent_type_id!==2;
+    if(completed&&!sufficient)status.textContent+=' · A Present learner has insufficient credits. Processing is blocked.';
+  };
+  selectors.forEach(({select})=>select.addEventListener('change',()=>{error.textContent='';update();}));
+  acknowledge.addEventListener('change',update);
+  update();
+  form.append(button);
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();update();if(button.disabled)return;
+    const attendance=selectors.map(({request_id,select})=>({request_id,attended:select.value==='present'}));
+    button.disabled=true;selectors.forEach(({select})=>{select.disabled=true;});acknowledge.disabled=true;
+    dialog.dataset.busy='true';document.querySelector('#close-dialog').disabled=true;
+    try{
+      const result=await api('sessions/'+encodeURIComponent(row.id)+'/process-credits','POST',{attendance});
+      await saved(result.message);
+    }catch(failure){error.textContent=failure.message;}
+    finally{
+      dialog.dataset.busy='false';document.querySelector('#close-dialog').disabled=false;
+      selectors.forEach(({select})=>{select.disabled=false;});acknowledge.disabled=false;update();
+    }
+  });
+  details.append(form);
+}
 async function showCreditPreview(row){
   if(!isLibrarian||row.status_id!==6)return;
   try{
@@ -572,7 +625,8 @@ async function showCreditPreview(row){
     }));
     details.append(table(rows,['requester','request_id','credits_if_attended','current_balance','sufficient_balance','attendance']));
     for(const warning of preview.warnings)details.append(element('p',warning,'field-hint'));
-    details.append(info('Processing is disabled until we record attendance and guarantee each credit transfer can happen only once.'));
+    if(row.can_process_credits===true)appendAttendanceSettlementForm(details,row,preview);
+    else details.append(info('Credit processing is disabled for this checkout. No attendance or credit transfer has been recorded.'));
     dialog.showModal();
   }catch(error){notification.textContent=error.message;}
 }
