@@ -1,6 +1,7 @@
 const {createAdminRepository,runQuery}=require('../admin/repository');
 const {inspectSchema}=require('../database/schema');
 const {sessionScope}=require('../admin/session-scope');
+const {createLedgerHistory}=require('../sessions/ledger-history');
 const {createSessionRepository}=require('../sessions/repository');
 const {statusSql,requestLabelSql}=require('../auth/statuses');
 const SESSION_REASON='Session scheduling and management are awaiting database integration. Sessions must first be linked to your approved requests and library.';
@@ -34,6 +35,7 @@ const SOURCES={services:SERVICES,requests:REQUESTS,credits:CREDITS};
 const SEARCH={services:['service_name','description','category_name','library_name','membership_no'],requests:['service_name','requester','request_reason','library_name'],credits:['library_name','membership_no']};
 function createVolunteerRepository({query=runQuery,inspect=inspectSchema}={}) {
   const shared=createAdminRepository({query,inspect});
+  const ledgerHistory=createLedgerHistory({inspect});
   const sessionViews=createSessionRepository({query,inspect});
   async function unavailable(resource) {
     let detail;
@@ -45,7 +47,8 @@ function createVolunteerRepository({query=runQuery,inspect=inspectSchema}={}) {
     return {available:false,reason:resource==='transactions'?TRANSACTION_REASON:SESSION_REASON,detail,rows:[],total:null,scope:'owned-memberships'};
   }
   async function list(resource,personId,libraryId,options) {
-    if(['sessions','session-scheduling','transactions'].includes(resource))return unavailable(resource);
+    if(resource==='transactions')return ledgerHistory.list('Volunteer',personId,libraryId,options);
+    if(['sessions','session-scheduling'].includes(resource))return unavailable(resource);
     if(['categories','locations'].includes(resource))return shared.list(resource,null,options);
     const source=SOURCES[resource];if(!source)throw new Error('Unknown Volunteer resource');
     const filters=[`(@search='' OR CHARINDEX(@search,CONCAT(${SEARCH[resource].map((column)=>`COALESCE(${column},'')`).join(",' ',")}))>0)`];
