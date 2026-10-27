@@ -41,12 +41,19 @@ Object.assign(pages, {
   'change-password': {title:'Change password',description:'Verify your current password to choose a new one.',form:'password'},
 });
 for (const resource of ['cities','locations','categories']) pages['manage-'+resource]={...pages[resource],title:'Manage '+resource,resource,manage:true};
+// Administrator navigation: short, clear sections with existing page destinations.
+// Editing actions remain available inside their management pages.
 const adminNavigation = [
-  ['home','Dashboard',[['Dashboard','dashboard']]], ['users','Users',[['Manage Users','users'],['Add User','add-user'],['Register Existing Member','register-member']]],
-  ['library','Libraries',[['View Library','library'],['Manage Library','manage-library']]], ['location','Cities & Locations',[['View Cities','cities'],['Manage Cities','manage-cities'],['View Locations','locations'],['Manage Locations','manage-locations']]],
-  ['categories','Service Categories',[['View Categories','categories'],['Manage Categories','manage-categories']]], ['services','Services',[['View Services','services'],['View Service Requests','requests']]],
-  ['sessions','Online Sessions',[['View Sessions','sessions']]], ['credits','Time Credits',[['View Credit Balances','balances'],['View Transactions','transactions']]],
-  ['reports','Reports',[['Library Reports','reports']]], ['profile','My Profile',[['View Profile','profile'],['Edit Profile','edit-profile'],['Change Password','change-password']]],
+  ['home','Dashboard',null],
+  ['users','Users',[['Manage','users']]],
+  ['library','Libraries',[['Manage','manage-library']]],
+  ['location','Locations',[['Manage','manage-locations']]],
+  ['categories','Service Categories',[['Manage','manage-categories']]],
+  ['services','Services',[['Monitor Services','services'],['Monitor Service Requests','requests']]],
+  ['sessions','Session',[['Monitor Sessions','sessions']]],
+  ['credits','Time-Credits',[['View Credit Balances','balances'],['View Transactions','transactions']]],
+  ['reports','Reports',[['Library Reports','reports']]],
+  ['profile','Profile',[['View Profile','profile']]],
 ];
 function element(tag, text, className) {
   const item = document.createElement(tag);
@@ -80,6 +87,12 @@ dialog.addEventListener('cancel', (event) => { if (dialog.dataset.busy === 'true
 
 function buildNavigation(groups) {
   const target = document.querySelector('#navigation'); target.replaceChildren();
+  const adminMenu=identity?.role==='Admin';
+  sidebar.classList.toggle('admin-menu',adminMenu);
+  if(adminMenu) {
+    // Native details/summary stays keyboard accessible and screen-reader friendly.
+    document.querySelector('.sidebar-heading').firstChild.textContent='ADMINISTRATOR WORKSPACE ';
+  }
   for (const [icon, group, links] of groups) {
     const glyph = document.createElementNS('http://www.w3.org/2000/svg','svg');
     glyph.classList.add('nav-icon'); glyph.setAttribute('viewBox','0 0 24 24'); glyph.setAttribute('aria-hidden','true'); glyph.setAttribute('focusable','false');
@@ -95,6 +108,11 @@ function buildNavigation(groups) {
       const details = element('details'), summary = element('summary');
       summary.append(glyph,document.createTextNode(group)); details.append(summary);
       for (const [text,page] of links) details.append(linkFor(text,page));
+      if(adminMenu) details.addEventListener('toggle',()=>{
+        if(details.open) for(const other of target.querySelectorAll('details')) {
+          if(other!==details)other.open=false;
+        }
+      });
       target.append(details);
     }
   }
@@ -439,11 +457,27 @@ async function render() {
   document.body.classList.toggle('library-user-dashboard', isLibraryUser && page === 'dashboard');
   const run = ++generation;
   setNavigation(false);
+  // Related Admin editor pages retain the correct highlighted parent menu.
+  const adminAlias={
+    'add-user':'users','register-member':'users',
+    'library':'manage-library',
+    'locations':'manage-locations','cities':'manage-locations','manage-cities':'manage-locations',
+    'categories':'manage-categories',
+    'edit-profile':'profile','change-password':'profile'
+  };
+  const menuPage=identity.role==='Admin'?(adminAlias[page]||page):page;
   for (const link of document.querySelectorAll('nav a')) {
-    if (link.dataset.page === page) { link.setAttribute('aria-current','page'); const parent=link.closest('details'); if(parent) parent.open = true; }
-    else link.removeAttribute('aria-current');
+    if (link.dataset.page === menuPage) {
+      link.setAttribute('aria-current','page');
+      const parent=link.closest('details');
+      if(parent)parent.open=true;
+    } else link.removeAttribute('aria-current');
   }
-  for (const group of document.querySelectorAll('nav details')) group.classList.toggle('active',Boolean(group.querySelector('[aria-current=page]')));
+  for (const group of document.querySelectorAll('nav details')) {
+    const active=Boolean(group.querySelector('[aria-current=page]'));
+    group.classList.toggle('active',active);
+    if(identity.role==='Admin' && !active)group.open=false;
+  }
   title.textContent = page === 'dashboard' ? `Welcome back, ${identity.first_name}` : definition.title;
   document.title = `${definition.title} · Library Learning`;
   document.querySelector('#breadcrumb-page').textContent = definition.title;
@@ -510,6 +544,9 @@ function pageActions(page) {
     return;
   }
   if(page==='users'){link('Add user','add-user');link('Register existing member','register-member');}
+  // City management remains reachable from Locations, without another sidebar entry.
+  if(identity.role==='Admin' && page==='manage-locations')link('Manage Cities','manage-cities');
+  if(identity.role==='Admin' && page==='manage-cities')link('Manage Locations','manage-locations');
   if(['cities','locations','categories'].includes(page))link('Manage',`manage-${page}`);
   if(pages[page].manage)target.append(action('Add '+({cities:'city',locations:'location',categories:'category'}[pages[page].resource]),()=>openEditor(pages[page].resource)));
   if(page==='library')link('Edit library','manage-library');
