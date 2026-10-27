@@ -10,12 +10,13 @@ const accountingQuery=createReadQuery(undefined,{verifySchema:records=>{
   return 'desktop-participants-v1';
 }});
 const learnerSource=[
-  'SELECT ledger.participant_id AS id,tx.transaction_date,tx.credit_amount,',
+  'SELECT ledger.settlement_id AS id,tx.transaction_date,tx.credit_amount,',
   "'Spent' AS type_name,s.service_name,l.library_name,",
   "CONCAT(vp.first_name,' ',vp.last_name) AS volunteer,ul.membership_no,",
   'ul.library_id,sp.REQUEST_ID AS request_id',
   'FROM dbo.Session_credit_settlements ledger',
-  'JOIN dbo.Session_participants sp ON sp.PARTICIPANT_ID=ledger.participant_id',
+  'JOIN dbo.Session_attendance attendance ON attendance.attendance_id=ledger.attendance_id',
+  'JOIN dbo.Session_participants sp ON sp.PARTICIPANT_ID=attendance.participant_id',
   'JOIN dbo.Service_requests req ON req.request_id=sp.REQUEST_ID',
   'JOIN dbo.Services s ON s.service_id=req.service_id',
   'JOIN dbo.Volunteers_libraries vl ON vl.vlid=s.vlid AND vl.vlid=ledger.volunteer_vlid',
@@ -29,12 +30,13 @@ const learnerSource=[
   'WHERE owner.person_id=@personId AND (@libraryId IS NULL OR ul.library_id=@libraryId)',
 ].join('\n');
 const volunteerSource=[
-  'SELECT ledger.participant_id AS id,tx.transaction_date,tx.credit_amount,',
+  'SELECT ledger.settlement_id AS id,tx.transaction_date,tx.credit_amount,',
   "'Earned' AS type_name,s.service_name,l.library_name,",
   "CONCAT(up.first_name,' ',up.last_name) AS requester,vl.membership_no,",
   'vl.library_id,sp.REQUEST_ID AS request_id',
   'FROM dbo.Session_credit_settlements ledger',
-  'JOIN dbo.Session_participants sp ON sp.PARTICIPANT_ID=ledger.participant_id',
+  'JOIN dbo.Session_attendance attendance ON attendance.attendance_id=ledger.attendance_id',
+  'JOIN dbo.Session_participants sp ON sp.PARTICIPANT_ID=attendance.participant_id',
   'JOIN dbo.Service_requests req ON req.request_id=sp.REQUEST_ID',
   'JOIN dbo.Services s ON s.service_id=req.service_id',
   'JOIN dbo.Volunteers_libraries vl ON vl.vlid=s.vlid AND vl.vlid=ledger.volunteer_vlid',
