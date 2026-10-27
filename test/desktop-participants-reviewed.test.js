@@ -93,3 +93,14 @@ test('the source remains read-only with Phase 7 writes closed',()=>{
   assert(Object.values(flags).every(v=>v===false));
   assert.equal(approval.approved,false);
 });
+
+test('local contract-verifier accepts only matching safe structure',()=>{
+  const {verifyStructure}=require('../scripts/verify-participant-contract');
+  assert.equal(verifyStructure(report()),'desktop-participants-v1');
+  const changed=report();
+  changed.foreignKeys.find(fk=>fk.source_table==='Session_participants').is_disabled=true;
+  assert.throws(()=>verifyStructure(changed));
+  const unsafe=report();
+  unsafe.columns[0].default_definition="SELECT SECRET";
+  assert.throws(()=>verifyStructure(unsafe));
+});
