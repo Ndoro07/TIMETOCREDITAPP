@@ -260,13 +260,46 @@ function addSelect(form, caption, name, values, value) {
   for (const choice of values) select.add(new Option(roleCaption(choice), choice));
   select.value = value || ''; wrapper.append(fieldLabel, select); form.append(wrapper);
 }
+// Visible role tabs replace the Admin Users dropdown without changing backend role values.
+function appendAdminRoleTabs(form, options, searchInput) {
+  const wrapper=element('div',undefined,'admin-role-filter');
+  const heading=element('span','Roles','admin-role-filter-label');
+  const tabs=element('div',undefined,'admin-role-tabs');
+  tabs.setAttribute('role','group');
+  tabs.setAttribute('aria-label','Filter members by role');
+  const choices=[
+    ['All Users',''],
+    ['Library Users','Library User'],
+    ['Volunteers','Volunteer'],
+    ['Librarians','Operator'],
+  ];
+  for(const [caption,role] of choices){
+    const tab=element('button',caption,'admin-role-tab');
+    tab.type='button';
+    tab.setAttribute('aria-pressed',String((options.role||'')===role));
+    tab.addEventListener('click',()=>{
+      if((options.role||'')===role)return;
+      // Preserve what has been typed in Search when changing a role tab.
+      state.set('users',{...options,search:searchInput.value,role,page:1});
+      render();
+    });
+    tabs.append(tab);
+  }
+  const selectedRole=element('input');
+  selectedRole.type='hidden';
+  selectedRole.name='role';
+  selectedRole.value=options.role||'';
+  wrapper.append(heading,tabs,selectedRole);
+  form.append(wrapper);
+}
 async function filters(page, options) {
   const form = element('form', undefined, 'filters');
   const search = element('div', undefined, 'search-field');
   const fieldLabel = element('label', 'Search'); fieldLabel.htmlFor = 'search';
   const input = element('input'); input.id = 'search'; input.name = 'search'; input.type = 'search'; input.maxLength = 100; input.value = options.search || ''; input.placeholder = `Search ${pages[page].title.toLowerCase()}…`;
   search.append(fieldLabel, input); form.append(search);
-  if (['users','balances'].includes(pages[page].resource || page)) addSelect(form, 'Roles', 'role', ['Library User','Volunteer','Operator'].filter((role) => page !== 'balances' || role !== 'Operator'), options.role);
+  if(identity?.role==='Admin' && page==='users') appendAdminRoleTabs(form,options,input);
+  else if (['users','balances'].includes(pages[page].resource || page)) addSelect(form, 'Roles', 'role', ['Library User','Volunteer','Operator'].filter((role) => page !== 'balances' || role !== 'Operator'), options.role);
   if(isLibraryUser && page==='services'){
     const wrapper=element('div'),caption=element('label','Category');caption.htmlFor='filter-categoryId';
     const select=element('select');select.id='filter-categoryId';select.name='categoryId';select.add(new Option('All categories',''));
