@@ -138,6 +138,33 @@ deployment script that validates server/database identity and preserves all
 existing records. The original submission branch should not be advanced
 to an unverified migration by a force reset.
 
+## Before testing the application against the disposable copy
+
+First confirm the existing tables' foreign keys and primary keys in SSMS.
+Then use the separately gated, strictly READ-ONLY preflight in PowerShell.
+The preflight **never inserts, updates, deletes, or changes balances**.
+
+```powershell
+cd C:\Users\ndlov\TIMETOCREDITAPP
+git status --short
+git fetch origin
+git switch -c inf3-attendance-test origin/phase-8-attendance-and-credit-implementation
+$env:DB_SERVER='SAVAGEZA'
+$env:DB_INSTANCE='P7COPY'
+$env:DB_NAME='TIMETOCREDITDB'
+$env:PHASE8_READONLY_COPY_PREFLIGHT='I_APPROVE_READ_ONLY_ATTENDANCE_COPY_PREFLIGHT'
+npm.cmd run preflight:attendance-copy -- --read-only
+```
+
+If `git status --short` shows local changes, preserve them before switching
+branches. If the local test branch already exists, do not recreate it.
+The read-only check validates the actual P7COPY server and the disposable
+marker; verifies exact SQL Server schema, Completed/Credits Processed
+statuses, Earned/Spent types 1/2, and counts of attendance, settlements,
+and completed sessions. If it refuses access, **do not enable the writer**.
+
+Do not set `SESSION_ACCOUNTING_MODE=existing-schema` until this verification
+passes and a subsequent native SQL Server test plan is reviewed.
 ## Validation
 
 - Added \`test/session-attendance-settlement.test.js\`: exact metadata
