@@ -161,9 +161,10 @@ test('read-only group preview also detects a selected learner collision across V
  const f=makeSessionAppFixture(),context={role:'Volunteer',personId:11,libraryId:1};
  const learner=f.store.state.Service_requests.find(r=>r.request_id===21).luid;
  const ownedService=f.store.state.Services.find(s=>s.service_id===1);
- const foreignVolunteer=f.store.state.Volunteers_libraries.find(v=>v.vlid!==ownedService.vlid);
- const foreignService=f.store.state.Services.find(s=>s.vlid===foreignVolunteer.vlid);
- assert(foreignService,'fixture requires a distinct Volunteer-owned service');
+ const owner=f.store.state.Volunteers_libraries.find(m=>m.vlid===ownedService.vlid);
+ const foreignService=f.store.state.Services.find(s=>f.store.state.Volunteers_libraries.some(m=>
+   m.vlid===s.vlid&&m.volunteer_id!==owner.volunteer_id));
+ assert(foreignService,'fixture requires a service owned by a different Volunteer');
  const foreignSession=f.store.state.Online_sessions.find(s=>s.session_id===4);
  foreignSession.session_date='2030-01-03';foreignSession.start_time='11:00';foreignSession.end_time='12:00';
  f.store.state.Service_requests.push({request_id:250,service_id:foreignService.service_id,luid:learner,status_id:4,request_reason:'Other tutor'});
