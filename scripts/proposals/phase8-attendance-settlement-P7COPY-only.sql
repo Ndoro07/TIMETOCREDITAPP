@@ -66,7 +66,7 @@ BEGIN TRY
     learner_llid int NOT NULL,
     volunteer_vlid int NOT NULL,
     credit_amount int NOT NULL,
-    processed_by_operator_id int NOT NULL,
+    operator_id int NOT NULL,
     processed_at_utc datetime2(0) NOT NULL,
     CONSTRAINT PK_Session_credit_settlements PRIMARY KEY CLUSTERED(settlement_id),
     CONSTRAINT UQ_Session_settlements_attendance UNIQUE NONCLUSTERED(attendance_id),
@@ -83,7 +83,7 @@ BEGIN TRY
     CONSTRAINT FK_Session_settlements_volunteer
       FOREIGN KEY(volunteer_vlid) REFERENCES dbo.Volunteers_libraries(vlid),
     CONSTRAINT FK_Session_settlements_operator
-      FOREIGN KEY(processed_by_operator_id) REFERENCES dbo.Operators(operator_id)
+      FOREIGN KEY(operator_id) REFERENCES dbo.Operators(operator_id)
   );
 
   COMMIT TRANSACTION;
