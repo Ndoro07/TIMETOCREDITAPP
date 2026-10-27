@@ -20,7 +20,7 @@ let isLibraryUser = false;
 const roleCaption = (value) => value === 'Operator' ? 'Librarian' : value;
 const pages = {
   dashboard: { title: 'Admin dashboard', description: 'An overview of learning, membership and activity at your library.' },
-  users: { title: 'Manage Users', description: 'Review Library Users, Volunteers and Librarians registered at your assigned library.', columns: ['first_name','last_name','username','role','library','membership_no'], detail: true },
+  users: { title: 'Manage Users', description: 'Review Library Users, Volunteers and Librarians registered at your assigned library.', columns: ['member','role','library','membership_no'], detail: true },
   library: { title: 'Library', description: 'View your assigned library details and contact information.' },
   cities: { title: 'Cities', description: 'Shared city reference data used across all libraries.', global: true, columns: ['city_name'], detail: true },
   locations: { title: 'Locations', description: 'Shared locations and their associated cities.', global: true, columns: ['location_name','city_name'], detail: true },
@@ -216,10 +216,57 @@ function detailGrid(record) {
   }
   return list;
 }
+// User-directory display helpers: values come from existing Admin API rows.
+function adminMemberName(row) {
+  const name=[row.first_name,row.last_name].filter(value=>value!=null&&String(value).trim()).map(value=>String(value).trim()).join(' ');
+  return name||String(row.username||'Member');
+}
+function adminMemberAvatar(row) {
+  const initials=[row.first_name,row.last_name]
+    .filter(value=>value!=null&&String(value).trim())
+    .slice(0,2).map(value=>String(value).trim().charAt(0).toLocaleUpperCase()).join('');
+  const avatar=element('span',initials||String(row.username||'M').charAt(0).toLocaleUpperCase(),'admin-member-avatar');
+  avatar.dataset.role=String(row.role||'').toLowerCase().replace(/\s+/g,'-');
+  avatar.setAttribute('aria-hidden','true');
+  return avatar;
+}
+function adminUserActionIcon(kind) {
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 24 24');
+  svg.setAttribute('aria-hidden','true');
+  svg.setAttribute('focusable','false');
+  svg.classList.add('admin-member-action-icon');
+  const ns='http://www.w3.org/2000/svg';
+  const paths={
+    view:'M2 12s3.7-6.5 10-6.5S22 12 22 12s-3.7 6.5-10 6.5S2 12 2 12Z',
+    edit:'M12 20h9M16.5 4.5a2.12 2.12 0 0 1 3 3L9 18l-4 1 1-4 10.5-10.5Z',
+    remove:'M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3',
+  };
+  const path=document.createElementNS(ns,'path');path.setAttribute('d',paths[kind]||paths.view);svg.append(path);
+  if(kind==='view'){
+    const circle=document.createElementNS(ns,'circle');
+    circle.setAttribute('cx','12');circle.setAttribute('cy','12');circle.setAttribute('r','2.25');svg.append(circle);
+  }
+  return svg;
+}
+function decorateAdminUserAction(button,kind,row) {
+  button.className='admin-member-action admin-member-action--'+kind;
+  button.prepend(adminUserActionIcon(kind));
+  const name=adminMemberName(row);
+  button.setAttribute('aria-label',(kind==='view'?'View details for ':kind==='edit'?'Edit ':'Remove ')+name);
+  if(kind==='remove')button.title='Remove this membership (confirmation required)';
+  return button;
+}
 function table(rows, columns, onView, rowActions) {
   const scroll = element('div', undefined, 'table-scroll');
   scroll.tabIndex = 0; scroll.setAttribute('role', 'region'); scroll.setAttribute('aria-label', 'Data table');
+  const adminDirectory=identity?.role==='Admin' && currentPage()==='users' && columns.includes('member');
+  if(adminDirectory) {
+    scroll.classList.add('admin-members-scroll');
+    scroll.setAttribute('aria-label','Registered library members');
+  }
   const grid = element('table');
+  if(adminDirectory)grid.classList.add('admin-members-table');
   const head = element('thead'); const heading = element('tr');
   for (const column of columns) { const cell = element('th', label(column)); cell.scope = 'col'; heading.append(cell); }
   if (onView || rowActions) { const cell = element('th', 'Actions'); cell.scope = 'col'; heading.append(cell); }
@@ -229,7 +276,23 @@ function table(rows, columns, onView, rowActions) {
     const tr = element('tr');
     for (const column of columns) {
       const td = element('td');
-      if (column === 'status_name' && row[column]) {
+      if(adminDirectory && column==='member'){
+        const member=element('div',undefined,'admin-member-info');
+        const text=element('div',undefined,'admin-member-details');
+        text.append(element('strong',adminMemberName(row),'admin-member-fullname'));
+        if(row.username!=null && String(row.username).trim())text.append(element('span','@'+String(row.username).trim(),'admin-member-username'));
+        member.append(adminMemberAvatar(row),text);
+        td.append(member);
+      } else if(adminDirectory && column==='library'){
+        const library=element('div',undefined,'admin-member-library');
+        library.append(element('span',display(row.library),'admin-member-library-name'));
+        td.append(library);
+      } else if(adminDirectory && column==='membership_no'){
+        const isStaff=String(row.role||'').toLowerCase()==='operator';
+        td.append(element('span',
+          row.membership_no!=null && String(row.membership_no).trim()?String(row.membership_no):isStaff?'Staff account':'—',
+          row.membership_no!=null && String(row.membership_no).trim()?'admin-member-number':'admin-member-number admin-member-no-number'));
+      } else if (column === 'status_name' && row[column]) {
         const badge = element('span', displayStatus(row), 'badge'); badge.dataset.status = String(row[column]).trim().toLowerCase(); td.append(badge);
       } else if (column==='role' && identity?.role==='Admin' && currentPage()==='users') {
         const badge=element('span',roleCaption(row[column]),'admin-user-role');
@@ -239,15 +302,26 @@ function table(rows, columns, onView, rowActions) {
       tr.append(td);
     }
     if (onView || rowActions) {
-      const td = element('td'); td.className='row-actions'; const button = element('button', 'View', 'text-button');
-      button.setAttribute('aria-label', `View record ${row.id}`);
-      button.addEventListener('click', async () => {
-        button.disabled = true;
-        try { await onView(row); } catch (error) { notification.textContent = error.message; }
-        finally { button.disabled = false; }
-      });
-      if (onView) td.append(button);
-      if (rowActions) rowActions(td,row);
+      const td = element('td'); td.className='row-actions';
+      const actions=adminDirectory?element('div',undefined,'admin-member-actions'):td;
+      if(adminDirectory){
+        td.classList.add('admin-users-actions-cell');
+        actions.setAttribute('role','group');
+        actions.setAttribute('aria-label','Actions for '+adminMemberName(row));
+      }
+      if(onView){
+        const button = element('button', 'View', 'text-button');button.type='button';
+        button.setAttribute('aria-label', `View record ${row.id}`);
+        button.addEventListener('click', async () => {
+          button.disabled = true;
+          try { await onView(row); } catch (error) { notification.textContent = error.message; }
+          finally { button.disabled = false; }
+        });
+        if(adminDirectory)decorateAdminUserAction(button,'view',row);
+        actions.append(button);
+      }
+      if (rowActions) rowActions(actions,row);
+      if(adminDirectory)td.append(actions);
       tr.append(td);
     }
     body.append(tr);
@@ -808,8 +882,13 @@ function confirmRemoval(resource,row) {
   },'danger');controls.append(cancel,confirm);details.append(error,controls);dialog.showModal();
 }
 function managementActions(cell,resource,row) {
-  if(resource!=='users'||row.library_count===1)cell.append(action('Edit',()=>openEditor(resource,row),'text-button'));
-  cell.append(action(resource==='users'?'Remove':'Delete',()=>confirmRemoval(resource,row),'text-button danger-text'));
+  const adminUser=identity?.role==='Admin' && resource==='users' && currentPage()==='users';
+  if(resource!=='users'||row.library_count===1){
+    const edit=action('Edit',()=>openEditor(resource,row),'text-button');
+    cell.append(adminUser?decorateAdminUserAction(edit,'edit',row):edit);
+  }
+  const remove=action(resource==='users'?'Remove':'Delete',()=>confirmRemoval(resource,row),'text-button danger-text');
+  cell.append(adminUser?decorateAdminUserAction(remove,'remove',row):remove);
 }
 
 function librarianStats(counts) {
