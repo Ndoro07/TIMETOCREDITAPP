@@ -1,6 +1,6 @@
 # Phase 8 — Attendance and Credit Settlement: Additive Schema Proposal
 
-**Status: design only; NOT APPROVED TO EXECUTE.** This document does not perform
+**Status: earlier design note, superseded by the newer, verified-scope development work in PR #27. Do NOT execute these examples.** This document does not perform
 SQL Server writes, change the user's database, or enable application features.
 
 ## Why a schema addition is required
@@ -23,11 +23,13 @@ post-migration metadata reviewed before any real database changes.
 ```sql
 -- PROPOSED new table for immutable librarian attendance confirmation.
 CREATE TABLE dbo.Session_attendance (
+    attendance_id INT IDENTITY(1,1) NOT NULL,
     participant_id INT NOT NULL,
     attended BIT NOT NULL,
     confirmed_by_operator_id INT NOT NULL,
     confirmed_at_utc DATETIME2(0) NOT NULL,
-    CONSTRAINT PK_Session_attendance PRIMARY KEY (participant_id),
+    CONSTRAINT PK_Session_attendance PRIMARY KEY (attendance_id),
+    CONSTRAINT UQ_Session_attendance_participant UNIQUE (participant_id),
     CONSTRAINT FK_Session_attendance_participant
         FOREIGN KEY (participant_id)
         REFERENCES dbo.Session_participants(PARTICIPANT_ID),
@@ -38,7 +40,8 @@ CREATE TABLE dbo.Session_attendance (
 
 -- PROPOSED unique settlement ledger: one settlement per participant.
 CREATE TABLE dbo.Session_credit_settlements (
-    participant_id INT NOT NULL,
+    settlement_id INT IDENTITY(1,1) NOT NULL,
+    attendance_id INT NOT NULL,
     spent_transaction_id INT NOT NULL,
     earned_transaction_id INT NOT NULL,
     learner_llid INT NOT NULL,
@@ -46,13 +49,13 @@ CREATE TABLE dbo.Session_credit_settlements (
     credit_amount INT NOT NULL,
     processed_by_operator_id INT NOT NULL,
     processed_at_utc DATETIME2(0) NOT NULL,
-    CONSTRAINT PK_Session_credit_settlements PRIMARY KEY (participant_id),
+    CONSTRAINT PK_Session_credit_settlements PRIMARY KEY (settlement_id),
+    CONSTRAINT UQ_Session_settlements_attendance UNIQUE (attendance_id),
     CONSTRAINT UQ_Session_settlements_spent UNIQUE (spent_transaction_id),
     CONSTRAINT UQ_Session_settlements_earned UNIQUE (earned_transaction_id),
-    CONSTRAINT CK_Session_settlements_positive CHECK (credit_amount > 0),
-    CONSTRAINT FK_Session_settlements_participant
-        FOREIGN KEY (participant_id)
-        REFERENCES dbo.Session_attendance(participant_id),
+    CONSTRAINT FK_Session_settlements_attendance
+        FOREIGN KEY (attendance_id)
+        REFERENCES dbo.Session_attendance(attendance_id),
     CONSTRAINT FK_Session_settlements_spent
         FOREIGN KEY (spent_transaction_id)
         REFERENCES dbo.Transactions(transaction_id),
@@ -97,7 +100,7 @@ attendance, not automatically Present.
    Spent (2) and Earned (1) transaction rows, updates the correct `llid` and
    `vlid` balances, and inserts the matching settlement ledger row. It is
    all-or-nothing; no partial balances or transaction pairs.
-7. The unique participant PK prevents double settlement; existing ledger rows
+7. The UNIQUE participant_id/attendance_id foreign keys prevent duplicate attendance and double settlement; existing ledger rows
    are recognized before any charges are applied.
 
 ## Required migration and safety review before any activation
@@ -125,3 +128,5 @@ The current PR is **not** the attendance UI or credit processing implementation.
 It establishes a concrete, reviewable, additive database shape so those two
 features can be built without abusing existing `Transactions` or
 `Session_participants` fields.
+
+**Authoritative current SQL**: See the single-batch guarded test-copy proposal in `scripts/proposals/phase8-attendance-settlement-P7COPY-only.sql` on the `phase-8-attendance-and-credit-implementation` branch. Never run both script variants.
