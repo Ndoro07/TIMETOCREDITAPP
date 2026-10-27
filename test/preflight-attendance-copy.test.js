@@ -41,7 +41,7 @@ test('refuses absent intent and wrong instance before making any SQL connection'
     {...safeEnv(),DB_NAME:'master'},
   ]){
     assert.throws(()=>verifyConfiguration(env));
-    await assert.rejects(preflight({env,connect:async()=>{connections++;}}));
+    await assert.rejects(preflight({env,connect:async()=>{connections++;}}),{phase:'CONFIGURATION'});
   }
   assert.equal(connections,0);
 });
@@ -67,13 +67,13 @@ test('wrong real database server or disposable marker refuses before schema read
     {...goodIdentity(),database_name:'master'},
   ]){
     const fixture=fakeConnection({identity});
-    await assert.rejects(preflight({env:safeEnv(),...fixture}));
+    await assert.rejects(preflight({env:safeEnv(),...fixture}),{phase:'COPY_IDENTITY'});
     assert.deepEqual(fixture.statements,[IDENTITY_SQL]);
   }
 });
 test('legacy database schema fails closed even when two tables may exist',async()=>{
   const fixture=fakeConnection({schemaStage:'desktop-participants-v1'});
-  await assert.rejects(preflight({env:safeEnv(),...fixture}));
+  await assert.rejects(preflight({env:safeEnv(),...fixture}),{phase:'SCHEMA_EXACT_MATCH'});
   assert.deepEqual(fixture.statements,[IDENTITY_SQL,SCHEMA_QUERY]);
 });
 test('ambiguous/missing Earned and Spent IDs fail closed',async()=>{
@@ -85,7 +85,7 @@ test('ambiguous/missing Earned and Spent IDs fail closed',async()=>{
   ]){
     assert.throws(()=>verifyTypes(rows));
     const fixture=fakeConnection({types:rows});
-    await assert.rejects(preflight({env:safeEnv(),...fixture}));
+    await assert.rejects(preflight({env:safeEnv(),...fixture}),{phase:'TRANSACTION_TYPES_MATCH'});
     assert.deepEqual(fixture.statements,[IDENTITY_SQL,SCHEMA_QUERY,TYPES_SQL]);
   }
 });
@@ -95,7 +95,7 @@ test('missing required completion or credits-processed workflow status fails',as
     [{status_id:6,status_name:'Online Session Completed'},{status_id:8,status_name:'Wrong Label'}],
   ]){
     const fixture=fakeConnection({statuses});
-    await assert.rejects(preflight({env:safeEnv(),...fixture}));
+    await assert.rejects(preflight({env:safeEnv(),...fixture}),{phase:'SESSION_STATUSES_MATCH'});
     assert.deepEqual(fixture.statements,[IDENTITY_SQL,SCHEMA_QUERY,TYPES_SQL,STATUSES_SQL]);
   }
 });
