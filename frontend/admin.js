@@ -707,12 +707,29 @@ async function renderReports(run) {
   content.replaceChildren();
   const actions = document.querySelector('#page-actions');
   const download = element('a', 'Export CSV', 'button'); download.href = `/api/${isLibrarian ? 'operator' : 'admin'}/reports.csv`; download.download = 'library-reports.csv'; actions.append(download);
-  const selectWrapper = element('div'); const selectLabel = element('label', 'Report section'); selectLabel.htmlFor = 'report-section';
+  if(identity?.role==='Admin'){
+    const intro=element('div',undefined,'admin-report-intro');
+    intro.append(element('p','LIBRARY PERFORMANCE','admin-report-kicker'),
+      element('h2','Library activity at a glance'),
+      element('p','Explore summaries from your assigned library. Each section uses current database records.'));
+    content.append(intro);
+  }
+  const selectWrapper = element('div',undefined,identity?.role==='Admin'?'admin-report-filter':undefined);
+  const selectLabel = element('label', 'Report section'); selectLabel.htmlFor = 'report-section';
   const select = element('select'); select.id = 'report-section'; select.add(new Option('All sections',''));
   const names = isLibrarian ? {servicesByStatus:'Services by status',pendingApprovals:'Pending approvals',requestsByStatus:'Requests by status',volunteersOffering:'Volunteers offering services',memberships:'Library memberships',sessionsByStatus:'Session reporting'} : { usersByRole: 'Members by role', servicesByStatus: 'Services by status', requestsByStatus: 'Requests by status', creditBalances: 'Membership credit balances', transactionsByType: 'Transaction credits by type', sessionsByStatus: 'Online sessions by status' };
-  const grid = element('div', undefined, 'report-grid');
+  const grid = element('div', undefined, identity?.role==='Admin'?'report-grid admin-report-grid':'report-grid');
   for (const [key, name] of Object.entries(names)) {
     select.add(new Option(name,key)); const box = panel(name); box.dataset.report = key;
+    if(identity?.role==='Admin'){
+      box.classList.add('admin-report-panel');
+      const rows=report[key];
+      const heading=box.querySelector('h2');
+      const header=element('div',undefined,'admin-report-panel-heading');
+      heading.replaceWith(header);
+      const count=element('span',rows==null?'Unavailable':rows.length+' '+(rows.length===1?'group':'groups'),'admin-report-group-count');
+      header.append(heading,count);
+    }
     const rows = report[key];
     if (rows === null) box.append(info(report.sessionAvailability.reason));
     else if (!rows?.length) box.append(element('p', 'No records in your library.', 'empty'));
