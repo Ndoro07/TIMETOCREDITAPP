@@ -12,6 +12,7 @@ test('session time dropdown uses every existing five-minute slot from 10:00 thro
     {slot_id:6,timeslot:'18:00'},
     {slot_id:7,timeslot:'18:05'},
     {slot_id:8,timeslot:'09:55'},
+    {slot_id:9,timeslot:'10:05:00'}, // Duplicate clock time stays a single choice.
   ];
   assert.deepEqual(timeChoices(rows).map(row=>row.timeslot),['10:00','10:05','10:10','17:55','18:00']);
 });
