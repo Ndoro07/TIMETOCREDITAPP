@@ -55,6 +55,9 @@ test('each history query uses genuine joined ledger/transaction IDs, never guess
   for(const source of [learnerSource,volunteerSource]){
     assert(source.includes('FROM dbo.Session_credit_settlements ledger'));
     assert(source.includes('FROM dbo.Session_credit_settlements ledger')&&source.includes('JOIN dbo.Session_participants sp'));
+    assert(source.includes('ledger.settlement_id AS id'));
+    assert(source.includes('JOIN dbo.Session_attendance attendance ON attendance.attendance_id=ledger.attendance_id'));
+    assert(source.includes('sp.PARTICIPANT_ID=attendance.participant_id'));
     assert(!source.includes('Sessions_meetings_backup'));
     assert(!source.includes('os.request_id'));
     assert(source.includes('request_id=sp.REQUEST_ID'));
