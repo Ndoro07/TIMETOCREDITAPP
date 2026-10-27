@@ -9,22 +9,26 @@ const intColumn=(table_name,column_name)=>({
   is_computed:false,default_constraint:null,has_default:0,
   identity_seed:null,identity_increment:null,default_definition_hash:null,
 });
+const identityColumn=(table,column)=>({
+  ...intColumn(table,column),is_identity:true,identity_seed:'1',identity_increment:'1',
+});
 const otherColumn=(table,column,type,length,precision)=>({
   ...intColumn(table,column),type_name:type,max_length:length,precision,
 });
 const columnDefinitions=Object.freeze({
   Session_attendance:[
-    ['participant_id','int'],['attended','bit'],
+    ['attendance_id','identity'],['participant_id','int'],['attended','bit'],
     ['confirmed_by_operator_id','int'],['confirmed_at_utc','datetime2']
   ],
   Session_credit_settlements:[
-    ['participant_id','int'],['spent_transaction_id','int'],
+    ['settlement_id','identity'],['attendance_id','int'],['spent_transaction_id','int'],
     ['earned_transaction_id','int'],['learner_llid','int'],
     ['volunteer_vlid','int'],['credit_amount','int'],
     ['processed_by_operator_id','int'],['processed_at_utc','datetime2'],
   ],
 });
 const extraColumns=Object.entries(columnDefinitions).flatMap(([table,fields])=>fields.map(([column,type])=>
+  type==='identity'?identityColumn(table,column):
   type==='int'?intColumn(table,column):
   type==='bit'?otherColumn(table,column,'bit',1,1):
   otherColumn(table,column,'datetime2',6,19)
@@ -37,8 +41,10 @@ const index=(table,index_name,column,{primary=false}={})=>({
   key_ordinal:1,is_included_column:false,is_descending_key:false,filter_hash:null,
 });
 const extraIndexes=[
-  index('Session_attendance','PK_Session_attendance','participant_id',{primary:true}),
-  index('Session_credit_settlements','PK_Session_credit_settlements','participant_id',{primary:true}),
+  index('Session_attendance','PK_Session_attendance','attendance_id',{primary:true}),
+  index('Session_attendance','UQ_Session_attendance_participant','participant_id'),
+  index('Session_credit_settlements','PK_Session_credit_settlements','settlement_id',{primary:true}),
+  index('Session_credit_settlements','UQ_Session_settlements_attendance','attendance_id'),
   index('Session_credit_settlements','UQ_Session_settlements_spent','spent_transaction_id'),
   index('Session_credit_settlements','UQ_Session_settlements_earned','earned_transaction_id'),
 ];
@@ -50,7 +56,7 @@ const fk=(name,source_table,source_column,target_table,target_column)=>({
 const extraForeignKeys=[
   fk('FK_Session_attendance_participant','Session_attendance','participant_id','Session_participants','PARTICIPANT_ID'),
   fk('FK_Session_attendance_operator','Session_attendance','confirmed_by_operator_id','Operators','operator_id'),
-  fk('FK_Session_settlements_participant','Session_credit_settlements','participant_id','Session_attendance','participant_id'),
+  fk('FK_Session_settlements_attendance','Session_credit_settlements','attendance_id','Session_attendance','attendance_id'),
   fk('FK_Session_settlements_spent','Session_credit_settlements','spent_transaction_id','Transactions','transaction_id'),
   fk('FK_Session_settlements_earned','Session_credit_settlements','earned_transaction_id','Transactions','transaction_id'),
   fk('FK_Session_settlements_learner','Session_credit_settlements','learner_llid','Libraryusers_libraries','llid'),
