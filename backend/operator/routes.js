@@ -8,8 +8,9 @@ const {createOperatorRepository}=require('./repository');
 const {createOperatorService}=require('./service');
 const {createSessionCompletionService,canCompleteSession}=require('../sessions/completion-service');
 const {createCreditPreviewService}=require('../sessions/credit-preview');
+const {createSessionAccountingService}=require('../sessions/accounting-service');
 const RESOURCES=new Set(['services','requests','members','volunteers','sessions','locations']);
-function createOperatorRouter(repository=createOperatorRepository(),service=createOperatorService(),sessionSecret,sessionCompletion=createSessionCompletionService(),creditPreview=createCreditPreviewService()) {
+function createOperatorRouter(repository=createOperatorRepository(),service=createOperatorService(),sessionSecret,sessionCompletion=createSessionCompletionService(),creditPreview=createCreditPreviewService(),accounting=createSessionAccountingService()) {
   const router=express.Router();
   router.use(requireRole('Operator'));
   router.use((req,_res,next)=>{
@@ -30,6 +31,9 @@ function createOperatorRouter(repository=createOperatorRepository(),service=crea
   router.post('/sessions/:id/complete',async(req,res)=>res.json(await sessionCompletion.complete({...context(req),role:'Operator'},recordId(req.params.id),req.body)));
   // Read-only attendance/credit preview: no attendance is inferred, and no balances are updated.
   router.get('/sessions/:id/credit-preview',async(req,res)=>res.json(await creditPreview.preview({...context(req),role:'Operator'},recordId(req.params.id))));
+  router.get('/sessions/:id/accounting',async(req,res)=>res.json(await accounting.preview({...context(req),role:'Operator'},recordId(req.params.id))));
+  router.post('/sessions/:id/attendance',async(req,res)=>res.json(await accounting.confirmAttendance({...context(req),role:'Operator'},recordId(req.params.id),req.body)));
+  router.post('/sessions/:id/process-credits',async(req,res)=>res.json(await accounting.processCredits({...context(req),role:'Operator'},recordId(req.params.id),req.body)));
   const annotateSessions=(result)=>{
     if(result.available===true&&Array.isArray(result.rows))
       result.rows=result.rows.map(row=>({...row,can_complete:sessionCompletion.available===true&&canCompleteSession(row)}));
