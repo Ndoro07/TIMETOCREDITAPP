@@ -9,6 +9,9 @@ const {createReadQuery}=require('../backend/database/read-query');
 const {SCHEMA_QUERY}=require('../backend/database/schema');
 const {createSessionRepository}=require('../backend/sessions/repository');
 const STAGE='desktop-participants-v1';
+const FIXTURE_STAGE='desktop-participants-fixture-v1';
+// This adapter is only for isolated SQLite fixtures; production uses detectStage.
+const verifyTestFixture=(report)=>{verifyParticipantFixture(report);return STAGE;};
 const CLOCK=new Date('2030-01-02T09:30:00Z'); // 11:30 South African time.
 function makeSessionAppFixture() {
   const f=makeLibraryUserAppFixture(),state=f.store.state;f.store.stage=STAGE;
@@ -26,14 +29,14 @@ function makeSessionAppFixture() {
     {participant_id:5,request_id:6,session_id:4}];
   state.Timeslots=[{slot_id:1,timeslot:'10:00'},{slot_id:2,timeslot:'11:00'},{slot_id:3,timeslot:'12:00'},{slot_id:4,timeslot:'18:00'},
     {slot_id:5,timeslot:'09:30'},{slot_id:6,timeslot:'19:00'},{slot_id:7,timeslot:'not a time'}];
-  const observed={report:stageReport(STAGE),events:[],calls:[],clock:CLOCK};
+  const observed={report:stageReport(FIXTURE_STAGE),events:[],calls:[],clock:CLOCK};
   function evaluate(sql,parameters,rows=f.store.state) {
     assert(!/\b(INSERT|UPDATE|DELETE|MERGE|ALTER|CREATE|DROP|TRUNCATE)\b/i.test(sql),'Session paths must remain read-only');
     const db=new DatabaseSync(':memory:');
     try {
       db.function('CONCAT',{varargs:true},(...args)=>args.map(a=>a??'').join(''));
       db.function('CHARINDEX',(needle,haystack)=>haystack.toLowerCase().indexOf(needle.toLowerCase())+1);
-      const tables=new Map();for(const c of stageContract(STAGE).columns){if(!tables.has(c.table_name))tables.set(c.table_name,[]);tables.get(c.table_name).push(c);}
+      const tables=new Map();for(const c of stageContract(FIXTURE_STAGE).columns){if(!tables.has(c.table_name))tables.set(c.table_name,[]);tables.get(c.table_name).push(c);}
       for(const [table,columns] of tables){
         db.exec(`CREATE TABLE "${table}" (${columns.map(c=>`"${c.column_name}" ${c.type_name==='int'?'INTEGER':'TEXT'}`).join(',')});`);
         const insert=db.prepare(`INSERT INTO "${table}" VALUES (${columns.map(()=>'?').join(',')})`);
@@ -60,8 +63,8 @@ function makeSessionAppFixture() {
       observed.calls.push({sql,parameters:this.parameters});return{recordsets:evaluate(sql,this.parameters)};
     }
   }
-  const query=createReadQuery(async work=>work({}, {Transaction,Request,ISOLATION_LEVEL:{READ_COMMITTED:2,SERIALIZABLE:4},Int:1,NVarChar:()=>2,MAX:1000}),{verifySchema:verifyParticipantFixture});
-  const sessionRepository=createSessionRepository({query,inspect:async()=>structuredClone(observed.report),now:()=>observed.clock,verifySchema:verifyParticipantFixture});
+  const query=createReadQuery(async work=>work({}, {Transaction,Request,ISOLATION_LEVEL:{READ_COMMITTED:2,SERIALIZABLE:4},Int:1,NVarChar:()=>2,MAX:1000}),{verifySchema:verifyTestFixture});
+  const sessionRepository=createSessionRepository({query,inspect:async()=>structuredClone(observed.report),now:()=>observed.clock,verifySchema:verifyTestFixture});
   for(const key of ['adminRepository','operatorRepository','volunteerRepository','libraryUserRepository'])f[key].sessionList=sessionRepository.list;
   f.volunteerRepository.sessionPlanningOptions=sessionRepository.planningOptions;
   f.volunteerRepository.validateSessionPlan=sessionRepository.validatePlan;
