@@ -1976,3 +1976,192 @@ body.admin-locations-page {
 @media (prefers-reduced-motion: reduce) {
   .admin-locations-page .admin-location-tab { transition: none; }
 }
+
+
+/* Reference data editor: polished Add/Edit Location and City dialogs. */
+#record-dialog.reference-editor-dialog {
+  width: min(740px, calc(100vw - 2rem));
+  max-height: min(88dvh, 860px);
+  padding: 0;
+  border: 1px solid #d4e5e9;
+  border-radius: 18px;
+  background: #fff;
+  color: #183c54;
+  overflow-y: auto;
+  box-shadow: 0 30px 90px rgba(11,35,53,.22);
+}
+#record-dialog.reference-editor-dialog::backdrop {
+  background: rgba(15,35,53,.60);
+}
+#record-dialog.reference-editor-dialog .dialog-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.55rem 1.75rem 1.2rem;
+  margin: 0;
+  background: linear-gradient(115deg,#f0f9f7 0%,#f7fafc 72%,#fff 100%);
+  border-bottom: 1px solid #e0ecef;
+  border-top: 4px solid #0d9488;
+}
+#record-dialog.reference-editor-dialog .dialog-heading h2 {
+  margin: 0;
+  color: #153850;
+  font-weight: 820;
+  font-size: clamp(1.3rem,2.6vw,1.6rem);
+  letter-spacing: -.027em;
+  line-height: 1.2;
+}
+#record-dialog.reference-editor-dialog #close-dialog {
+  background: #fff;
+  border: 1px solid #d7e5eb;
+  border-radius: 9px;
+  color: #3b6078;
+  padding: .55rem .85rem;
+  min-height: 40px;
+  font-size: .82rem;
+  font-weight: 700;
+  box-shadow: none;
+  flex-shrink: 0;
+}
+#record-dialog.reference-editor-dialog #close-dialog:hover {
+  background: #e9f5f2;
+  border-color: #9bd4c9;
+  color: #096b64;
+}
+#record-dialog.reference-editor-dialog #record-details {
+  padding: 1.4rem 1.75rem 1.65rem;
+}
+#record-dialog.reference-editor-dialog .reference-editor-intro {
+  color: #647c8d;
+  font-size: .89rem;
+  line-height: 1.6;
+  margin: 0 0 1.15rem;
+}
+#record-dialog.reference-editor-dialog .reference-editor-form {
+  width: 100%;
+  max-width: 100%;
+}
+#record-dialog.reference-editor-dialog .notice.info {
+  color: #755826;
+  background: #fff9ed;
+  border: 1px solid #f0dfbb;
+  border-radius: 10px;
+  padding: .85rem 1rem;
+  margin-bottom: 1.3rem;
+  line-height: 1.5;
+  font-size: .82rem;
+}
+#record-dialog.reference-editor-dialog .form-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 1.15rem;
+  margin: .35rem 0 1.65rem;
+}
+#record-dialog.reference-editor-dialog .form-grid > div {
+  min-width: 0;
+}
+#record-dialog.reference-editor-dialog .form-grid label {
+  display: block;
+  color: #344f63;
+  font-size: .8rem;
+  line-height: 1.5;
+  font-weight: 760;
+  margin-bottom: .48rem;
+}
+#record-dialog.reference-editor-dialog .form-grid input,
+#record-dialog.reference-editor-dialog .form-grid select {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid #ccdae2;
+  border-radius: 10px;
+  background: #fff;
+  color: #153c53;
+  font-size: .91rem;
+  padding: .72rem .9rem;
+  transition: border-color .15s ease,box-shadow .15s ease;
+}
+#record-dialog.reference-editor-dialog .form-grid input:focus,
+#record-dialog.reference-editor-dialog .form-grid select:focus {
+  border-color: #0d9488;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(13,148,136,.16);
+}
+#record-dialog.reference-editor-dialog .form-grid input::placeholder {
+  color: #8b9eab;
+}
+#record-dialog.reference-editor-dialog .form-error {
+  color: #a33a45;
+  font-size: .84rem;
+  line-height: 1.5;
+  margin: .5rem 0;
+}
+#record-dialog.reference-editor-dialog .form-error:empty {
+  display: none;
+}
+#record-dialog.reference-editor-dialog .form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: .7rem;
+  padding-top: 1.2rem;
+  margin: 0;
+  border-top: 1px solid #e2eaef;
+}
+#record-dialog.reference-editor-dialog .form-actions button {
+  min-height: 44px;
+  padding: .7rem 1.2rem;
+  border-radius: 9px;
+  font-size: .86rem;
+  font-weight: 760;
+}
+#record-dialog.reference-editor-dialog .form-actions button:first-child {
+  background: #fff;
+  border: 1px solid #cfdfe6;
+  color: #36576d;
+}
+#record-dialog.reference-editor-dialog .form-actions button:first-child:hover {
+  background: #f2f7f9;
+}
+#record-dialog.reference-editor-dialog .form-actions button:last-child {
+  background: #087f76;
+  border: 1px solid #087f76;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(8,127,118,.16);
+}
+#record-dialog.reference-editor-dialog .form-actions button:last-child:hover:not(:disabled) {
+  background: #06685f;
+  border-color: #06685f;
+}
+#record-dialog.reference-editor-dialog .form-actions button:focus-visible,
+#record-dialog.reference-editor-dialog #close-dialog:focus-visible {
+  outline: 3px solid #66cdbd;
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  #record-dialog.reference-editor-dialog {
+    width: calc(100vw - 1.5rem);
+    border-radius: 14px;
+  }
+  #record-dialog.reference-editor-dialog .dialog-heading {
+    padding: 1.2rem 1.1rem 1rem;
+  }
+  #record-dialog.reference-editor-dialog #record-details {
+    padding: 1.2rem 1.1rem 1.35rem;
+  }
+  #record-dialog.reference-editor-dialog .form-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+}
+@media (max-width: 370px) {
+  #record-dialog.reference-editor-dialog .form-actions button {
+    flex: 1 1 0;
+    padding: .65rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #record-dialog.reference-editor-dialog .form-grid input,
+  #record-dialog.reference-editor-dialog .form-grid select {
+    transition: none;
+  }
+}
