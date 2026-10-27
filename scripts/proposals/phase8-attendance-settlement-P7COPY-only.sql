@@ -3,8 +3,7 @@
 -- This script is intentionally restricted to disposable SAVAGEZA\P7COPY.
 -- It does NOT touch the live SAVAGEZA\SQLEXPRESS instance.
 -- Run only after reviewing the updated exact metadata contract.
-USE master;
-GO
+USE [TIMETOCREDITDB];
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
@@ -17,16 +16,13 @@ BEGIN
   THROW 51001,'STOP: TIMETOCREDITDB does not exist on disposable P7COPY.',1;
 END;
 IF NOT EXISTS (
-  SELECT 1 FROM [TIMETOCREDITDB].sys.extended_properties ep
+  SELECT 1 FROM sys.extended_properties ep
   WHERE ep.class=0 AND ep.name=N'TIMETOCREDITAPP_DISPOSABLE_COPY'
     AND CONVERT(nvarchar(128),ep.value)=N'desktop-session-writer-disposable-v1'
 )
 BEGIN
   THROW 51002,'STOP: reviewed disposable-copy marker is missing.',1;
 END;
-GO
-USE [TIMETOCREDITDB];
-GO
 IF OBJECT_ID(N'dbo.Session_attendance',N'U') IS NOT NULL OR
    OBJECT_ID(N'dbo.Session_credit_settlements',N'U') IS NOT NULL
 BEGIN
@@ -36,7 +32,7 @@ END;
 BEGIN TRY
   BEGIN TRANSACTION;
 
-  -- The P7COPY backup predates the Earned/Spent lookup rows added on the original.
+  -- P7COPY may predate the Earned/Spent lookup rows added on the original.
   -- This insert is ONLY inside the independently guarded disposable-copy transaction.
   IF NOT EXISTS (SELECT 1 FROM dbo.Transaction_types WITH (UPDLOCK,HOLDLOCK) WHERE type_name=N'Earned')
     INSERT dbo.Transaction_types(type_name) VALUES(N'Earned');
