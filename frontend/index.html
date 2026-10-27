@@ -3,15 +3,77 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Library Learning Services and Credits System: connect library members, volunteers and librarians through educational services.">
   <title>Library Learning Services and Credits System</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <main>
-    <img class="library-logo" src="book.svg" alt="" width="38" height="38"><p class="eyebrow">Your library learning community</p>
-    <h1>Library Learning Services and Credits System</h1>
-    <p>A foundation for library learning, volunteer services, and time credits.</p>
-    <p><a href="/login">Log in to your library dashboard</a></p>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header">
+    <div class="site-container header-inner">
+      <a class="brand" href="/" aria-label="Library Learning home">
+        <img src="book.svg" alt="" width="38" height="38">
+        <span>Library<span class="brand-accent">Learning</span></span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a class="nav-about" href="#how-it-works">How it works</a>
+        <a class="nav-login" href="/login">Log in <span aria-hidden="true">→</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <section class="hero">
+      <div class="site-container hero-layout">
+        <div class="hero-copy">
+          <p class="eyebrow">YOUR LIBRARY · YOUR COMMUNITY</p>
+          <h1>Share knowledge.<br><span>Grow together.</span></h1>
+          <p class="hero-description">A welcoming place for library members to request learning support, volunteers to offer their skills, and librarians to connect the community.</p>
+          <div class="hero-actions">
+            <a class="button-primary" href="/login">Go to my dashboard <span aria-hidden="true">→</span></a>
+            <a class="button-secondary" href="#how-it-works">Explore the system</a>
+          </div>
+          <p class="access-note">Already registered? Sign in using your library username. For a new account, contact your library administrator.</p>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="art-ring art-ring-one"></div>
+          <div class="art-ring art-ring-two"></div>
+          <div class="art-card art-card-top"><span class="art-icon">✦</span><span>Learn new skills</span></div>
+          <div class="art-center"><img src="book.svg" alt="" width="88" height="88"><strong>Learning starts here</strong><span>Connect · Share · Succeed</span></div>
+          <div class="art-card art-card-bottom"><span class="art-icon">✓</span><span>Support your community</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="roles-section" aria-labelledby="roles-title">
+      <div class="site-container">
+        <p class="section-label">ONE COMMUNITY, FOUR ROLES</p>
+        <h2 id="roles-title">A workspace for everyone</h2>
+        <p class="section-description">Each person sees a dashboard tailored to their role and registered library.</p>
+        <div class="role-grid">
+          <article class="role-card"><span class="role-icon" aria-hidden="true">📖</span><h3>Library Users</h3><p>Browse approved services at your libraries, request learning support and view your requests.</p></article>
+          <article class="role-card"><span class="role-icon" aria-hidden="true">🤝</span><h3>Volunteers</h3><p>Offer your skills, respond to service requests and preview learning-session plans.</p></article>
+          <article class="role-card"><span class="role-icon" aria-hidden="true">📋</span><h3>Librarians</h3><p>Review offered services and manage requests and information for your assigned library.</p></article>
+          <article class="role-card"><span class="role-icon" aria-hidden="true">⚙️</span><h3>Administrators</h3><p>Manage authorized users, library memberships and shared system information.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="steps-section" id="how-it-works" aria-labelledby="steps-title">
+      <div class="site-container steps-layout">
+        <div><p class="section-label">HOW IT WORKS</p><h2 id="steps-title">Learning support, made simple.</h2><p>Start with an account at a participating library and access the tools available to your role.</p></div>
+        <ol class="steps-list">
+          <li><span class="step-number">01</span><div><h3>Sign in</h3><p>Use your existing library account to access your personal dashboard.</p></div></li>
+          <li><span class="step-number">02</span><div><h3>Find or offer services</h3><p>Browse approved educational services or volunteer to help others.</p></div></li>
+          <li><span class="step-number">03</span><div><h3>Connect with your library</h3><p>Follow service requests and access the session and credit information available to your role.</p></div></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="final-cta">
+      <div class="site-container final-cta-inner"><div><p class="section-label">READY TO BEGIN?</p><h2>Your next learning opportunity starts here.</h2></div><a class="button-light" href="/login">Log in to continue <span aria-hidden="true">→</span></a></div>
+    </section>
   </main>
+  <footer class="site-footer"><div class="site-container"><span>© 2026 Library Learning Services and Credits System</span><span>Built for connected library communities</span></div></footer>
 </body>
 </html>
