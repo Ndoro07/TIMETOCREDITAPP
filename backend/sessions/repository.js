@@ -2,7 +2,7 @@ const {runQuery}=require('../database/read-query');
 const {inspectSchema}=require('../database/schema');
 const {detectStage}=require('../database/stages');
 const {AccessError}=require('../auth/authorization');
-const {schedulePlan,timeChoices,meetingLink,joinWindow,civilDate}=require('./validation');
+const {schedulePlan,timeChoices,meetingLink,joinWindow,civilDate,checkLinkedSessionConflicts}=require('./validation');
 const {statusSql,sessionLabelSql}=require('../auth/statuses');
 const REQUIRED_STAGE='desktop-participants-v1';
 const WRITE_REASON='Session creation is unavailable pending approval of database consistency, membership and duplicate-assignment protections. You can validate a scheduling plan; no session will be saved.';
@@ -113,8 +113,30 @@ function createSessionRepository({query=runQuery,inspect=inspectSchema,now=()=>n
     if(context.libraryId&&plan.library_id!==context.libraryId)throw new AccessError('Access denied for this library.');
     if(!options.services.some(s=>s.service_id===plan.service_id&&s.library_id===plan.library_id)
       ||plan.request_ids.some(id=>!options.requests.some(r=>r.request_id===id&&r.service_id===plan.service_id&&r.library_id===plan.library_id)))throw new AccessError('The selected service or requests are not eligible within your registered library.',404);
+    // The candidate identities are derived from approved requests using the same
+    // exact role/library/ownership source as the scheduling form, not browser IDs.
+    // No unrelated session details are returned to the Volunteer.
+    const keys=plan.request_ids.map((_,i)=>'@request'+i).join(',');
+    const values=Object.fromEntries(plan.request_ids.map((id,i)=>['request'+i,id]));
+    const [linkedSchedules]=await read(`WITH selected_requests AS (
+      SELECT DISTINCT candidate.luid FROM (${REQUEST_SOURCE}) candidate
+      WHERE candidate.volunteer_person_id=@personId AND candidate.library_id=@libraryId
+        AND candidate.service_id=@serviceId AND candidate.request_id IN (${keys})
+    )
+    SELECT DISTINCT os.session_id,os.session_date,os.start_time,os.end_time
+    FROM dbo.Online_sessions os
+    JOIN dbo.Session_participants member_link ON member_link.SESSION_ID=os.session_id
+    LEFT JOIN dbo.Service_requests linked_request ON linked_request.request_id=member_link.REQUEST_ID
+    LEFT JOIN dbo.Services linked_service ON linked_service.service_id=linked_request.service_id
+    LEFT JOIN dbo.Volunteers_libraries linked_vl ON linked_vl.vlid=linked_service.vlid
+    LEFT JOIN dbo.Volunteers linked_owner ON linked_owner.volunteer_id=linked_vl.volunteer_id
+    WHERE linked_owner.person_id=@personId
+      OR EXISTS(SELECT 1 FROM selected_requests selected WHERE selected.luid=linked_request.luid);`,
+      {personId:context.personId,libraryId:plan.library_id,serviceId:plan.service_id,...values});
+    checkLinkedSessionConflicts(plan,linkedSchedules);
     return {valid:true,saved:false,writingEnabled:false,reason:WRITE_REASON,plan,linked_requests:plan.request_ids.length,
-      message:'Plan validated against current records. No session was created, no places were reserved, and no credits changed.'};
+      previewOnly:true,conflictScope:'currently linked sessions',
+      message:'Plan validated; no overlap found among currently linked sessions for this Volunteer or the selected learners. No session was created, no places were reserved, and no credits changed. Conflicts must be rechecked before any future save.'};
   }
   return {availability,list,summary,planningOptions,validatePlan};
 }
