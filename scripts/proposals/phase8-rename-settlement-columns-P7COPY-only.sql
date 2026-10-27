@@ -113,16 +113,14 @@ BEGIN TRY
   IF @rename_count>0 AND OBJECT_ID(N'dbo.VW_SESSION_CREDIT_REPORT',N'V') IS NOT NULL
     THROW 51308,'STOP: Existing lecturer report depends on old names. Review/replace that view before any column rename.',1;
 
+  -- Stop conservatively if ANY persisted view/function/module depends on the
+  -- settlement table; SQL Server can omit column IDs for non-schema-bound views.
   IF @rename_count>0 AND EXISTS(
-    SELECT 1
-    FROM sys.sql_expression_dependencies d
-    JOIN sys.columns c
-      ON c.object_id=d.referenced_id AND c.column_id=d.referenced_minor_id
-    JOIN @names n ON n.old_column=c.name
+    SELECT 1 FROM sys.sql_expression_dependencies d
     WHERE d.referenced_id=OBJECT_ID(N'dbo.Session_credit_settlements')
       AND d.referencing_id<>d.referenced_id
   )
-    THROW 51309,'STOP: Another SQL object depends on a column being renamed.',1;
+    THROW 51309,'STOP: Another SQL module references settlements. Review its definitions before renaming.',1;
 
   IF COL_LENGTH(N'dbo.Session_credit_settlements',N'processed_by_operator_id') IS NOT NULL
     EXEC sys.sp_rename
