@@ -31,9 +31,9 @@ test('spent history is scoped to the Library User and their exact registered lib
   }});
   const output=await history.list('Library User',9,2,{page:2,pageSize:10});
   assert.equal(output.rows[0].type_name,'Spent');
-  assert(calls[0].sql.includes('ledger.learner_llid'));
+  assert(calls[0].sql.includes('ledger.llid'));
   assert(calls[0].sql.includes('tx.ttid=2'));
-  assert(calls[0].sql.includes('ul.llid=ledger.learner_llid'));
+  assert(calls[0].sql.includes('ul.llid=ledger.llid'));
   assert.equal(calls[0].args.libraryId,2);
   assert.equal(calls[0].args.offset,10);
 });
