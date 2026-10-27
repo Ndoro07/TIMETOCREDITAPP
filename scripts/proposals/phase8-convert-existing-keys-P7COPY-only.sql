@@ -94,46 +94,34 @@ BEGIN TRY
   )
     THROW 51030, 'STOP: unexpected table trigger requires review.', 1;
 
-  -- Remove ONLY the reviewed old FK and old PK constraints, not their tables.
-  ALTER TABLE dbo.Session_credit_settlements
-    DROP CONSTRAINT FK_Session_settlements_participant;
-  ALTER TABLE dbo.Session_credit_settlements
-    DROP CONSTRAINT PK_Session_credit_settlements;
-  ALTER TABLE dbo.Session_attendance
-    DROP CONSTRAINT PK_Session_attendance;
+  -- These ALTER statements run in separately compiled dynamic batches after
+  -- every safety guard passes, but remain inside the SAME SQL transaction.
+  -- This avoids SQL Server compile-time column-resolution problems when
+  -- a new column is added and then referenced later in the current batch.
+  EXEC sys.sp_executesql N'ALTER TABLE dbo.Session_credit_settlements DROP CONSTRAINT FK_Session_settlements_participant;';
+  EXEC sys.sp_executesql N'ALTER TABLE dbo.Session_credit_settlements DROP CONSTRAINT PK_Session_credit_settlements;';
+  EXEC sys.sp_executesql N'ALTER TABLE dbo.Session_attendance DROP CONSTRAINT PK_Session_attendance;';
 
-  -- Add independently generated identity values.
-  ALTER TABLE dbo.Session_attendance
-    ADD attendance_id int IDENTITY(1,1) NOT NULL;
-  ALTER TABLE dbo.Session_credit_settlements
-    ADD settlement_id int IDENTITY(1,1) NOT NULL;
-  ALTER TABLE dbo.Session_credit_settlements
-    ADD attendance_id int NULL;
+  EXEC sys.sp_executesql N'ALTER TABLE dbo.Session_attendance ADD attendance_id int IDENTITY(1,1) NOT NULL;';
+  EXEC sys.sp_executesql N'ALTER TABLE dbo.Session_credit_settlements ADD settlement_id int IDENTITY(1,1) NOT NULL;';
+  EXEC sys.sp_executesql N'ALTER TABLE dbo.Session_credit_settlements ADD attendance_id int NULL;';
 
-  -- The old settlement participant_id column is no longer needed; its table
-  -- was verified empty above, so no participant data is being discarded.
-  ALTER TABLE dbo.Session_credit_settlements
-    DROP COLUMN participant_id;
-  ALTER TABLE dbo.Session_credit_settlements
-    ALTER COLUMN attendance_id int NOT NULL;
+  -- The older settlement participant_id column is retired ONLY because the
+  -- script verifies that both tables contain zero records beforehand.
+  EXEC sys.sp_executesql N'ALTER TABLE dbo.Session_credit_settlements DROP COLUMN participant_id;';
+  EXEC sys.sp_executesql N'ALTER TABLE dbo.Session_credit_settlements ALTER COLUMN attendance_id int NOT NULL;';
 
-  ALTER TABLE dbo.Session_attendance
-    ADD CONSTRAINT PK_Session_attendance
-      PRIMARY KEY CLUSTERED(attendance_id);
-  ALTER TABLE dbo.Session_attendance
-    ADD CONSTRAINT UQ_Session_attendance_participant
-      UNIQUE NONCLUSTERED(participant_id);
-
-  ALTER TABLE dbo.Session_credit_settlements
-    ADD CONSTRAINT PK_Session_credit_settlements
-      PRIMARY KEY CLUSTERED(settlement_id);
-  ALTER TABLE dbo.Session_credit_settlements
-    ADD CONSTRAINT UQ_Session_settlements_attendance
-      UNIQUE NONCLUSTERED(attendance_id);
-  ALTER TABLE dbo.Session_credit_settlements
+  EXEC sys.sp_executesql N'ALTER TABLE dbo.Session_attendance
+    ADD CONSTRAINT PK_Session_attendance PRIMARY KEY CLUSTERED(attendance_id);';
+  EXEC sys.sp_executesql N'ALTER TABLE dbo.Session_attendance
+    ADD CONSTRAINT UQ_Session_attendance_participant UNIQUE NONCLUSTERED(participant_id);';
+  EXEC sys.sp_executesql N'ALTER TABLE dbo.Session_credit_settlements
+    ADD CONSTRAINT PK_Session_credit_settlements PRIMARY KEY CLUSTERED(settlement_id);';
+  EXEC sys.sp_executesql N'ALTER TABLE dbo.Session_credit_settlements
+    ADD CONSTRAINT UQ_Session_settlements_attendance UNIQUE NONCLUSTERED(attendance_id);';
+  EXEC sys.sp_executesql N'ALTER TABLE dbo.Session_credit_settlements
     ADD CONSTRAINT FK_Session_settlements_attendance
-      FOREIGN KEY(attendance_id)
-      REFERENCES dbo.Session_attendance(attendance_id);
+      FOREIGN KEY(attendance_id) REFERENCES dbo.Session_attendance(attendance_id);';
 
   COMMIT TRANSACTION;
 
