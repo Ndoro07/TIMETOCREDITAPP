@@ -82,7 +82,10 @@ document.addEventListener('click', (event) => {
 });
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !sidebar.hidden) setNavigation(false, true); });
 document.querySelector('#close-dialog').addEventListener('click', () => dialog.close());
-dialog.addEventListener('close', () => { if (!dialog.open) document.querySelector('#record-details').replaceChildren(); });
+dialog.addEventListener('close', () => {
+  dialog.classList.remove('reference-editor-dialog');
+  if (!dialog.open) document.querySelector('#record-details').replaceChildren();
+});
 dialog.addEventListener('cancel', (event) => { if (dialog.dataset.busy === 'true') event.preventDefault(); });
 
 function buildNavigation(groups) {
@@ -773,8 +776,23 @@ async function openEditor(resource,row) {
       await api(resource+(row?'/'+row.id:''),row?'PUT':'POST',data);await saved('Changes saved successfully.');
     },()=>dialog.close(),{global:resource!=='users'});
     if(request!==editorRequest || requestedPage!==currentPage())return;
-    document.querySelector('#dialog-title').textContent=(row?'Edit ':'Add ')+(resource==='users'?'user':resource==='cities'?'city':resource==='locations'?'location':'category');
-    document.querySelector('#record-details').replaceChildren(form);dialog.showModal();
+    const itemName=resource==='users'?'User':resource==='cities'?'City':resource==='locations'?'Location':'Category';
+    document.querySelector('#dialog-title').textContent=(row?'Edit ':'Add ')+itemName;
+    const isLocationReference=['locations','cities'].includes(resource);
+    dialog.classList.toggle('reference-editor-dialog',isLocationReference);
+    const details=document.querySelector('#record-details');
+    if(isLocationReference){
+      form.classList.add('reference-editor-form');
+      const introduction=element('p',
+        resource==='locations'
+          ? row?'Update this location and its associated city.':'Enter the location name and select its city.'
+          : row?'Update this city name.':'Add a city that library locations can use.',
+        'reference-editor-intro');
+      details.replaceChildren(introduction,form);
+    } else {
+      details.replaceChildren(form);
+    }
+    dialog.showModal();
   }catch(error){notification.textContent=error.message;notification.className='';}
 }
 function confirmRemoval(resource,row) {
