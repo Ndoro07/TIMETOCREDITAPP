@@ -99,10 +99,9 @@ async function processInReviewedSchema({connect=withConnection,now=()=>new Date(
       if(session.status_id===processedId)throw rejection('Credits were already processed for this session. No balances were changed.');
       if(session.status_id!==completedId)throw rejection('Complete the session before processing attendance and credits.');
 
-      const [types,operators,linked]=await Promise.all([
-        query("SELECT ttid,type_name FROM dbo.Transaction_types WITH (UPDLOCK,HOLDLOCK) WHERE ttid IN (1,2) OR LOWER(LTRIM(RTRIM(type_name))) IN ('earned','spent');"),
-        query('SELECT operator_id FROM dbo.Operators WITH (UPDLOCK,HOLDLOCK) WHERE person_id=@personId AND library_id=@libraryId;',params),
-        query(scopeSql(SESSION_CTE+[
+      const types=await query("SELECT ttid,type_name FROM dbo.Transaction_types WITH (UPDLOCK,HOLDLOCK) WHERE ttid IN (1,2) OR LOWER(LTRIM(RTRIM(type_name))) IN ('earned','spent');");
+      const operators=await query('SELECT operator_id FROM dbo.Operators WITH (UPDLOCK,HOLDLOCK) WHERE person_id=@personId AND library_id=@libraryId;',params);
+      const linked=await query(scopeSql(SESSION_CTE+[
           ' SELECT vl.participant_id,vl.request_id,vl.library_id,vl.service_id,vl.luid,vl.llid,vl.vlid,',
           ' s.time_credit AS service_credits,',
           ' lm.credit_balance AS learner_balance,vm.credit_balance AS volunteer_balance',
@@ -113,8 +112,7 @@ async function processInReviewedSchema({connect=withConnection,now=()=>new Date(
           ' JOIN dbo.Volunteers_libraries vm WITH (UPDLOCK,HOLDLOCK)',
           '   ON vm.vlid=vl.vlid AND vm.library_id=vl.library_id',
           ' WHERE vl.session_id=@sessionId AND vl.library_id=@libraryId ORDER BY vl.participant_id;',
-        ].join('\n'),REQUIRED_STAGE),params),
-      ]);
+        ].join('\n'),REQUIRED_STAGE),params);
       const names=normalizeTypes(types.recordset||[]);
       if(!names.ready)throw rejection(names.reason);
       if(operators.recordset?.length!==1||!validId(operators.recordset[0].operator_id))
