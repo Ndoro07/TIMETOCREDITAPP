@@ -23,7 +23,7 @@ function mock({stage='extended',statuses=[
   const state={
     balances:{21:6,22:6},volunteerBalance:10,
     attendance:[],settlements:[],transactions:[],
-    lastId:100,queries:[],events:[],failLedger:false,
+    lastId:100,lastAttendanceId:200,lastSettlementId:300,queries:[],events:[],failLedger:false,
     sessionStatus,
     participants:participants||[
       {participant_id:21,request_id:41,requester:'First Learner',service_id:4,library_id:1,luid:1,llid:21,vlid:7,service_credits:2},
@@ -40,7 +40,8 @@ function mock({stage='extended',statuses=[
       async begin(iso){assert.equal(iso,4);this.snapshot=structuredClone({
         balances:state.balances,volunteerBalance:state.volunteerBalance,
         attendance:state.attendance,settlements:state.settlements,
-        transactions:state.transactions,lastId:state.lastId
+        transactions:state.transactions,lastId:state.lastId,
+        lastAttendanceId:state.lastAttendanceId,lastSettlementId:state.lastSettlementId
       });state.events.push('begin');}
       async commit(){state.events.push('commit');}
       async rollback(){
@@ -66,14 +67,19 @@ function mock({stage='extended',statuses=[
         })));
         if(q.startsWith('SELECT status_id,status_name FROM dbo.Statuses'))return result(statuses);
         if(q.startsWith('SELECT a.* FROM dbo.Session_attendance'))return result(structuredClone(state.attendance));
-        if(q.startsWith('SELECT x.* FROM dbo.Session_credit_settlements'))return result(structuredClone(state.settlements));
+        if(q.startsWith('SELECT x.*,a.participant_id FROM dbo.Session_credit_settlements'))
+          return result(state.settlements.map(x=>({
+            ...structuredClone(x),
+            participant_id:state.attendance.find(a=>a.attendance_id===x.attendance_id)?.participant_id,
+          })));
         if(q.startsWith('SELECT ttid,type_name FROM dbo.Transaction_types'))return result([
           {ttid:1,type_name:'Earned'},{ttid:2,type_name:'Spent'}
         ]);
         if(q.startsWith('INSERT dbo.Session_attendance')){
-          state.attendance.push({participant_id:this.p.participantId,attended:this.p.attended,
+          const id=++state.lastAttendanceId;
+          state.attendance.push({attendance_id:id,participant_id:this.p.participantId,attended:this.p.attended,
             confirmed_by_operator_id:this.p.operatorId,confirmed_at_utc:'2026-10-27T10:00:00Z'});
-          return result([{participant_id:this.p.participantId}]);
+          return result([{id,participant_id:this.p.participantId}]);
         }
         if(q.startsWith('UPDATE dbo.Libraryusers_libraries')){
           if(state.balances[this.p.llid]<this.p.amount)return result([]);
@@ -92,13 +98,16 @@ function mock({stage='extended',statuses=[
         }
         if(q.startsWith('INSERT dbo.Session_credit_settlements')){
           if(state.failLedger)throw Object.assign(new Error('Synthetic FK failure'),{number:547});
+          const id=++state.lastSettlementId;
+          if(!state.attendance.some(a=>a.attendance_id===this.p.attendanceId))
+            throw Object.assign(new Error('Unknown attendance FK'),{number:547});
           state.settlements.push({
-            participant_id:this.p.participantId,
+            settlement_id:id,attendance_id:this.p.attendanceId,
             spent_transaction_id:this.p.spentId,earned_transaction_id:this.p.earnedId,
             learner_llid:this.p.llid,volunteer_vlid:this.p.vlid,
             credit_amount:this.p.amount,processed_by_operator_id:this.p.operatorId,
           });
-          return result([{id:this.p.participantId}]);
+          return result([{id,attendance_id:this.p.attendanceId}]);
         }
         throw Error('Unexpected SQL in accounting test: '+q.slice(0,140));
       }
@@ -120,11 +129,27 @@ test('exact schema accepts additive attendance extension without weakening origi
   const foreignKeyDrift=structuredClone(complete);foreignKeyDrift[2].pop();
   assert.throws(()=>verifyAttendanceStage(foreignKeyDrift));
 });
+test('attendance and settlement have independent auto-generated primary keys and one-to-one foreign keys',()=>{
+  const attendance=extended.columns.find(c=>c.table_name==='Session_attendance'&&c.column_name==='attendance_id');
+  const settlement=extended.columns.find(c=>c.table_name==='Session_credit_settlements'&&c.column_name==='settlement_id');
+  for(const column of [attendance,settlement]){
+    assert.equal(column.is_identity,true);
+    assert.equal(column.identity_seed,'1');
+    assert.equal(column.identity_increment,'1');
+  }
+  assert(extended.indexes.some(i=>i.table_name==='Session_attendance'&&i.index_name==='PK_Session_attendance'&&i.column_name==='attendance_id'&&i.is_primary_key));
+  assert(extended.indexes.some(i=>i.table_name==='Session_credit_settlements'&&i.index_name==='PK_Session_credit_settlements'&&i.column_name==='settlement_id'&&i.is_primary_key));
+  assert(extended.indexes.some(i=>i.table_name==='Session_attendance'&&i.index_name==='UQ_Session_attendance_participant'&&i.column_name==='participant_id'&&i.is_unique));
+  assert(extended.indexes.some(i=>i.table_name==='Session_credit_settlements'&&i.index_name==='UQ_Session_settlements_attendance'&&i.column_name==='attendance_id'&&i.is_unique));
+  assert(extended.foreignKeys.some(f=>f.source_table==='Session_attendance'&&f.source_column==='participant_id'&&f.target_table==='Session_participants'&&f.target_column==='PARTICIPANT_ID'));
+  assert(extended.foreignKeys.some(f=>f.source_table==='Session_credit_settlements'&&f.source_column==='attendance_id'&&f.target_table==='Session_attendance'&&f.target_column==='attendance_id'));
+});
 test('explicit Present/Absent confirmation writes each participant once and safely replays identical decisions',async()=>{
   const f=mock();
   const first=await confirmAttendance(opts(f),ctx,9,{decisions});
   assert.equal(first.recorded,2);
   assert.deepEqual(f.state.attendance.map(r=>r.attended),[true,false]);
+  assert.deepEqual(f.state.attendance.map(r=>r.attendance_id),[201,202]);
   assert.deepEqual(f.state.transactions,[]);
   const retry=await confirmAttendance(opts(f),ctx,9,{decisions});
   assert.equal(retry.already_confirmed,true);
@@ -143,6 +168,8 @@ test('one Present learner spends 2 and Volunteer earns 2; Absent learner remains
   assert.equal(f.state.volunteerBalance,12);
   assert.deepEqual(f.state.transactions.map(r=>r.ttid),[2,1]);
   assert.equal(f.state.transactions.length,2);assert.equal(f.state.settlements.length,1);
+  assert.equal(f.state.settlements[0].settlement_id,301);
+  assert.equal(f.state.settlements[0].attendance_id,201);
   const again=await processCredits(opts(f),ctx,9,{});
   assert.equal(again.already_processed,true);
   assert.equal(f.state.transactions.length,2);assert.equal(f.state.volunteerBalance,12);
