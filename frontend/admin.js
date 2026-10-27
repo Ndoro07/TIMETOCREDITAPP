@@ -109,7 +109,7 @@ function configureWorkspace() {
   const editProfile=pages['edit-profile'],password=pages['change-password'];
   for (const key of Object.keys(pages)) delete pages[key];
   Object.assign(pages,{
-    dashboard:{title:'Librarian Dashboard',description:'Learning services and membership at your assigned library.'},
+    dashboard:{title:'Librarian Dashboard',description:'A clear overview of activity at your library.'},
     services:{title:'Manage Services',description:'Review services at your library. Only pending services can be approved or rejected.',columns:['service_name','category_name','volunteer','description','time_credit','created_at','status_name'],detail:true},
     requests:{title:'View Requests',description:'Read-only service request monitoring. Volunteers manage decisions for their own services.',columns:['requester','service_name','request_reason','request_date','status_name','volunteer'],detail:true},
     members:{title:'Library Members',description:'Read-only Library User memberships at your assigned library. Balances and numbers belong to this library only.',columns:['membership_no','first_name','last_name','username','email','phone','library_name','credit_balance'],detail:true},
@@ -297,11 +297,14 @@ async function renderDashboard(run) {
   }
   content.append(stats);
   if (!data.sessionAvailability.available) content.append(info(data.sessionAvailability.reason));
-  const quick = panel('Quick access'); const actions = element('div', undefined, 'quick-actions');
-  for (const [text, page] of (isLibrarian ? [['Library members','members'],['Manage services','services'],['View requests','requests'],['View Volunteers','volunteers'],['Session reports','sessions'],['Library reports','reports']] : [['Library members','users'],['View services','services'],['Library reports','reports']])) {
-    const action = element('a', text); action.href = `#${page}`; actions.append(action);
+  // Librarian navigation is already available in the menu: avoid duplicate quick links.
+  if (!isLibrarian) {
+    const quick = panel('Quick access'); const actions = element('div', undefined, 'quick-actions');
+    for (const [text, page] of [['Library members','users'],['View services','services'],['Library reports','reports']]) {
+      const action = element('a', text); action.href = `#${page}`; actions.append(action);
+    }
+    quick.append(actions); content.append(quick);
   }
-  quick.append(actions); content.append(quick);
   const recent = panel('Recent services');
   recent.append(data.recentServices.length ? table(data.recentServices, ['service_name','created_at','status_name']) : element('p', 'No service activity is recorded for this library.', 'empty'));
   content.append(recent);
@@ -330,6 +333,7 @@ async function render() {
   if (!identity) return;
   const page = currentPage();
   const definition = pages[page]; if (!definition) { location.hash = 'dashboard'; return; }
+  document.body.classList.toggle('librarian-dashboard', isLibrarian && page === 'dashboard');
   const run = ++generation;
   setNavigation(false);
   for (const link of document.querySelectorAll('nav a')) {
@@ -337,7 +341,7 @@ async function render() {
     else link.removeAttribute('aria-current');
   }
   for (const group of document.querySelectorAll('nav details')) group.classList.toggle('active',Boolean(group.querySelector('[aria-current=page]')));
-  title.textContent = page === 'dashboard' ? (isLibrarian ? `Welcome back, Librarian ${identity.first_name}` : `Welcome back, ${identity.first_name}`) : definition.title;
+  title.textContent = page === 'dashboard' ? `Welcome back, ${identity.first_name}` : definition.title;
   document.title = `${definition.title} · Library Learning`;
   document.querySelector('#breadcrumb-page').textContent = definition.title;
   document.querySelector('#page-description').textContent = definition.description;
@@ -526,7 +530,7 @@ function librarianStats(counts) {
   const cards=[['total_services','Total Services','services'],['pending_services','Pending Services','services','Pending'],['approved_services','Approved Services','services','Approved'],['rejected_services','Rejected Services','services','Rejected'],['total_volunteers','Total Volunteers','volunteers'],['total_members','Total Library Members','members']];
   for(const [key,caption,page,status] of cards){
     const card=element('a',undefined,'stat stat-link');card.href='#'+page;
-    card.append(element('span',caption,'stat-label'),element('strong',new Intl.NumberFormat().format(counts[key] || 0),'stat-value'),element('span','Your assigned library','stat-hint'));
+    card.append(element('span',caption,'stat-label'),element('strong',new Intl.NumberFormat().format(counts[key] ?? 0),'stat-value'));
     card.addEventListener('click',()=>{if(status)state.set(page,{page:1,status});else state.delete(page);if(currentPage()===page)render();});stats.append(card);
   }
   return stats;
