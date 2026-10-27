@@ -143,6 +143,11 @@ test('attendance and settlement have independent auto-generated primary keys and
   assert(extended.indexes.some(i=>i.table_name==='Session_credit_settlements'&&i.index_name==='UQ_Session_settlements_attendance'&&i.column_name==='attendance_id'&&i.is_unique));
   assert(extended.foreignKeys.some(f=>f.source_table==='Session_attendance'&&f.source_column==='participant_id'&&f.target_table==='Session_participants'&&f.target_column==='PARTICIPANT_ID'));
   assert(extended.foreignKeys.some(f=>f.source_table==='Session_credit_settlements'&&f.source_column==='attendance_id'&&f.target_table==='Session_attendance'&&f.target_column==='attendance_id'));
+  assert(extended.columns.some(c=>c.table_name==='Session_credit_settlements'&&c.column_name==='operator_id'));
+  assert(!extended.columns.some(c=>c.table_name==='Session_credit_settlements'&&c.column_name==='processed_by_operator_id'));
+  assert(extended.foreignKeys.some(f=>f.source_table==='Session_credit_settlements'&&f.source_column==='operator_id'&&f.target_table==='Operators'&&f.target_column==='operator_id'));
+  assert(extended.foreignKeys.some(f=>f.source_table==='Session_credit_settlements'&&f.source_column==='spent_transaction_id'&&f.target_table==='Transactions'&&f.target_column==='transaction_id'));
+  assert(extended.foreignKeys.some(f=>f.source_table==='Session_credit_settlements'&&f.source_column==='earned_transaction_id'&&f.target_table==='Transactions'&&f.target_column==='transaction_id'));
 });
 test('explicit Present/Absent confirmation writes each participant once and safely replays identical decisions',async()=>{
   const f=mock();
@@ -170,6 +175,9 @@ test('one Present learner spends 2 and Volunteer earns 2; Absent learner remains
   assert.equal(f.state.transactions.length,2);assert.equal(f.state.settlements.length,1);
   assert.equal(f.state.settlements[0].settlement_id,301);
   assert.equal(f.state.settlements[0].attendance_id,201);
+  assert.equal(f.state.settlements[0].operator_id,3);
+  assert.equal(f.state.settlements[0].spent_transaction_id,f.state.transactions[0].transaction_id);
+  assert.equal(f.state.settlements[0].earned_transaction_id,f.state.transactions[1].transaction_id);
   const again=await processCredits(opts(f),ctx,9,{});
   assert.equal(again.already_processed,true);
   assert.equal(f.state.transactions.length,2);assert.equal(f.state.volunteerBalance,12);
