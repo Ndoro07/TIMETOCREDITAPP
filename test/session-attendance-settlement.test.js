@@ -104,7 +104,7 @@ function mock({stage='extended',statuses=[
           state.settlements.push({
             settlement_id:id,attendance_id:this.p.attendanceId,
             spent_transaction_id:this.p.spentId,earned_transaction_id:this.p.earnedId,
-            learner_llid:this.p.llid,volunteer_vlid:this.p.vlid,
+            llid:this.p.llid,vlid:this.p.vlid,
             credit_amount:this.p.amount,operator_id:this.p.operatorId,
           });
           return result([{id,attendance_id:this.p.attendanceId}]);
@@ -143,6 +143,14 @@ test('attendance and settlement have independent auto-generated primary keys and
   assert(extended.indexes.some(i=>i.table_name==='Session_credit_settlements'&&i.index_name==='UQ_Session_settlements_attendance'&&i.column_name==='attendance_id'&&i.is_unique));
   assert(extended.foreignKeys.some(f=>f.source_table==='Session_attendance'&&f.source_column==='participant_id'&&f.target_table==='Session_participants'&&f.target_column==='PARTICIPANT_ID'));
   assert(extended.foreignKeys.some(f=>f.source_table==='Session_credit_settlements'&&f.source_column==='attendance_id'&&f.target_table==='Session_attendance'&&f.target_column==='attendance_id'));
+  assert(extended.columns.some(c=>c.table_name==='Session_credit_settlements'&&c.column_name==='llid'));
+  assert(extended.columns.some(c=>c.table_name==='Session_credit_settlements'&&c.column_name==='vlid'));
+  assert(extended.columns.some(c=>c.table_name==='Session_credit_settlements'&&c.column_name==='processed_at'));
+  for(const outdated of ['learner_llid','volunteer_vlid','processed_at_utc']){
+    assert(!extended.columns.some(c=>c.table_name==='Session_credit_settlements'&&c.column_name===outdated));
+  }
+  assert(extended.foreignKeys.some(f=>f.source_table==='Session_credit_settlements'&&f.source_column==='llid'&&f.target_table==='Libraryusers_libraries'&&f.target_column==='llid'));
+  assert(extended.foreignKeys.some(f=>f.source_table==='Session_credit_settlements'&&f.source_column==='vlid'&&f.target_table==='Volunteers_libraries'&&f.target_column==='vlid'));
   assert(extended.columns.some(c=>c.table_name==='Session_credit_settlements'&&c.column_name==='operator_id'));
   assert(!extended.columns.some(c=>c.table_name==='Session_credit_settlements'&&c.column_name==='processed_by_operator_id'));
   assert(extended.foreignKeys.some(f=>f.source_table==='Session_credit_settlements'&&f.source_column==='operator_id'&&f.target_table==='Operators'&&f.target_column==='operator_id'));
