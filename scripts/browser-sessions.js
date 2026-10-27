@@ -37,7 +37,18 @@ const {makeSessionAppFixture}=require('../fixtures/session-app');const {createAp
           await navigate('Sessions','Schedule Session','schedule-session');assert.match(await page.locator('#content').textContent(),/no session will be saved/i);
           await page.selectOption('#edit-library_id','1');await page.selectOption('#edit-service_id','1');await page.locator('#edit-request_ids input[value="21"]').check();await page.locator('#edit-request_ids input[value="22"]').check();
           await page.fill('#edit-session_title','Browser proposed group');await page.fill('#edit-session_date','2030-01-03');await page.selectOption('#edit-start_slot_id','1');await page.selectOption('#edit-end_slot_id','3');await page.fill('#edit-platform','Example Meetings');await page.fill('#edit-join_link','https://meet.example.org/proposal');
-          await page.getByRole('button',{name:'Validate Session Plan',exact:true}).click();await page.locator('.session-plan-result').waitFor();assert.match(await page.locator('.session-plan-result').textContent(),/No session was created/);
+          await page.getByRole('button',{name:'Validate Session Plan',exact:true}).click();await page.locator('.session-plan-result').waitFor();
+          const previewText=await page.locator('.session-plan-result').textContent();
+          assert.match(previewText,/No session was created/);
+          assert.match(previewText,/Other Reader/);assert.match(previewText,/Shared/);
+          assert.match(previewText,/Preview only/);
+          // A concurrent change to an existing linked session invalidates the preview.
+          f.store.state.Online_sessions.find(s=>s.session_id===1).session_date='2030-01-03';
+          await page.getByRole('button',{name:'Validate Session Plan',exact:true}).click();
+          await page.getByRole('alert').filter({hasText:/overlapping linked session/}).waitFor();
+          f.store.state.Online_sessions.find(s=>s.session_id===1).session_date='2030-01-02';
+          await page.getByRole('button',{name:'Validate Session Plan',exact:true}).click();
+          await page.locator('.session-plan-result').waitFor();
           await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:path.join(artifacts,`planner-${viewport.width}.png`),fullPage:true});
           await page.selectOption('#edit-end_slot_id','1');await page.getByRole('button',{name:'Validate Session Plan',exact:true}).click();await page.getByRole('alert').filter({hasText:/end time after start time/}).waitFor();
           await page.getByRole('button',{name:'Cancel',exact:true}).click();await page.waitForURL('**#sessions');await page.locator('#content[aria-busy=false]').waitFor();
