@@ -10,7 +10,7 @@ function configureVolunteerWorkspace() {
     'schedule-session':{title:'Schedule Session',description:'Choose approved requests, a date and a meeting link. Save your session when database creation is enabled.',resource:'session-scheduling',form:'session-plan'},
     sessions:{title:'Manage My Sessions',description:'Read-only sessions for your approved services and eligible requests. Linked requests do not prove attendance.',columns:['session_title','service_name','library_name','session_date','start_time','end_time','platform','linked_requests','status_name'],detail:true},
     credits:{title:'My Credits',description:'Recorded balances for each of your library memberships, shown separately. A dash means no balance is recorded.',columns:['library_name','membership_no','credit_balance'],detail:true},
-    transactions:{title:'Transaction History',description:'A personal transaction history requires a verified link to your membership credit account.'},
+    transactions:{title:'Transaction History',description:'Verified Earned credits for your registered-library services. Records appear after the Librarian processes confirmed attendance.',columns:['transaction_date','service_name','requester','library_name','membership_no','credit_amount','type_name'],detail:true},
     profile:{title:'Volunteer Profile',description:'Your personal details. Role, library registrations and credit balances are protected.'},
     'edit-profile':editProfile,'change-password':password,
   });
