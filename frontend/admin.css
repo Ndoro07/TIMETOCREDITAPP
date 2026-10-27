@@ -1429,3 +1429,238 @@ html { scroll-padding-top: calc(var(--header-height) + 1rem); }
   .topbar #logout,
   .topbar .brand-text strong { transition: none; }
 }
+
+
+/* Administrator Manage Users: calm navy-teal directory, scoped to this page only. */
+body.admin-users-page {
+  background: #f4f8fa;
+}
+.admin-users-page .breadcrumb { color: #647d8d; }
+.admin-users-page .page-heading {
+  align-items: center;
+  gap: 1.5rem;
+  margin: .8rem 0 1.45rem;
+}
+.admin-users-page .page-heading .scope {
+  color: #078078;
+  font-weight: 800;
+}
+.admin-users-page .page-heading h1 {
+  color: #153b55;
+  font-size: clamp(1.9rem,2.7vw,2.35rem);
+  letter-spacing: -.035em;
+}
+.admin-users-page .page-heading .muted {
+  color: #627a8b;
+  font-size: .9rem;
+  max-width: 50rem;
+}
+.admin-users-page #page-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .7rem;
+}
+.admin-users-page #page-actions .button {
+  min-height: 44px;
+  background: #087f76;
+  border-color: #087f76;
+  border-radius: 10px;
+  box-shadow: 0 4px 13px rgba(8,127,118,.13);
+  font-size: .82rem;
+  padding: .7rem 1.05rem;
+  font-weight: 750;
+  color: #fff;
+}
+.admin-users-page #page-actions .button:first-child {
+  background: #173b55;
+  border-color: #173b55;
+  box-shadow: 0 4px 13px rgba(23,59,85,.11);
+}
+.admin-users-page #page-actions .button:hover {
+  background: #066b63;
+  border-color: #066b63;
+}
+.admin-users-page #page-actions .button:first-child:hover {
+  background: #102e44;
+  border-color: #102e44;
+}
+.admin-users-page .admin-users-panel {
+  background: #fff;
+  border: 1px solid #dce7ec;
+  border-radius: 17px;
+  box-shadow: 0 7px 28px rgba(25,57,76,.055);
+  padding: clamp(1rem,2vw,1.75rem);
+  margin: 0 0 2rem;
+  overflow: hidden;
+}
+.admin-users-page .admin-users-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .7rem;
+  margin-bottom: .3rem;
+}
+.admin-users-page .admin-users-panel-header h2 {
+  margin: 0;
+  color: #153950;
+  font-size: 1.13rem;
+  letter-spacing: -.015em;
+  font-weight: 800;
+}
+.admin-users-page .admin-users-total {
+  background: #e7f5f2;
+  border: 1px solid #cfede5;
+  color: #0c736b;
+  border-radius: 999px;
+  padding: .45rem .78rem;
+  font-size: .76rem;
+  font-weight: 780;
+}
+.admin-users-page .admin-users-panel-description {
+  margin: 0 0 1.35rem;
+  color: #6a8290;
+  font-size: .83rem;
+  line-height: 1.5;
+}
+.admin-users-page .admin-users-panel .filters {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: .75rem;
+  padding: 1.05rem;
+  margin: 0 0 1.5rem;
+  background: #f5f9fa;
+  border: 1px solid #e4edef;
+  border-radius: 12px;
+}
+.admin-users-page .admin-users-panel .filters .search-field {
+  flex: 2 1 320px;
+}
+.admin-users-page .admin-users-panel .filters > div:not(.search-field) {
+  flex: 1 1 170px;
+}
+.admin-users-page .admin-users-panel .filters label {
+  margin-bottom: .42rem;
+  color: #466379;
+  font-size: .76rem;
+  font-weight: 730;
+}
+.admin-users-page .admin-users-panel .filters input,
+.admin-users-page .admin-users-panel .filters select {
+  background: #fff;
+  color: #173b52;
+  border: 1px solid #ccdfe5;
+  border-radius: 9px;
+  min-height: 44px;
+  padding: .7rem .85rem;
+}
+.admin-users-page .admin-users-panel .filters input:focus,
+.admin-users-page .admin-users-panel .filters select:focus {
+  border-color: #0f988a;
+  outline: 2px solid #c9eee6;
+  outline-offset: 1px;
+}
+.admin-users-page .admin-users-panel .filters button {
+  min-height: 44px;
+  border-radius: 9px;
+  font-size: .81rem;
+  font-weight: 730;
+  padding: .7rem 1.05rem;
+  background: #173f5c;
+}
+.admin-users-page .admin-users-panel .filters button.secondary {
+  background: #fff;
+  border-color: #ccdfe5;
+  color: #345b73;
+}
+.admin-users-page .admin-users-panel .table-scroll {
+  border: 1px solid #e3ebef;
+  border-radius: 12px;
+  background: #fff;
+}
+.admin-users-page .admin-users-panel table { font-size: .81rem; }
+.admin-users-page .admin-users-panel thead th {
+  background: #edf5f7;
+  color: #3a6076;
+  font-size: .73rem;
+  font-weight: 800;
+  padding: 1rem .85rem;
+  letter-spacing: .01em;
+  border-bottom: 1px solid #dce8ed;
+}
+.admin-users-page .admin-users-panel tbody td {
+  padding: .88rem .85rem;
+  color: #243f55;
+  font-size: .83rem;
+  border-bottom: 1px solid #edf2f4;
+}
+.admin-users-page .admin-users-panel tbody tr:hover {
+  background: #f6fafb;
+}
+.admin-users-page .admin-user-role {
+  display: inline-flex;
+  align-items: center;
+  padding: .32rem .6rem;
+  border: 1px solid #d4e6f1;
+  border-radius: 999px;
+  background: #edf5fb;
+  color: #275c7e;
+  font-size: .75rem;
+  line-height: 1.35;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.admin-users-page .admin-user-role[data-role="volunteer"] {
+  background: #e5f5f0;
+  border-color: #cce9e0;
+  color: #09786d;
+}
+.admin-users-page .admin-user-role[data-role="operator"] {
+  background: #eff1f8;
+  border-color: #dce2f1;
+  color: #53658b;
+}
+.admin-users-page .admin-users-panel .row-actions { min-width: 186px; }
+.admin-users-page .admin-users-panel .row-actions button {
+  margin: .1rem .15rem;
+  min-height: 34px;
+  padding: .42rem .66rem;
+  border: 1px solid #dbe8ef;
+  border-radius: 8px;
+  color: #234e6a;
+  background: #f1f7fb;
+  font-size: .76rem;
+  font-weight: 750;
+}
+.admin-users-page .admin-users-panel .row-actions button:hover {
+  border-color: #b0d3e0;
+  background: #e6f2f7;
+}
+.admin-users-page .admin-users-panel .row-actions button.danger-text {
+  border-color: #f1dbdf;
+  color: #a23e4c;
+  background: #fff3f4;
+}
+.admin-users-page .admin-users-panel .row-actions button.danger-text:hover {
+  background: #ffe8eb;
+}
+.admin-users-page .admin-users-panel .pagination {
+  padding-top: 1.15rem;
+  color: #617789;
+}
+.admin-users-page .admin-users-panel .pagination button {
+  border: 1px solid #dbe7ed;
+  background: #f6f9fb;
+  color: #214861;
+  border-radius: 8px;
+  font-size: .79rem;
+}
+@media (max-width: 680px) {
+  .admin-users-page .page-heading { align-items: stretch; flex-direction: column; }
+  .admin-users-page #page-actions { justify-content: stretch; width: 100%; flex-wrap: wrap; }
+  .admin-users-page #page-actions .button { flex: 1 1 180px; }
+  .admin-users-page .admin-users-panel .filters .search-field { flex-basis: 100%; }
+  .admin-users-page .admin-users-panel .filters button { flex: 1 1 90px; }
+}
