@@ -50,10 +50,12 @@ async function renderSessionPlanner(run) {
       }finally{controls.forEach(control=>{control.disabled=false;});}
       return;
     }
+    // Clear any previous confirmation before validation. A new conflict must not
+    // leave an old "valid" preview visible below the error message.
+    box.querySelector('.session-plan-result')?.remove();
     const result=await api('session-scheduling/validate','POST',data);
     if(run!==generation)return;
-    box.querySelector('.session-plan-result')?.remove();
-    const preview=panel('Reviewed group session plan · not saved');preview.classList.add('session-plan-result');
+    const preview=panel('Validated group session plan · not saved');preview.classList.add('session-plan-result');
     preview.setAttribute('role','status');
     const selectedLibrary=identity.libraries.find(l=>l.library_id===result.plan.library_id);
     const selectedService=options.services.find(s=>s.service_id===result.plan.service_id&&s.library_id===result.plan.library_id);
