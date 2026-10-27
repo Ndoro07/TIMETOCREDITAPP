@@ -54,7 +54,7 @@ const storedSettlements=(records,participants,attendance)=>{
        row.attendance_id!==attendance.get(row.participant_id)?.attendance_id||
        !validId(row.spent_transaction_id)||!validId(row.earned_transaction_id)||
        row.spent_transaction_id===row.earned_transaction_id||
-       row.learner_llid!==participant.llid||row.volunteer_vlid!==participant.vlid||
+       row.llid!==participant.llid||row.vlid!==participant.vlid||
        !Number.isSafeInteger(row.credit_amount)||row.credit_amount<=0||
        row.credit_amount!==participant.service_credits||
        !validId(row.operator_id))
@@ -284,7 +284,7 @@ async function processCredits(options,ctx,id,body){
       if(!validId(attendanceId))fail('Verified attendance identity is missing.');
       const ledger=await query(
         'INSERT dbo.Session_credit_settlements(attendance_id,spent_transaction_id,earned_transaction_id,'+
-        'learner_llid,volunteer_vlid,credit_amount,operator_id,processed_at_utc)'+
+        'llid,vlid,credit_amount,operator_id,processed_at)'+
         ' OUTPUT INSERTED.settlement_id AS id,INSERTED.attendance_id VALUES(@attendanceId,@spentId,@earnedId,@llid,@vlid,@amount,@operatorId,SYSUTCDATETIME());',
         {attendanceId,spentId,earnedId,llid:p.llid,vlid:p.vlid,amount,operatorId});
       if(ledger.recordset?.length!==1||!validId(ledger.recordset[0].id)||ledger.recordset[0].attendance_id!==attendanceId)
