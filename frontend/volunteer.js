@@ -24,25 +24,107 @@ function configureVolunteerWorkspace() {
     ['profile','My Profile',[['View Profile','profile'],['Edit Profile','edit-profile'],['Change Password','change-password']]],
   ]);
 }
+// The Volunteer dashboard uses the existing verified counts and balances; no new API calls.
+function volunteerDashboardIcon(name) {
+  const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  icon.classList.add('volunteer-metric-svg');
+  icon.setAttribute('viewBox','0 0 24 24');
+  icon.setAttribute('aria-hidden','true');
+  icon.setAttribute('focusable','false');
+  const use=document.createElementNS('http://www.w3.org/2000/svg','use');
+  use.setAttribute('href','/library-icons.svg#'+name);
+  icon.append(use);
+  return icon;
+}
 function volunteerStats(counts,{compact=false}={}) {
   const stats=element('div',undefined,'stats');
-  const cards=[['total_services','Total Services Offered','services'],['pending_services','Pending Services','services','Pending'],['approved_services','Approved Services','services','Approved'],['requests_received','Requests Received','requests'],['pending_requests','Pending Requests','requests','Pending'],['registered_libraries','Registered Libraries','credits'],['rejected_services','Rejected Services','services','Rejected']];
-  for(const [key,caption,page,status] of (compact?cards.filter(([key])=>key!=='rejected_services'):cards)){
-    const card=element('a',undefined,'stat stat-link');card.href='#'+page;
-    card.append(element('span',caption,'stat-label'),element('strong',counts[key]==null?'Unavailable':new Intl.NumberFormat().format(counts[key]),'stat-value'));
-    if(!compact)card.append(element('span',memberScopeLabel(),'stat-hint'));
-    card.addEventListener('click',()=>{state.set(page,{page:1,...(status?{status}:{})});if(currentPage()===page)render();});stats.append(card);
+  const cards=[
+    ['total_services','Services Offered','services',null,'services','Learning services you submitted'],
+    ['approved_services','Approved Services','services','Approved','services','Available to library users'],
+    ['pending_services','Pending Services','services','Pending','reports','Awaiting Librarian approval'],
+    ['requests_received','Requests Received','requests',null,'users','Requests from library users'],
+    ['pending_requests','Pending Requests','requests','Pending','sessions','Waiting for your response'],
+    ['registered_libraries','Registered Libraries','credits',null,'library','Your library memberships'],
+    ['rejected_services','Rejected Services','services','Rejected','services','Services not approved'],
+  ];
+  for(const [key,caption,page,status,icon,description] of (compact?cards.filter(([key])=>key!=='rejected_services'):cards)){
+    const card=element('a',undefined,'stat stat-link'+(compact?' volunteer-metric':''));
+    card.href='#'+page;
+    const value=counts[key]==null?'Unavailable':new Intl.NumberFormat().format(counts[key]);
+    if(compact){
+      card.dataset.metric=key;
+      const heading=element('div',undefined,'volunteer-metric-heading');
+      const iconBox=element('span',undefined,'volunteer-metric-icon');
+      iconBox.append(volunteerDashboardIcon(icon));
+      heading.append(element('span',caption,'stat-label'),iconBox);
+      card.append(heading,element('strong',value,'stat-value'),element('span',description,'volunteer-metric-footnote'));
+    }else{
+      card.append(element('span',caption,'stat-label'),element('strong',value,'stat-value'),element('span',memberScopeLabel(),'stat-hint'));
+    }
+    card.addEventListener('click',()=>{
+      state.set(page,{page:1,...(status?{status}:{})});
+      if(currentPage()===page)render();
+    });
+    stats.append(card);
   }
   return stats;
 }
 async function renderVolunteerDashboard(run) {
   const data=await api('dashboard');if(run!==generation)return;
-  content.replaceChildren(volunteerStats(data.counts,{compact:true}));
-  // Registered libraries and navigation destinations are already available in the header and menu.
-  // Keep the dashboard focused on its six summary cards, balances, and recent services.
-  const balances=panel('My Credit Balances');
-  balances.append(data.balances.length?table(data.balances,['library_name','membership_no','credit_balance']):element('p','No membership balances in this scope.','empty'));content.append(balances);
-  const recent=panel('Recent services');recent.append(data.recentServices.length?table(data.recentServices,['service_name','library_name','created_at','status_name']):element('p','You have not offered any services in this scope.','empty'));content.append(recent);
+  content.replaceChildren();
+
+  const overview=element('div',undefined,'volunteer-overview-heading');
+  const heading=element('div');
+  heading.append(element('p','YOUR ACTIVITY','volunteer-overline'),element('h2','At a glance'));
+  overview.append(heading,element('p','Your services and requests across the selected library scope.','volunteer-overview-note'));
+  content.append(overview,volunteerStats(data.counts,{compact:true}));
+
+  // A simple explanation for lecturers: credits depend on verified attendance.
+  const journey=element('section',undefined,'volunteer-journey');
+  const journeyTop=element('div',undefined,'volunteer-journey-header');
+  journeyTop.append(element('h2','How volunteering earns credits'),element('p','Credits are awarded only after a Librarian confirms attendance and processes the session.'));
+  journey.append(journeyTop);
+  const steps=element('ol',undefined,'volunteer-steps');
+  for(const [index,label] of ['Offer a service','Librarian approves','Help learners online','Attendance confirmed','Credits recorded'].entries()){
+    const step=element('li',undefined,'volunteer-step');
+    step.append(element('span',String(index+1).padStart(2,'0'),'volunteer-step-number'),element('span',label,'volunteer-step-label'));
+    steps.append(step);
+  }
+  journey.append(steps);
+  content.append(journey);
+
+  const details=element('div',undefined,'volunteer-dashboard-details');
+  const balances=panel('My Time Credits');
+  balances.classList.add('volunteer-balance-panel');
+  balances.append(element('p','Balances are kept separately for each registered library.','volunteer-panel-note'));
+  if(data.balances.length){
+    const accounts=element('div',undefined,'volunteer-credit-accounts');
+    for(const account of data.balances){
+      const row=element('div',undefined,'volunteer-credit-account');
+      const description=element('div',undefined,'volunteer-credit-account-meta');
+      description.append(element('strong',account.library_name,'volunteer-credit-library'),element('span','Membership: '+display(account.membership_no),'volunteer-credit-membership'));
+      const creditValue=element('div',undefined,'volunteer-credit-value');
+      creditValue.append(element('strong',display(account.credit_balance),'volunteer-credit-number'),element('span','credits','volunteer-credit-unit'));
+      row.append(description,creditValue);accounts.append(row);
+    }
+    balances.append(accounts);
+  }else{
+    balances.append(element('p','No membership balances recorded for this library scope.','empty'));
+  }
+  const history=element('a','View transaction history','volunteer-panel-link');history.href='#transactions';
+  balances.append(history);
+  details.append(balances);
+
+  const recent=panel('Recent Services');
+  recent.classList.add('volunteer-recent-panel');
+  recent.append(element('p','Latest services offered and their approval status.','volunteer-panel-note'));
+  recent.append(data.recentServices.length
+    ?table(data.recentServices,['service_name','library_name','created_at','status_name'])
+    :element('p','You have not offered any services in this library scope.','empty'));
+  const services=element('a','Manage my services','volunteer-panel-link');services.href='#services';
+  recent.append(services);
+  details.append(recent);
+  content.append(details);
 }
 async function renderOfferingForm(run) {
   const categories=await optionsFor('categories');if(run!==generation)return;
