@@ -24,7 +24,7 @@ const columnDefinitions=Object.freeze({
     ['settlement_id','identity'],['attendance_id','int'],['spent_transaction_id','int'],
     ['earned_transaction_id','int'],['learner_llid','int'],
     ['volunteer_vlid','int'],['credit_amount','int'],
-    ['processed_by_operator_id','int'],['processed_at_utc','datetime2'],
+    ['operator_id','int'],['processed_at_utc','datetime2'],
   ],
 });
 const extraColumns=Object.entries(columnDefinitions).flatMap(([table,fields])=>fields.map(([column,type])=>
@@ -61,7 +61,7 @@ const extraForeignKeys=[
   fk('FK_Session_settlements_earned','Session_credit_settlements','earned_transaction_id','Transactions','transaction_id'),
   fk('FK_Session_settlements_learner','Session_credit_settlements','learner_llid','Libraryusers_libraries','llid'),
   fk('FK_Session_settlements_volunteer','Session_credit_settlements','volunteer_vlid','Volunteers_libraries','vlid'),
-  fk('FK_Session_settlements_operator','Session_credit_settlements','processed_by_operator_id','Operators','operator_id'),
+  fk('FK_Session_settlements_operator','Session_credit_settlements','operator_id','Operators','operator_id'),
 ];
 const extended=Object.freeze({
   ...base,stage:'desktop-attendance-v1',
