@@ -165,3 +165,5 @@ The [disabled writer implementation and desktop restored-copy guide](docs/PHASE7
 The [fixed-status group-session and guarded-adapter update](docs/PHASE7_GROUP_SESSIONS_STATUS_ADAPTER.md) adds checkbox selection, Create Group Session/My Sessions navigation, the existing numeric workflow mappings, and a closed execute-only SQL adapter. Its procedure is an unapplied review artifact. Native database work and writer activation remain separately gated.
 
 For the database with the dropped bridge and three-column Session_participants, use the [participant adaptation and deployment guide](docs/PHASE7_SESSION_PARTICIPANTS.md). The backup table is preserved and is never an authorization source. Fresh complete metadata remains required for production schema admission; isolated fixture metadata does not enable writes.
+
+The [read-only metadata v2 guide](docs/PHASE7_READONLY_METADATA_V2.md) documents the private Stage 1 export with default-expression fingerprints, identity seed/increment and database collation. It does not approve the participant schema or enable any write capability.

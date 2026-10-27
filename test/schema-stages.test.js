@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {stageReport,stageRecordsets}=require('../fixtures/schema-stages');
-const {detectStage,definitionMetadata,scopeSql,activeMembership}=require('../backend/database/stages');
+const {detectStage,definitionMetadata,opaqueDefinitionHash,scopeSql,activeMembership}=require('../backend/database/stages');
 const {expressionHash}=require('../backend/database/sql-expression');
 const {createReadQuery}=require('../backend/database/read-query');
 const {createAdminRepository}=require('../backend/admin/repository');
@@ -43,10 +43,16 @@ test('expression hashes accept server formatting and IN expansion, preserve stri
  for(const bad of ['x=1; DROP TABLE Persons','x = 1 -- ignore','some_unknown_function(x)=1'])assert.throws(()=>expressionHash(bad));
 });
 test('fresh exports hash check/filter definitions without retaining their SQL bodies',()=>{
- const report=definitionMetadata(stageReport('session-mvp-v1'));
+ const raw=stageReport('desktop-bridge-v1'),defaulted=raw.columns.find(c=>c.has_default===1);
+ defaulted.default_definition="(N'PRIVATE DEFAULT')";
+ const report=definitionMetadata(raw);
  assert(report.checks.every(c=>/^[0-9a-f]{64}$/.test(c.definition_hash)&&!Object.hasOwn(c,'definition')));
  assert(report.indexes.every(i=>!Object.hasOwn(i,'filter_definition')));
- assert.equal(detectStage(report),'session-mvp-v1');
+ assert.equal(defaulted.default_definition_hash,undefined);
+ const exported=report.columns.find(c=>c.table_name===defaulted.table_name&&c.column_name===defaulted.column_name);
+ assert.equal(exported.default_definition_hash,opaqueDefinitionHash("(N'PRIVATE DEFAULT')"));assert(!Object.hasOwn(exported,'default_definition'));
+ assert(!JSON.stringify(report).includes('PRIVATE DEFAULT'));
+ assert.equal(detectStage(report),'desktop-bridge-v1');
 });
 test('active membership denies partial/revoked rows and keeps exact other-library ownership',()=>{
  const active={llid:1,library_id:1,revoked_at_utc:null,revoked_by_person_id:null,revocation_reason:null};

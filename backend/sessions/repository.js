@@ -44,6 +44,10 @@ const SESSION_CTE=`WITH approved_requests AS (${REQUEST_SOURCE}),
     JOIN dbo.Persons vp ON vp.person_id=b.volunteer_person_id LEFT JOIN dbo.Statuses st ON st.status_id=os.status_id
     WHERE NOT EXISTS(SELECT 1 FROM dbo.Session_participants dirty WHERE dirty.SESSION_ID=os.session_id
       AND NOT EXISTS(SELECT 1 FROM valid_links good WHERE good.participant_id=dirty.PARTICIPANT_ID))
+    AND NOT EXISTS(SELECT 1 FROM dbo.Session_participants assigned
+      JOIN dbo.Session_participants duplicate_assignment ON duplicate_assignment.REQUEST_ID=assigned.REQUEST_ID
+        AND duplicate_assignment.SESSION_ID<>assigned.SESSION_ID
+      WHERE assigned.SESSION_ID=os.session_id)
     AND (@libraryId IS NULL OR b.library_id=@libraryId)
     AND EXISTS(SELECT 1 FROM dbo.Persons actor WHERE actor.person_id=@personId AND actor.role=@role AND ${roleCount('actor.person_id')}
       AND ((@role='Admin' AND EXISTS(SELECT 1 FROM dbo.Itadmins a WHERE a.person_id=actor.person_id AND a.library_id=b.library_id))

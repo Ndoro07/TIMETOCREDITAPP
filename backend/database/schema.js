@@ -4,10 +4,14 @@ const { definitionMetadata } = require('./stages');
 const SCHEMA_QUERY = `
 SELECT s.name AS schema_name, t.name AS table_name, c.name AS column_name,
   ty.name AS type_name, c.collation_name, c.max_length, c.precision, c.scale, c.is_nullable,
-  c.is_identity, c.is_computed, dc.name AS default_constraint, CASE WHEN c.default_object_id=0 THEN 0 ELSE 1 END AS has_default
+  c.is_identity, c.is_computed, dc.name AS default_constraint, CASE WHEN c.default_object_id=0 THEN 0 ELSE 1 END AS has_default,
+  dc.definition AS default_definition,
+  CONVERT(nvarchar(100),ident.seed_value) AS identity_seed,
+  CONVERT(nvarchar(100),ident.increment_value) AS identity_increment
 FROM sys.tables t JOIN sys.schemas s ON s.schema_id=t.schema_id
 JOIN sys.columns c ON c.object_id=t.object_id JOIN sys.types ty ON ty.user_type_id=c.user_type_id
 LEFT JOIN sys.default_constraints dc ON dc.object_id=c.default_object_id
+LEFT JOIN sys.identity_columns ident ON ident.object_id=c.object_id AND ident.column_id=c.column_id
 WHERE t.is_ms_shipped=0 ORDER BY s.name,t.name,c.column_id;
 SELECT s.name AS schema_name, t.name AS table_name, i.name AS index_name, i.is_primary_key,
   i.is_unique, i.is_unique_constraint, i.has_filter, i.filter_definition, i.is_disabled, i.is_hypothetical, i.type_desc,
@@ -33,6 +37,7 @@ SELECT s.name AS schema_name,t.name AS table_name,tr.name AS trigger_name,tr.is_
 FROM sys.triggers tr JOIN sys.tables t ON t.object_id=tr.parent_id
 JOIN sys.schemas s ON s.schema_id=t.schema_id ORDER BY s.name,t.name,tr.name;
 SELECT DB_NAME() AS database_name,
+  CONVERT(nvarchar(128),DATABASEPROPERTYEX(DB_NAME(),N'Collation')) AS database_collation,
   HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'VIEW DEFINITION') AS can_view_definition;
 `;
 
@@ -40,7 +45,7 @@ async function inspectSchema(connect = withConnection) {
   return connect(async (pool) => {
     const result = await pool.request().query(SCHEMA_QUERY);
     const [columns, indexes, foreignKeys, checks, triggers, context] = result.recordsets;
-    return { metadata_only: true, sql_definitions_omitted: true, definition_hash_version: 1, exported_at: new Date().toISOString(), ...definitionMetadata({ context: context[0], columns, indexes, foreignKeys, checks, triggers }) };
+    return { metadata_only: true, sql_definitions_omitted: true, metadata_format_version: 2, definition_hash_version: 2, exported_at: new Date().toISOString(), ...definitionMetadata({ context: context[0], columns, indexes, foreignKeys, checks, triggers }) };
   });
 }
 
