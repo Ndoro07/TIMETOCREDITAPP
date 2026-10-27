@@ -4,9 +4,10 @@ const { createHash } = require('node:crypto');
 const baseline = require('./contracts/baseline-v1.json');
 const session = require('./contracts/session-mvp-v1.json');
 const desktop = require('./contracts/desktop-bridge-v1.json');
+const reviewedParticipants = require('./contracts/desktop-participants-v1.json');
 const {source:participants}=require('./contracts/participants-source');
 const collections = ['columns','indexes','foreignKeys','checks','triggers'];
-const stages = [baseline, { ...session, ...Object.fromEntries(collections.map((key)=>[key,[...baseline[key],...session[key]]])) }, desktop];
+const stages = [baseline, { ...session, ...Object.fromEntries(collections.map((key)=>[key,[...baseline[key],...session[key]]])) }, desktop, reviewedParticipants];
 
 function fail() { throw new AccessError('Database structure has changed or metadata access is incomplete. Access requires schema review.',503); }
 function opaqueDefinitionHash(definition) {
@@ -43,6 +44,9 @@ function detectStage(input) {
     // Hash definitions in memory for live/raw metadata; exports contain hashes only.
     const observed=report.columns?.some((c)=>Object.hasOwn(c,'default_definition')) || report.checks?.some((c)=>Object.hasOwn(c,'definition')) || report.indexes?.some((i)=>Object.hasOwn(i,'filter_definition')) ? definitionMetadata(report):report;
     for(const stage of stages){
+      // Only reviewed participant metadata may use the V2 collation-bound stage.
+      // Historical contracts retain their existing exact matching behavior.
+      if (stage.database_collation && report.context.database_collation!==stage.database_collation) continue;
       const expected=definitionMetadata(stage);
       if(collections.every((key)=>matches(observed[key],expected[key])))return stage.stage;
     }
@@ -61,7 +65,7 @@ const policies=Object.freeze({
   'baseline-v1':Object.freeze({membershipRevocation:false,bridgeHistory:false}),
   'session-mvp-v1':Object.freeze({membershipRevocation:true,bridgeHistory:false}),
   'desktop-bridge-v1':Object.freeze({membershipRevocation:false,bridgeHistory:true}),
-  // Policy only: not in stages/detectStage until exact metadata review.
+  // Exact V2 participant stage; session writes remain independently disabled.
   'desktop-participants-v1':Object.freeze({membershipRevocation:false,bridgeHistory:false,participantHistory:true}),
 });
 function stagePolicy(stage){if(!Object.hasOwn(policies,stage))fail();return policies[stage];}
