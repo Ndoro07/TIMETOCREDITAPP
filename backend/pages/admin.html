@@ -8,9 +8,24 @@
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="topbar">
-    <button id="nav-toggle" class="icon-button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">☰</button>
-    <a href="/" class="brand"><span class="brand-mark" aria-hidden="true">L</span><span>Library Learning<span class="brand-subtitle">Services & Credits System</span></span></a>
-    <span class="header-role">Workspace</span><button id="logout" class="secondary" disabled>Log out</button>
+    <button id="nav-toggle" class="icon-button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false" type="button" title="Open navigation">
+      <svg class="topbar-menu-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M4 7h16M4 12h16M4 17h16" />
+      </svg>
+    </button>
+    <a href="/" class="brand" aria-label="Library Learning Services and Credits System home">
+      <span class="brand-mark" aria-hidden="true">L</span>
+      <span class="brand-text"><strong>Library Learning</strong><span class="brand-subtitle">Services &amp; Credits System</span></span>
+    </a>
+    <div class="topbar-actions">
+      <span class="header-role">Workspace</span>
+      <button id="logout" class="secondary" type="button" disabled>
+        <svg class="topbar-logout-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4M14 16l4-4-4-4M8 12h10" />
+        </svg>
+        <span>Log out</span>
+      </button>
+    </div>
   </header>
   <button id="nav-backdrop" aria-label="Close navigation" tabindex="-1" hidden></button>
   <aside id="sidebar" hidden aria-label="Workspace navigation"><div class="sidebar-heading">WORKSPACE <span id="sidebar-library"></span></div><nav id="navigation"></nav></aside>
