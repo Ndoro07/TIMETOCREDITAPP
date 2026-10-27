@@ -29,8 +29,12 @@ SELECT
   sp.REQUEST_ID AS Request_ID,
   sc.attendance_id AS Attendance_ID,
   spent.transaction_id AS Spent_Transaction_ID,
+  spent.ttid AS Spent_TTID,
+  spent_type.type_name AS Spent_Transaction_Type,
   spent.credit_amount AS Credits_Spent,
   earned.transaction_id AS Earned_Transaction_ID,
+  earned.ttid AS Earned_TTID,
+  earned_type.type_name AS Earned_Transaction_Type,
   earned.credit_amount AS Credits_Earned,
   CONCAT(operator_person.first_name, CHAR(32), operator_person.last_name) AS Processed_By_Librarian,
   sc.processed_at_utc AS Processed_At
@@ -51,10 +55,14 @@ JOIN dbo.Libraries AS l ON l.library_id=ul.library_id
 JOIN dbo.Transactions AS spent ON spent.transaction_id=sc.spent_transaction_id
   AND spent.ttid=2 AND spent.request_id=req.request_id
   AND spent.credit_amount=sc.credit_amount
+JOIN dbo.Transaction_types AS spent_type ON spent_type.ttid=spent.ttid
+  AND spent_type.ttid=2 AND LOWER(LTRIM(RTRIM(spent_type.type_name)))=N''spent''
 JOIN dbo.Transactions AS earned ON earned.transaction_id=sc.earned_transaction_id
   AND earned.ttid=1 AND earned.request_id=req.request_id
   AND earned.credit_amount=sc.credit_amount
-JOIN dbo.Operators AS op ON op.operator_id=sc.processed_by_operator_id
+JOIN dbo.Transaction_types AS earned_type ON earned_type.ttid=earned.ttid
+  AND earned_type.ttid=1 AND LOWER(LTRIM(RTRIM(earned_type.type_name)))=N''earned''
+JOIN dbo.Operators AS op ON op.operator_id=sc.operator_id
 JOIN dbo.Persons AS operator_person ON operator_person.person_id=op.person_id;
 ';
 EXEC sys.sp_executesql @view_sql;
