@@ -105,7 +105,7 @@ It adds exactly:
 - `dbo.Session_credit_settlements(settlement_id IDENTITY PK,
   attendance_id UNIQUE FK, spent_transaction_id UNIQUE FK,
   earned_transaction_id UNIQUE FK, learner_llid FK, volunteer_vlid FK,
-  credit_amount, processed_by_operator_id FK, processed_at_utc)`
+  credit_amount, operator_id FK, processed_at_utc)`
 
 Both tables have their **own automatically generated primary key**. The
 `Session_attendance.participant_id` foreign key references the existing
