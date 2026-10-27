@@ -107,7 +107,12 @@ function buildNavigation(groups) {
     } else {
       const details = element('details'), summary = element('summary');
       summary.append(glyph,document.createTextNode(group)); details.append(summary);
-      for (const [text,page] of links) details.append(linkFor(text,page));
+      for (const [text,page] of links) {
+        const submenuLink=linkFor(text,page);
+        // 'Manage' is concise on screen; assistive technology gets its full context.
+        if(adminMenu && text==='Manage')submenuLink.setAttribute('aria-label',`Manage ${group}`);
+        details.append(submenuLink);
+      }
       if(adminMenu) details.addEventListener('toggle',()=>{
         if(details.open) for(const other of target.querySelectorAll('details')) {
           if(other!==details)other.open=false;
