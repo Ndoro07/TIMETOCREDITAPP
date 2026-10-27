@@ -49,7 +49,7 @@ test('read-only metadata preflight accepts only the reviewed participant structu
     sessionWritesEnabled:false,migrationAuthorized:false});
   assert(Object.isFrozen(result));assert.deepEqual(allowed.calls,[IDENTITY_SQL,SCHEMA_QUERY]);
   for(const sql of allowed.calls) {
-    assert.match(sql,/^SELECT/i.test(sql.trim())?/SELECT/i:/SELECT/i);
+    assert.match(sql,/^\s*SELECT\b/i);
     assert.doesNotMatch(sql,/\b(INSERT|UPDATE|DELETE|ALTER|CREATE|DROP|MERGE|TRUNCATE|EXEC|COMMIT|ROLLBACK)\b/i);
     assert.doesNotMatch(sql,/\bFROM\s+dbo\.(Persons|Library_users|Service_requests|Transactions|Online_sessions)\b/i);
   }
