@@ -16,7 +16,7 @@ test('session reads use the verified participant column casing without relying o
   aliases.add(alias);
   for(const [,column]of sql.matchAll(new RegExp('\\b'+alias+'\\.(\\w+)','g')))assert.ok(columns.has(column),alias+'.'+column);
  }
- assert.deepEqual([...aliases].sort(),['dirty','existing','sm']);
+ assert.deepEqual([...aliases].sort(),['assigned','dirty','duplicate_assignment','existing','sm']);
 });
 test('current session code uses only the participant/request relationship and never the backup',()=>{
  const files=['backend/sessions/repository.js','backend/sessions/proposed-writer.js','backend/sessions/proposed-contract.js','backend/sessions/sql-adapter.js','backend/database/proposals/create-group-online-session.sql','fixtures/session-app.js','fixtures/session-creation-app.js'];
@@ -33,6 +33,13 @@ test('fixture participant rows contain exactly the three declared relationship f
 test('missing, orphaned, duplicate and mixed-service participant rows deny the entire session',async()=>{
  for(const mutate of [s=>{s.Session_participants[0].request_id=null;},s=>{s.Session_participants[0].request_id=99999;},s=>{s.Session_participants.push({...s.Session_participants[0],participant_id:500});},s=>{s.Session_participants.push({participant_id:500,session_id:1,request_id:9});},s=>{s.Session_participants.push({participant_id:500,session_id:1,request_id:5});}]){
   const f=makeSessionAppFixture();mutate(f.store.state);for(const [role,personId]of [['Admin',5],['Operator',12],['Volunteer',11],['Library User',10]])assert.equal((await list(f,role,personId)).rows.length,0);
+ }
+});
+test('a request assigned to two sessions makes both sessions unavailable to every role',async()=>{
+ const f=makeSessionAppFixture();
+ f.store.state.Session_participants.push({participant_id:500,session_id:3,request_id:1});
+ for(const [role,personId]of [['Admin',5],['Operator',12],['Volunteer',11],['Library User',10],['Library User',16]]){
+  for(const id of [1,3])assert.equal((await list(f,role,personId,id)).rows.length,0,role+' session '+id);
  }
 });
 test('backup-named rows never authorize a session or become an assignment fallback',async()=>{

@@ -1,5 +1,5 @@
 // Offline, allowlisted metadata diagnostics. Never authorize a new schema or connect to SQL.
-const {stages,detectStage}=require('./stages');
+const {stages,detectStage,opaqueDefinitionHash}=require('./stages');
 const {expressionHash}=require('./sql-expression');
 const collections=['columns','indexes','foreignKeys','checks','triggers'];
 const identifier=(value)=>typeof value==='string'&&/^[A-Za-z_][A-Za-z_0-9]{0,127}$/.test(value)?value:'[identifier unavailable]';
@@ -18,6 +18,10 @@ const shapes={
 function normalize(row,kind){
  if(!row||typeof row!=='object'||Array.isArray(row))return{};
  const normalized={...row};
+ if(kind==='columns'&&Object.hasOwn(row,'default_definition')){
+  try{normalized.default_definition_hash=row.default_definition==null?null:opaqueDefinitionHash(row.default_definition);}catch{normalized.default_definition_hash='[unsupported expression]';}
+  delete normalized.default_definition;
+ }
  if(kind==='checks'&&Object.hasOwn(row,'definition')){
   try{normalized.definition_hash=expressionHash(row.definition);}catch{normalized.definition_hash='[unsupported expression]';}
  }
@@ -44,7 +48,7 @@ function differences(kind,actual,expected){
   const [observed]=remaining.splice(i,1);
   for(const property of Object.keys(row)){
    if(['definition','filter_definition'].includes(property)||row[property]===observed[property])continue;
-   if(['definition_hash','filter_hash'].includes(property))result.push({object:key,issue:'expression-fingerprint-mismatch',property,detail:observed[property]===undefined?'missing fingerprint or definition':observed[property]==='[unsupported expression]'?'unsupported expression syntax':'fingerprint differs'});
+   if(['definition_hash','filter_hash','default_definition_hash'].includes(property))result.push({object:key,issue:'expression-fingerprint-mismatch',property,detail:observed[property]===undefined?'missing fingerprint or definition':observed[property]==='[unsupported expression]'?'unsupported expression syntax':'fingerprint differs'});
    else result.push({object:key,issue:'property-mismatch',property,expected:safeValue(property,row[property]),actual:safeValue(property,observed[property])});
   }
  }

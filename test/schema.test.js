@@ -56,6 +56,8 @@ test('session count remains unknown when the schema cannot establish a library r
 test('schema export inspects metadata, never user records or write statements', () => {
   assert.match(SCHEMA_QUERY, /sys\.foreign_key_columns/); assert.match(SCHEMA_QUERY, /is_identity/);
   assert.match(SCHEMA_QUERY, /sys\.check_constraints/); assert.match(SCHEMA_QUERY, /sys\.indexes/);
+  assert.match(SCHEMA_QUERY, /sys\.identity_columns/);assert.match(SCHEMA_QUERY,/dc\.definition AS default_definition/);
+  assert.match(SCHEMA_QUERY, /DATABASEPROPERTYEX\(DB_NAME\(\),N'Collation'\)/);
   assert.match(SCHEMA_QUERY, /VIEW DEFINITION/); assert(!/\b(INSERT|UPDATE|DELETE|ALTER|CREATE|DROP|MERGE|TRUNCATE)\b/i.test(SCHEMA_QUERY));
   assert(!/FROM\s+(Persons|Libraries|Transactions)\b/i.test(SCHEMA_QUERY));
 });
@@ -63,11 +65,14 @@ test('schema export inspects metadata, never user records or write statements', 
 test('metadata export omits SQL definitions and cannot select password values or application rows', async () => {
   const { inspectSchema } = require('../backend/database/schema');
   const inspected = await inspectSchema(async (action) => action({ request: () => ({ query: async (query) => {
-    assert(!/OBJECT_DEFINITION|\bdc\.definition\b/.test(query));
-    return { recordsets: [[{ table_name: 'Persons', column_name: 'password', type_name: 'varchar', max_length: 255 }], [], [], [], [], [{ database_name: 'TIMETOCREDITDB', can_view_definition: 1 }]] };
+    assert(!/OBJECT_DEFINITION/.test(query));
+    return { recordsets: [[{ table_name: 'Persons', column_name: 'password', type_name: 'varchar', max_length: 255,default_definition:"(N'PRIVATE DEFAULT')",identity_seed:'1',identity_increment:'1' }], [], [], [], [], [{ database_name: 'TIMETOCREDITDB',database_collation:'SQL_Latin1_General_CP1_CI_AS', can_view_definition: 1 }]] };
   } }) }));
   assert.equal(inspected.metadata_only, true); assert.equal(inspected.sql_definitions_omitted, true);
-  assert.deepEqual(inspected.columns[0], { table_name: 'Persons', column_name: 'password', type_name: 'varchar', max_length: 255 });
+  assert.equal(inspected.metadata_format_version,2);assert.equal(inspected.definition_hash_version,2);
+  assert.match(inspected.columns[0].default_definition_hash,/^[0-9a-f]{64}$/);assert(!Object.hasOwn(inspected.columns[0],'default_definition'));
+  assert.equal(inspected.columns[0].identity_seed,'1');assert.equal(inspected.columns[0].identity_increment,'1');
+  assert.equal(inspected.context.database_collation,'SQL_Latin1_General_CP1_CI_AS');assert(!JSON.stringify(inspected).includes('PRIVATE DEFAULT'));
   assert(!Object.hasOwn(inspected, 'persons')); assert(!Object.hasOwn(inspected.columns[0], 'password'));
 });
 
@@ -77,11 +82,14 @@ test('schema file export refuses other databases and preserves existing local fi
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'schema-export-test-'));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   const output = path.join(directory, 'schema-report.json');
-  await assert.rejects(exportReport(output, async () => ({ context: { database_name: 'OtherDB' } })), /Unexpected database/);
+  await assert.rejects(exportReport(output, async () => ({ context: { database_name: 'OtherDB' } })), /Unsafe or incomplete/);
   assert(!fs.existsSync(output));
-  const report = { metadata_only: true, sql_definitions_omitted: true, context: { database_name: 'TIMETOCREDITDB' }, columns: [] };
+  const report = { metadata_only: true, sql_definitions_omitted: true,metadata_format_version:2,definition_hash_version:2,exported_at:'2030-01-01T00:00:00.000Z',context: { database_name: 'TIMETOCREDITDB',database_collation:'SQL_Latin1_General_CP1_CI_AS',can_view_definition:1 }, columns: [],indexes:[],foreignKeys:[],checks:[],triggers:[] };
   await exportReport(output, async () => report);
   assert.deepEqual(JSON.parse(fs.readFileSync(output, 'utf8')), report);
   await assert.rejects(exportReport(output, async () => report), /EEXIST/);
   assert.deepEqual(JSON.parse(fs.readFileSync(output, 'utf8')), report);
+  for(const unsafe of [{...report,persons:[{password:'PRIVATE'}]},{...report,columns:[{default_definition:"('PRIVATE')"}]}]){
+    const next=path.join(directory,'unsafe-'+Math.random()+'.json');await assert.rejects(exportReport(next,async()=>unsafe),/Unsafe|Raw/);assert(!fs.existsSync(next));
+  }
 });

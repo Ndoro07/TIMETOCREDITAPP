@@ -1,5 +1,6 @@
 const { AccessError } = require('../auth/authorization');
 const { expressionHash } = require('./sql-expression');
+const { createHash } = require('node:crypto');
 const baseline = require('./contracts/baseline-v1.json');
 const session = require('./contracts/session-mvp-v1.json');
 const desktop = require('./contracts/desktop-bridge-v1.json');
@@ -8,8 +9,18 @@ const collections = ['columns','indexes','foreignKeys','checks','triggers'];
 const stages = [baseline, { ...session, ...Object.fromEntries(collections.map((key)=>[key,[...baseline[key],...session[key]]])) }, desktop];
 
 function fail() { throw new AccessError('Database structure has changed or metadata access is incomplete. Access requires schema review.',503); }
+function opaqueDefinitionHash(definition) {
+  if (typeof definition !== 'string' || !definition.trim()) throw new Error('Missing SQL definition');
+  return createHash('sha256').update(definition.replace(/\r\n/g,'\n').trim(),'utf8').digest('hex');
+}
 function definitionMetadata(report) {
   return { ...report,
+    columns: report.columns.map((row)=>{
+      const {default_definition,...column}=row;
+      return Object.hasOwn(row,'default_definition')
+        ?{...column,default_definition_hash:default_definition==null?null:opaqueDefinitionHash(default_definition)}
+        :column;
+    }),
     indexes: report.indexes.map(({filter_definition,...index})=>({...index,filter_hash:index.has_filter?expressionHash(filter_definition):null})),
     checks: report.checks.map(({definition,...check})=>({...check,definition_hash:expressionHash(definition)})),
   };
@@ -30,7 +41,7 @@ function detectStage(input) {
     const report=Array.isArray(input)?fromRecordsets(input):input;
     if(report?.context?.database_name!==baseline.database || report.context.can_view_definition!==1)fail();
     // Hash definitions in memory for live/raw metadata; exports contain hashes only.
-    const observed=report.checks?.some((c)=>Object.hasOwn(c,'definition')) || report.indexes?.some((i)=>Object.hasOwn(i,'filter_definition')) ? definitionMetadata(report):report;
+    const observed=report.columns?.some((c)=>Object.hasOwn(c,'default_definition')) || report.checks?.some((c)=>Object.hasOwn(c,'definition')) || report.indexes?.some((i)=>Object.hasOwn(i,'filter_definition')) ? definitionMetadata(report):report;
     for(const stage of stages){
       const expected=definitionMetadata(stage);
       if(collections.every((key)=>matches(observed[key],expected[key])))return stage.stage;
@@ -73,4 +84,4 @@ function scopeSql(text,stage) {
   if(/\/\*(?:active|state):/.test(scoped))fail();
   return scoped;
 }
-module.exports={verifyParticipantFixture,detectStage,fromRecordsets,definitionMetadata,stages,stagePolicy,stageContract,activeSql,activeMembership,scopeSql};
+module.exports={verifyParticipantFixture,detectStage,fromRecordsets,definitionMetadata,opaqueDefinitionHash,stages,stagePolicy,stageContract,activeSql,activeMembership,scopeSql};
