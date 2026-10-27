@@ -1749,3 +1749,230 @@ body.admin-users-page {
     transition: none;
   }
 }
+
+
+/* Admin Locations + Cities management: unified professional reference directory. */
+body.admin-locations-page {
+  background: #f4f8fa;
+}
+.admin-locations-page .breadcrumb { color: #647d8d; }
+.admin-locations-page .page-heading {
+  align-items: center;
+  gap: 1.5rem;
+  margin: .8rem 0 1.5rem;
+}
+.admin-locations-page .page-heading .scope { color: #087f76; font-weight: 800; }
+.admin-locations-page .page-heading h1 {
+  color: #153b55;
+  font-size: clamp(1.9rem,2.7vw,2.35rem);
+}
+.admin-locations-page .page-heading .muted {
+  color: #627a8b;
+  max-width: 50rem;
+  font-size: .9rem;
+}
+.admin-locations-page #page-actions { display: flex; gap: .65rem; align-items: center; }
+.admin-locations-page #page-actions button {
+  min-height: 44px;
+  padding: .7rem 1.2rem;
+  background: #087f76;
+  border: 1px solid #087f76;
+  border-radius: 10px;
+  font-weight: 750;
+  font-size: .85rem;
+  box-shadow: 0 5px 14px rgba(8,127,118,.12);
+}
+.admin-locations-page #page-actions button:hover {
+  background: #066c64;
+  border-color: #066c64;
+}
+.admin-locations-page .notice.info {
+  background: #edf7f6;
+  border: 1px solid #d6ece7;
+  border-radius: 10px;
+  color: #24655f;
+  padding: .75rem 1rem;
+  font-size: .82rem;
+  margin: 0 0 1.2rem;
+}
+.admin-locations-page .admin-locations-panel {
+  background: #fff;
+  border: 1px solid #dce7ec;
+  border-radius: 17px;
+  box-shadow: 0 7px 28px rgba(25,57,76,.055);
+  padding: clamp(1rem,2vw,1.75rem);
+  margin: 0 0 2rem;
+  overflow: hidden;
+}
+.admin-locations-page .admin-locations-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .7rem;
+  flex-wrap: wrap;
+  margin-bottom: .35rem;
+}
+.admin-locations-page .admin-locations-panel-header h2 {
+  color: #153950;
+  font-size: 1.15rem;
+  font-weight: 800;
+  margin: 0;
+}
+.admin-locations-page .admin-locations-total {
+  padding: .42rem .8rem;
+  background: #e7f5f2;
+  border: 1px solid #cfede5;
+  border-radius: 999px;
+  color: #0b766e;
+  font-size: .78rem;
+  font-weight: 780;
+}
+.admin-locations-page .admin-locations-panel-description {
+  color: #6a8290;
+  font-size: .83rem;
+  line-height: 1.55;
+  margin: 0 0 1.15rem;
+}
+.admin-locations-page .admin-location-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+  border-bottom: 1px solid #dfe9ed;
+  margin-bottom: 1.25rem;
+  padding-bottom: .7rem;
+}
+.admin-locations-page .admin-location-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 118px;
+  min-height: 43px;
+  padding: .7rem 1.1rem;
+  color: #46677c;
+  background: #f3f7f9;
+  border: 1px solid #e0e9ed;
+  border-radius: 9px;
+  text-decoration: none;
+  font-size: .84rem;
+  font-weight: 750;
+  transition: background .16s ease,color .16s ease,border-color .16s ease;
+}
+.admin-locations-page .admin-location-tab:hover {
+  background: #e9f6f2;
+  border-color: #afdcd3;
+  color: #08766c;
+}
+.admin-locations-page .admin-location-tab[aria-current="page"] {
+  color: #fff;
+  background: #087f76;
+  border-color: #087f76;
+  box-shadow: 0 3px 9px rgba(8,127,118,.16);
+}
+.admin-locations-page .admin-location-tab:focus-visible {
+  outline: 3px solid #68d5c4;
+  outline-offset: 2px;
+}
+.admin-locations-page .admin-locations-panel .filters {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: .7rem;
+  padding: 1.05rem;
+  margin: 0 0 1.4rem;
+  background: #f5f9fa;
+  border: 1px solid #e4edef;
+  border-radius: 12px;
+}
+.admin-locations-page .admin-locations-panel .filters .search-field { flex: 1 1 320px; }
+.admin-locations-page .admin-locations-panel .filters label {
+  margin-bottom: .42rem;
+  color: #466379;
+  font-size: .76rem;
+  font-weight: 730;
+}
+.admin-locations-page .admin-locations-panel .filters input {
+  min-height: 44px;
+  background: #fff;
+  border: 1px solid #ccdfe5;
+  border-radius: 9px;
+  padding: .7rem .85rem;
+  color: #173b52;
+}
+.admin-locations-page .admin-locations-panel .filters input:focus {
+  border-color: #0f988a;
+  outline: 2px solid #c9eee6;
+  outline-offset: 1px;
+}
+.admin-locations-page .admin-locations-panel .filters button {
+  min-height: 44px;
+  padding: .7rem 1.05rem;
+  border-radius: 9px;
+  background: #173f5c;
+  color: #fff;
+  font-size: .81rem;
+  font-weight: 730;
+}
+.admin-locations-page .admin-locations-panel .filters button.secondary {
+  background: #fff;
+  border: 1px solid #ccdfe5;
+  color: #345b73;
+}
+.admin-locations-page .admin-locations-panel .table-scroll {
+  background: #fff;
+  border: 1px solid #e3ebef;
+  border-radius: 12px;
+  overflow-x: auto;
+}
+.admin-locations-page .admin-locations-panel table { font-size: .82rem; }
+.admin-locations-page .admin-locations-panel thead th {
+  background: #edf5f7;
+  color: #3a6076;
+  font-size: .73rem;
+  font-weight: 800;
+  padding: 1rem .85rem;
+  border-bottom: 1px solid #dce8ed;
+}
+.admin-locations-page .admin-locations-panel tbody td {
+  padding: .88rem .85rem;
+  color: #243f55;
+  font-size: .83rem;
+  border-bottom: 1px solid #edf2f4;
+}
+.admin-locations-page .admin-locations-panel tbody tr:hover { background: #f6fafb; }
+.admin-locations-page .admin-locations-panel .row-actions button {
+  margin: .12rem .18rem;
+  min-height: 34px;
+  padding: .42rem .7rem;
+  border: 1px solid #dbe8ef;
+  border-radius: 8px;
+  color: #234e6a;
+  background: #f1f7fb;
+  font-size: .76rem;
+  font-weight: 750;
+}
+.admin-locations-page .admin-locations-panel .row-actions button.danger-text {
+  border-color: #f1dbdf;
+  color: #a23e4c;
+  background: #fff3f4;
+}
+.admin-locations-page .admin-locations-panel .pagination {
+  padding-top: 1.15rem;
+  color: #617789;
+}
+.admin-locations-page .admin-locations-panel .pagination button {
+  border: 1px solid #dbe7ed;
+  background: #f6f9fb;
+  color: #214861;
+  border-radius: 8px;
+  font-size: .79rem;
+}
+@media (max-width: 680px) {
+  .admin-locations-page .page-heading { align-items: stretch; flex-direction: column; }
+  .admin-locations-page #page-actions button { width: 100%; }
+  .admin-locations-page .admin-locations-panel .filters .search-field { flex-basis: 100%; }
+  .admin-locations-page .admin-locations-panel .filters button { flex: 1 1 90px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-locations-page .admin-location-tab { transition: none; }
+}
