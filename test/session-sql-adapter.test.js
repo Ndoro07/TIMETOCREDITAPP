@@ -4,6 +4,7 @@ const {createSqlSessionAdapter,definitionHash,candidateDefinition,SECURE_BOUNDAR
 const {assertCandidate}=require('../backend/sessions/schema-contract');
 const {contract}=require('../backend/sessions/proposed-contract');const {SCHEMA_QUERY}=require('../backend/database/schema');
 const {plan}=require('../fixtures/session-app');const {REQUEST_SOURCE}=require('../backend/sessions/repository');
+const {sqlArtifactText}=require('../scripts/sql-artifact-text');
 const approval={approved:true,definitionSha256:definitionHash(candidateDefinition())},key='13769050-e69b-4b62-bc72-4fd362e7ad86',context={role:'Volunteer',personId:11,libraryId:1};
 function fake({mutateBoundary,metadataDrift=false,lock=-0,failExecute=false,failCommit=false,invalidResult=false,statuses=[{status_id:1,status_name:'Scheduled'},{status_id:4,status_name:'Approved, Awaiting Scheduled Session'}]}={}){
  const events=[],inputs={};let executed=0;
@@ -45,6 +46,23 @@ for(const [name,options]of [
 ])test('adapter rejects '+name+' before procedure execution',async()=>{const f=fake(options);await assert.rejects(f.adapter.commit(context,plan(),key));assert.equal(f.executed(),0);assert.deepEqual(f.events.at(-1),['rollback']);});
 for(const [name,options]of [['constraint failure',{failExecute:true}],['invalid result',{invalidResult:true}],['commit uncertainty',{failCommit:true}]])test('adapter rolls back and exposes no success after '+name,async()=>{const f=fake(options);await assert.rejects(f.adapter.commit(context,plan(),key));assert.deepEqual(f.events.at(-1),['rollback']);});
 test('procedure review artifact reuses exact eligibility SQL and contains one session insert, no credit writes or internal commit',()=>{
- const sql=candidateDefinition();assert.ok(sql.includes(REQUEST_SOURCE));assert.equal((sql.match(/INSERT dbo.Online_sessions\(/g)||[]).length,1);assert.equal((sql.match(/INSERT dbo.Session_participants\(/g)||[]).length,1);assert.match(sql,/OUTPUT INSERTED.session_id/);assert.match(sql,/IF @existing_owner<>@person_id OR @existing_hash<>@hash/);assert.doesNotMatch(sql,/\bCOMMIT\b|UPDATE\s+dbo|INSERT\s+dbo\.(Transactions|Session_participations)/i);
- assert.equal(definitionHash(sql),definitionHash(sql.replace(/\n/g,'\r\n')));
+ const sql=candidateDefinition();
+ // Windows checkouts may use CRLF for JavaScript but LF for the reviewed SQL artifact.
+ // Normalize only line endings; all SQL tokens, predicates and whitespace stay exact.
+ assert.ok(sqlArtifactText(sql).includes(sqlArtifactText(REQUEST_SOURCE)));
+ assert.equal((sql.match(/INSERT dbo.Online_sessions\(/g)||[]).length,1);assert.equal((sql.match(/INSERT dbo.Session_participants\(/g)||[]).length,1);assert.match(sql,/OUTPUT INSERTED.session_id/);assert.match(sql,/IF @existing_owner<>@person_id OR @existing_hash<>@hash/);assert.doesNotMatch(sql,/\bCOMMIT\b|UPDATE\s+dbo|INSERT\s+dbo\.(Transactions|Session_participations)/i);
+ // Convert the checked-out file to LF *before* producing the CRLF variant.
+ // Otherwise a Windows CRLF checkout becomes CRCRLF and hashes differently.
+ const lf=sqlArtifactText(sql),crlf=lf.replace(/\n/g,'\r\n');
+ assert.equal(definitionHash(lf),definitionHash(crlf));
+ assert.equal(definitionHash(sql),definitionHash(lf));
+});
+
+test('exact SQL eligibility text comparison is invariant to Windows line endings',()=>{
+ const sql=sqlArtifactText(candidateDefinition()),source=sqlArtifactText(REQUEST_SOURCE);
+ assert.ok(sql.includes(source));
+ assert.ok(sqlArtifactText(sql.replace(/\n/g,'\r\n')).includes(sqlArtifactText(source.replace(/\n/g,'\r\n'))));
+ const altered=source.replace('/*active:um*/','/*active:untrusted*/');
+ assert.notEqual(altered,source);
+ assert.equal(sql.includes(altered),false);
 });

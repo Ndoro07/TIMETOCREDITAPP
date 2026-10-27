@@ -1,7 +1,7 @@
 {
   "name": "timetocreditapp",
   "version": "1.0.0",
-  "description": "INF3 Library Learning Services and Credits System \u2014 shared workspaces and library-scoped access for all four roles",
+  "description": "INF3 Library Learning Services and Credits System — shared workspaces and library-scoped access for all four roles",
   "main": "backend/server.js",
   "scripts": {
     "start": "node backend/server.js",
@@ -18,7 +18,8 @@
     "test:browser:sessions": "node scripts/browser-sessions.js",
     "check:db-stage": "node scripts/check-db-stage.js",
     "prepare:session-sql": "node scripts/prepare-session-migration.js",
-    "test:sql-copy": "node --test test/integration/session-migration.test.js"
+    "test:sql-copy": "node --test test/integration/session-migration.test.js",
+    "verify:participant-contract": "node scripts/verify-participant-contract.js"
   },
   "repository": {
     "type": "git",

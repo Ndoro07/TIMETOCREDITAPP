@@ -48,7 +48,7 @@ test('backup-named rows never authorize a session or become an assignment fallba
  assert.deepEqual((await f.sessionRepository.planningOptions({role:'Volunteer',personId:11,libraryId:1})).requests.filter(r=>[21,22].includes(r.request_id)).map(r=>r.request_id),[21,22]);
 });
 test('synthetic participant metadata is never production-admitted or a writer approval',async()=>{
- const report=stageReport('desktop-participants-v1');assert.equal(verifyParticipantFixture(report),'desktop-participants-v1');assert.throws(()=>detectStage(report));
+ const report=stageReport('desktop-participants-fixture-v1');assert.equal(verifyParticipantFixture(report),'desktop-participants-fixture-v1');assert.throws(()=>detectStage(report));
  const repo=createSessionRepository({inspect:async()=>report,query:()=>assert.fail('unreviewed source must not read records')});assert.equal((await repo.list({role:'Volunteer',personId:11})).available,false);
  assert.throws(()=>assertCandidate([]),/fresh reviewed/);
  let connected=false;const adapter=createSqlSessionAdapter({capabilities:{sessions:true},boundaryApproval:{approved:true,definitionSha256:definitionHash(candidateDefinition())},targetContract:contract,connect:()=>{connected=true;}});
@@ -56,7 +56,7 @@ test('synthetic participant metadata is never production-admitted or a writer ap
  const backup=structuredClone(report);backup.columns.push({schema_name:'dbo',table_name:'Sessions_meetings_backup',column_name:'UNREVIEWED'});assert.throws(()=>verifyParticipantFixture(backup));
 });
 test('metadata-only path discovery follows Online_sessions to participant/request/service, not a copied service column',()=>{
- const result=sessionScope(stageReport('desktop-participants-v1'));assert.equal(result.available,true);assert.deepEqual(result.path,['Online_sessions','Session_participants','Service_requests','Services']);assert.match(result.from,/\[REQUEST_ID\]/);assert.doesNotMatch(result.from,/Sessions_meetings/);
+ const result=sessionScope(stageReport('desktop-participants-fixture-v1'));assert.equal(result.available,true);assert.deepEqual(result.path,['Online_sessions','Session_participants','Service_requests','Services']);assert.match(result.from,/\[REQUEST_ID\]/);assert.doesNotMatch(result.from,/Sessions_meetings/);
 });
 
 test('verified partial definitions retain exact columns, defaults and participant keys without production approval',()=>{
@@ -83,6 +83,6 @@ test('verified partial definitions retain exact columns, defaults and participan
  assert.equal(source.columns.filter(c=>c.table_name==='Sessions_meetings_backup').length,6);
  // The exact fixture matcher still rejects missing/extra keys: no permissive subset admission.
  for(const mutate of [r=>{r.indexes=r.indexes.filter(i=>i.index_name!=='UQ_Session_Request');},r=>{r.foreignKeys.push({...r.foreignKeys.find(f=>f.source_table==='Session_participants'),constraint_name:'duplicate_fk'});},r=>{r.columns.find(c=>c.table_name==='Session_participants').is_identity=false;}]){
-  const report=stageReport('desktop-participants-v1');mutate(report);assert.throws(()=>verifyParticipantFixture(report));
+  const report=stageReport('desktop-participants-fixture-v1');mutate(report);assert.throws(()=>verifyParticipantFixture(report));
  }
 });
