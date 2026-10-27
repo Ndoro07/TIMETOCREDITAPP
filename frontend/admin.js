@@ -20,7 +20,7 @@ let isLibraryUser = false;
 const roleCaption = (value) => value === 'Operator' ? 'Librarian' : value;
 const pages = {
   dashboard: { title: 'Admin dashboard', description: 'An overview of learning, membership and activity at your library.' },
-  users: { title: 'Library members', description: 'Library Users, Volunteers and Librarians registered at your assigned library.', columns: ['first_name','last_name','username','role','library','membership_no'], detail: true },
+  users: { title: 'Manage Users', description: 'Review Library Users, Volunteers and Librarians registered at your assigned library.', columns: ['first_name','last_name','username','role','library','membership_no'], detail: true },
   library: { title: 'Library', description: 'View your assigned library details and contact information.' },
   cities: { title: 'Cities', description: 'Shared city reference data used across all libraries.', global: true, columns: ['city_name'], detail: true },
   locations: { title: 'Locations', description: 'Shared locations and their associated cities.', global: true, columns: ['location_name','city_name'], detail: true },
@@ -228,6 +228,10 @@ function table(rows, columns, onView, rowActions) {
       const td = element('td');
       if (column === 'status_name' && row[column]) {
         const badge = element('span', displayStatus(row), 'badge'); badge.dataset.status = String(row[column]).trim().toLowerCase(); td.append(badge);
+      } else if (column==='role' && identity?.role==='Admin' && currentPage()==='users') {
+        const badge=element('span',roleCaption(row[column]),'admin-user-role');
+        badge.dataset.role=String(row[column]||'').toLowerCase().replace(/\s+/g,'-');
+        td.append(badge);
       } else td.textContent = display(column === 'role' ? roleCaption(row[column]) : row[column]);
       tr.append(td);
     }
@@ -317,7 +321,18 @@ async function renderList(page, run) {
     const summary = await api('dashboard'); if(run !== generation)return; content.append(librarianStats(summary.counts));
   }
   if(isVolunteer && resource==='requests'){const summary=await api('dashboard');if(run!==generation)return;content.append(volunteerStats(summary.counts));}
-  const box = panel(pages[page].title); box.append(listFilters);
+  const box = panel(pages[page].title);
+  if(identity?.role==='Admin' && page==='users'){
+    box.classList.add('admin-users-panel');
+    const heading=box.querySelector('h2');
+    heading.textContent='Registered Members';
+    const header=element('div',undefined,'admin-users-panel-header');
+    heading.replaceWith(header);
+    const count=element('span',new Intl.NumberFormat().format(data.total)+' '+(data.total===1?'member':'members'),'admin-users-total');
+    header.append(heading,count);
+    box.append(element('p','Search your library members, review their details, or choose an action.','admin-users-panel-description'));
+  }
+  box.append(listFilters);
   if (!data.rows.length) box.append(element('p', options.search || options.status || options.role || options.categoryId ? 'No records match these filters.' : isLibrarian && resource === 'members' ? 'No Library Users are registered at your assigned library.' : 'No records to display.', 'empty'));
   else box.append(table(page === 'users' ? data.rows.map((row) => ({ ...row, library: identity.libraries[0].library_name })) : data.rows, pages[page].columns, pages[page].detail ? async (row) => {
     const detail = await api(`${resource}/${row.id}`);
@@ -499,6 +514,7 @@ async function render() {
   document.body.classList.toggle('admin-dashboard', !isLibrarian && !isVolunteer && !isLibraryUser && page === 'dashboard');
   document.body.classList.toggle('library-user-dashboard', isLibraryUser && page === 'dashboard');
   document.body.classList.toggle('admin-library-page', identity.role==='Admin' && page==='library');
+  document.body.classList.toggle('admin-users-page', identity.role==='Admin' && page==='users');
   const run = ++generation;
   setNavigation(false);
   // Related Admin editor pages retain the correct highlighted parent menu.
