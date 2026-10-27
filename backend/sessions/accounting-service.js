@@ -36,12 +36,12 @@ function parseDecisions(body,participants){
 const storedAttendance=(records,participants)=>{
   const entries=new Map();
   for(const row of records){
-    if(!validId(row.participant_id)||entries.has(row.participant_id)||
+    if(!validId(row.attendance_id)||!validId(row.participant_id)||entries.has(row.participant_id)||
        !participants.some(p=>p.participant_id===row.participant_id))
       fail('Stored attendance is inconsistent and needs Librarian review.');
     const attended=attendedValue(row.attended);
     if(attended===null||!validId(row.confirmed_by_operator_id))fail('Attendance status or attribution is invalid.');
-    entries.set(row.participant_id,{attended,confirmed_by_operator_id:row.confirmed_by_operator_id,confirmed_at_utc:row.confirmed_at_utc});
+    entries.set(row.participant_id,{attendance_id:row.attendance_id,attended,confirmed_by_operator_id:row.confirmed_by_operator_id,confirmed_at_utc:row.confirmed_at_utc});
   }
   return entries;
 };
@@ -50,6 +50,8 @@ const storedSettlements=(records,participants,attendance)=>{
   for(const row of records){
     const participant=participants.find(p=>p.participant_id===row.participant_id);
     if(!participant||entries.has(row.participant_id)||attendance.get(row.participant_id)?.attended!==true||
+       !validId(row.settlement_id)||!validId(row.attendance_id)||
+       row.attendance_id!==attendance.get(row.participant_id)?.attendance_id||
        !validId(row.spent_transaction_id)||!validId(row.earned_transaction_id)||
        row.spent_transaction_id===row.earned_transaction_id||
        row.learner_llid!==participant.llid||row.volunteer_vlid!==participant.vlid||
@@ -177,7 +179,9 @@ async function inAccountingTransaction({connect=withConnection}={},context,sessi
         'SELECT a.* FROM dbo.Session_attendance a WITH (UPDLOCK,HOLDLOCK) JOIN dbo.Session_participants sp ON sp.PARTICIPANT_ID=a.participant_id WHERE sp.SESSION_ID=@sessionId;',args)).recordset;
       const attendance=storedAttendance(stored,participants);
       const payments=(await query(
-        'SELECT x.* FROM dbo.Session_credit_settlements x WITH (UPDLOCK,HOLDLOCK) JOIN dbo.Session_participants sp ON sp.PARTICIPANT_ID=x.participant_id WHERE sp.SESSION_ID=@sessionId;',args)).recordset;
+        'SELECT x.*,a.participant_id FROM dbo.Session_credit_settlements x WITH (UPDLOCK,HOLDLOCK)'+
+        ' JOIN dbo.Session_attendance a ON a.attendance_id=x.attendance_id'+
+        ' JOIN dbo.Session_participants sp ON sp.PARTICIPANT_ID=a.participant_id WHERE sp.SESSION_ID=@sessionId;',args)).recordset;
       const settlements=storedSettlements(payments,participants,attendance);
       const typesRows=(await query("SELECT ttid,type_name FROM dbo.Transaction_types WITH (UPDLOCK,HOLDLOCK) WHERE ttid IN(1,2) OR LOWER(LTRIM(RTRIM(type_name))) IN('earned','spent');")).recordset;
       let types={ready:true};
@@ -208,9 +212,9 @@ async function confirmAttendance(options,ctx,id,body){
     }
     for(const p of state.participants){
       const stored=await query('INSERT dbo.Session_attendance(participant_id,attended,confirmed_by_operator_id,confirmed_at_utc)'+
-        ' OUTPUT INSERTED.participant_id VALUES(@participantId,@attended,@operatorId,SYSUTCDATETIME());',
+        ' OUTPUT INSERTED.attendance_id AS id,INSERTED.participant_id VALUES(@participantId,@attended,@operatorId,SYSUTCDATETIME());',
         {participantId:p.participant_id,attended:decisions.get(p.participant_id),operatorId:state.operatorId});
-      if(stored.recordset?.length!==1||stored.recordset[0].participant_id!==p.participant_id)
+      if(stored.recordset?.length!==1||!validId(stored.recordset[0].id)||stored.recordset[0].participant_id!==p.participant_id)
         fail('Attendance could not be saved atomically.');
     }
     return {saved:true,already_confirmed:false,recorded:state.participants.length,
@@ -276,12 +280,14 @@ async function processCredits(options,ctx,id,body){
       }
       const spentId=await insertTransaction(spent);
       const earnedId=await insertTransaction(earned);
+      const attendanceId=attendance.get(p.participant_id)?.attendance_id;
+      if(!validId(attendanceId))fail('Verified attendance identity is missing.');
       const ledger=await query(
-        'INSERT dbo.Session_credit_settlements(participant_id,spent_transaction_id,earned_transaction_id,'+
+        'INSERT dbo.Session_credit_settlements(attendance_id,spent_transaction_id,earned_transaction_id,'+
         'learner_llid,volunteer_vlid,credit_amount,processed_by_operator_id,processed_at_utc)'+
-        ' OUTPUT INSERTED.participant_id AS id VALUES(@participantId,@spentId,@earnedId,@llid,@vlid,@amount,@operatorId,SYSUTCDATETIME());',
-        {participantId:p.participant_id,spentId,earnedId,llid:p.llid,vlid:p.vlid,amount,operatorId});
-      if(ledger.recordset?.length!==1||ledger.recordset[0].id!==p.participant_id)
+        ' OUTPUT INSERTED.settlement_id AS id,INSERTED.attendance_id VALUES(@attendanceId,@spentId,@earnedId,@llid,@vlid,@amount,@operatorId,SYSUTCDATETIME());',
+        {attendanceId,spentId,earnedId,llid:p.llid,vlid:p.vlid,amount,operatorId});
+      if(ledger.recordset?.length!==1||!validId(ledger.recordset[0].id)||ledger.recordset[0].attendance_id!==attendanceId)
         fail('The settlement ledger could not be saved.');
     }
     return {saved:true,already_processed:false,processed:present.length,total_credits:total,
