@@ -22,9 +22,9 @@ const columnDefinitions=Object.freeze({
   ],
   Session_credit_settlements:[
     ['settlement_id','identity'],['attendance_id','int'],['spent_transaction_id','int'],
-    ['earned_transaction_id','int'],['learner_llid','int'],
-    ['volunteer_vlid','int'],['credit_amount','int'],
-    ['operator_id','int'],['processed_at_utc','datetime2'],
+    ['earned_transaction_id','int'],['llid','int'],
+    ['vlid','int'],['credit_amount','int'],
+    ['operator_id','int'],['processed_at','datetime2'],
   ],
 });
 const extraColumns=Object.entries(columnDefinitions).flatMap(([table,fields])=>fields.map(([column,type])=>
@@ -59,8 +59,8 @@ const extraForeignKeys=[
   fk('FK_Session_settlements_attendance','Session_credit_settlements','attendance_id','Session_attendance','attendance_id'),
   fk('FK_Session_settlements_spent','Session_credit_settlements','spent_transaction_id','Transactions','transaction_id'),
   fk('FK_Session_settlements_earned','Session_credit_settlements','earned_transaction_id','Transactions','transaction_id'),
-  fk('FK_Session_settlements_learner','Session_credit_settlements','learner_llid','Libraryusers_libraries','llid'),
-  fk('FK_Session_settlements_volunteer','Session_credit_settlements','volunteer_vlid','Volunteers_libraries','vlid'),
+  fk('FK_Session_settlements_learner','Session_credit_settlements','llid','Libraryusers_libraries','llid'),
+  fk('FK_Session_settlements_volunteer','Session_credit_settlements','vlid','Volunteers_libraries','vlid'),
   fk('FK_Session_settlements_operator','Session_credit_settlements','operator_id','Operators','operator_id'),
 ];
 const extended=Object.freeze({
