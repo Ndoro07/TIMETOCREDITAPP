@@ -505,7 +505,9 @@ function pageActions(page) {
   if(isVolunteer){
     if(page==='services')link('Offer Service','offer-service');
     if(page==='profile'){link('Edit profile','edit-profile');link('Change password','change-password');}
-    appendMemberLibraryFilter(page);return;
+    // Keep the Volunteer welcome banner clean; filtering remains on other pages.
+    if(page!=='dashboard')appendMemberLibraryFilter(page);
+    return;
   }
   if(page==='users'){link('Add user','add-user');link('Register existing member','register-member');}
   if(['cities','locations','categories'].includes(page))link('Manage',`manage-${page}`);
