@@ -19,7 +19,8 @@
     "check:db-stage": "node scripts/check-db-stage.js",
     "prepare:session-sql": "node scripts/prepare-session-migration.js",
     "test:sql-copy": "node --test test/integration/session-migration.test.js",
-    "verify:participant-contract": "node scripts/verify-participant-contract.js"
+    "verify:participant-contract": "node scripts/verify-participant-contract.js",
+    "preflight:writer-copy": "node scripts/preflight-writer-copy.js"
   },
   "repository": {
     "type": "git",
