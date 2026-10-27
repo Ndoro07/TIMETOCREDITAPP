@@ -1,4 +1,5 @@
 -- PHASE 8: ADDITIVE ATTENDANCE + IDEMPOTENT SETTLEMENT TABLES
+-- Independent IDENTITY primary keys; UNIQUE foreign keys prevent duplicate attendance/settlement.
 -- DRAFT. DO NOT RUN WITHOUT EXPLICIT USER APPROVAL.
 -- This script is intentionally restricted to disposable SAVAGEZA\P7COPY.
 -- It does NOT touch the live SAVAGEZA\SQLEXPRESS instance.
@@ -44,11 +45,13 @@ BEGIN TRY
     THROW 51004,'STOP: Earned/Spent transaction IDs do not match 1/2. No schema changes were saved.',1;
 
   CREATE TABLE dbo.Session_attendance (
+    attendance_id int IDENTITY(1,1) NOT NULL,
     participant_id int NOT NULL,
     attended bit NOT NULL,
     confirmed_by_operator_id int NOT NULL,
     confirmed_at_utc datetime2(0) NOT NULL,
-    CONSTRAINT PK_Session_attendance PRIMARY KEY CLUSTERED(participant_id),
+    CONSTRAINT PK_Session_attendance PRIMARY KEY CLUSTERED(attendance_id),
+    CONSTRAINT UQ_Session_attendance_participant UNIQUE NONCLUSTERED(participant_id),
     CONSTRAINT FK_Session_attendance_participant
       FOREIGN KEY(participant_id) REFERENCES dbo.Session_participants(PARTICIPANT_ID),
     CONSTRAINT FK_Session_attendance_operator
@@ -56,7 +59,8 @@ BEGIN TRY
   );
 
   CREATE TABLE dbo.Session_credit_settlements (
-    participant_id int NOT NULL,
+    settlement_id int IDENTITY(1,1) NOT NULL,
+    attendance_id int NOT NULL,
     spent_transaction_id int NOT NULL,
     earned_transaction_id int NOT NULL,
     learner_llid int NOT NULL,
@@ -64,11 +68,12 @@ BEGIN TRY
     credit_amount int NOT NULL,
     processed_by_operator_id int NOT NULL,
     processed_at_utc datetime2(0) NOT NULL,
-    CONSTRAINT PK_Session_credit_settlements PRIMARY KEY CLUSTERED(participant_id),
+    CONSTRAINT PK_Session_credit_settlements PRIMARY KEY CLUSTERED(settlement_id),
+    CONSTRAINT UQ_Session_settlements_attendance UNIQUE NONCLUSTERED(attendance_id),
     CONSTRAINT UQ_Session_settlements_spent UNIQUE NONCLUSTERED(spent_transaction_id),
     CONSTRAINT UQ_Session_settlements_earned UNIQUE NONCLUSTERED(earned_transaction_id),
-    CONSTRAINT FK_Session_settlements_participant
-      FOREIGN KEY(participant_id) REFERENCES dbo.Session_attendance(participant_id),
+    CONSTRAINT FK_Session_settlements_attendance
+      FOREIGN KEY(attendance_id) REFERENCES dbo.Session_attendance(attendance_id),
     CONSTRAINT FK_Session_settlements_spent
       FOREIGN KEY(spent_transaction_id) REFERENCES dbo.Transactions(transaction_id),
     CONSTRAINT FK_Session_settlements_earned
