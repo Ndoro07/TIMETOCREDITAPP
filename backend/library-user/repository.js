@@ -41,7 +41,10 @@ function createLibraryUserRepository({query=runQuery,inspect=inspectSchema}={}) 
     return {available:false,reason:resource==='transactions'?TRANSACTION_REASON:resource==='joined-sessions'?JOINED_REASON:SESSION_REASON,detail,rows:[],total:null,scope:'registered-memberships'};
   }
   async function list(resource,personId,libraryId,options){
-    if(resource==='transactions')return ledgerHistory.list('Library User',personId,libraryId,options);
+    if(resource==='transactions'){
+      const history=await ledgerHistory.list('Library User',personId,libraryId,options);
+      return history.available?history:unavailable('transactions');
+    }
     if(['sessions','joined-sessions'].includes(resource))return unavailable(resource);
     if(['categories','locations'].includes(resource))return shared.list(resource,null,options);
     const source={services:SERVICES,requests:REQUESTS,credits:CREDITS}[resource];if(!source)throw new Error('Unknown Library User resource');
