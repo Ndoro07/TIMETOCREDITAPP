@@ -430,6 +430,68 @@ function adminLocationNavigation(page) {
   }
   return navigation;
 }
+
+const adminPolishedPages=new Set([
+  'manage-categories','categories','services','requests','sessions','balances','transactions',
+  'reports','profile','add-user','register-member','manage-library','edit-profile','change-password'
+]);
+const adminDirectoryTitles={
+  'manage-categories':['Service Categories','Learning and volunteer service categories used throughout the system.','Categories Directory'],
+  'categories':['Service Categories','Learning and volunteer service categories used throughout the system.','Categories Directory'],
+  services:['Monitor Services','View services offered by volunteers at your assigned library. Librarians manage approval decisions.','Service Directory'],
+  requests:['Monitor Service Requests','Review learning support requests in your library. Volunteers handle request decisions.','Service Request Directory'],
+  sessions:['Monitor Sessions','View scheduled and completed learning sessions. Linked requests do not confirm attendance.','Session Directory'],
+  balances:['View Credit Balances','Review current library membership credit balances. Balances cannot be adjusted here.','Credit Balance Directory'],
+  transactions:['View Transactions','Review recorded time-credit transactions associated with your library.','Transaction History'],
+};
+function decorateAdminDirectoryPanel(box,page,data) {
+  const text=adminDirectoryTitles[page];
+  if(!text)return;
+  box.classList.add('admin-directory-panel');
+  const heading=box.querySelector('h2');
+  if(!heading)return;
+  const header=element('div',undefined,'admin-directory-panel-header');
+  heading.textContent=text[2];
+  heading.replaceWith(header);
+  const total=element('span',new Intl.NumberFormat().format(data.total)+' '+(data.total===1?'record':'records'),'admin-directory-total');
+  header.append(heading,total);
+  box.append(element('p',text[1],'admin-directory-panel-description'));
+}
+function adminProfileOverview(data) {
+  const card=panel('Account Details');
+  card.classList.add('admin-profile-panel');
+  const avatar=element('span',undefined,'admin-profile-avatar');
+  const first=String(data.first_name||'').trim();
+  const last=String(data.last_name||'').trim();
+  avatar.textContent=[first,last].filter(Boolean).map(value=>value.charAt(0).toUpperCase()).join('')||'A';
+  avatar.setAttribute('aria-hidden','true');
+  const overview=element('div',undefined,'admin-profile-overview');
+  const names=element('div',undefined,'admin-profile-person');
+  names.append(element('p','ADMINISTRATOR ACCOUNT','admin-profile-overline'),
+    element('h3',[first,last].filter(Boolean).join(' ')||display(data.username),'admin-profile-name'));
+  names.append(element('p','@'+display(data.username),'admin-profile-username'));
+  overview.append(avatar,names);
+  card.append(overview);
+
+  const details=element('dl',undefined,'admin-profile-grid');
+  const properties=[
+    ['Username','username'],['Role','role'],['Email Address','email'],
+    ['Contact Number','phone'],['Street Address','street'],
+    ['Location','location_name'],['City','city_name']
+  ];
+  for(const [caption,key] of properties){
+    const item=element('div',undefined,'admin-profile-detail');
+    const value=key==='role'?roleCaption(data[key]):display(data[key]);
+    item.append(element('dt',caption),element('dd',value));details.append(item);
+  }
+  const library=element('div',undefined,'admin-profile-detail');
+  library.append(element('dt','Assigned Library'),element('dd',display(identity.libraries?.[0]?.library_name)));
+  details.append(library);
+  card.append(details);
+  const tip=element('p','Use Edit Profile to update your details, or Change Password to protect your account.','admin-profile-note');
+  card.append(tip);
+  return card;
+}
 async function renderList(page, run) {
   const options = state.get(page) || { page: 1 };
   const params = new URLSearchParams(Object.entries(options).filter(([,value]) => value !== ''));
@@ -446,6 +508,7 @@ async function renderList(page, run) {
   }
   if(isVolunteer && resource==='requests'){const summary=await api('dashboard');if(run!==generation)return;content.append(volunteerStats(summary.counts));}
   const box = panel(pages[page].title);
+  if(identity?.role==='Admin' && adminDirectoryTitles[page])decorateAdminDirectoryPanel(box,page,data);
   if(identity?.role==='Admin' && ['manage-locations','manage-cities'].includes(page)){
     box.classList.add('admin-locations-panel');
     const heading=box.querySelector('h2');
@@ -653,6 +716,11 @@ async function render() {
   document.body.classList.toggle('admin-library-page', identity.role==='Admin' && page==='library');
   document.body.classList.toggle('admin-users-page', identity.role==='Admin' && page==='users');
   document.body.classList.toggle('admin-locations-page', identity.role==='Admin' && ['manage-locations','manage-cities'].includes(page));
+  const polishedAdminPage=identity.role==='Admin' && adminPolishedPages.has(page);
+  document.body.classList.toggle('admin-polished-page',polishedAdminPage);
+  if(polishedAdminPage)document.body.dataset.adminPage=page;
+  else delete document.body.dataset.adminPage;
+  const copy=identity.role==='Admin'?adminDirectoryTitles[page]:null;
   const run = ++generation;
   setNavigation(false);
   // Related Admin editor pages retain the correct highlighted parent menu.
@@ -676,10 +744,10 @@ async function render() {
     group.classList.toggle('active',active);
     if(identity.role==='Admin' && !active)group.open=false;
   }
-  title.textContent = page === 'dashboard' ? `Welcome back, ${identity.first_name}` : definition.title;
+  title.textContent = page === 'dashboard' ? `Welcome back, ${identity.first_name}` : copy?.[0]||definition.title;
   document.title = `${definition.title} · Library Learning`;
   document.querySelector('#breadcrumb-page').textContent = definition.title;
-  document.querySelector('#page-description').textContent = definition.description;
+  document.querySelector('#page-description').textContent = copy?.[1]||definition.description;
   document.querySelector('#scope').textContent = definition.global ? 'Global · shared by all libraries' : (isVolunteer || isLibraryUser) ? memberScopeLabel() : identity.libraries[0].library_name;
   document.querySelector('#page-actions').replaceChildren(); notification.textContent = flashMessage; notification.className = flashMessage ? 'success' : ''; flashMessage='';
   content.setAttribute('aria-busy','true'); content.replaceChildren(element('p','Loading records…','loading')); title.focus({ preventScroll: true });
@@ -690,6 +758,7 @@ async function render() {
     else if (page === 'library' || page === 'profile') {
       const data = await api(page); if (run !== generation) return;
       if(page==='library' && identity.role==='Admin')content.replaceChildren(renderAdminLibraryDetails(data));
+      else if(page==='profile' && identity.role==='Admin')content.replaceChildren(adminProfileOverview(data));
       else { const box = panel(definition.title); box.append(detailGrid(data)); content.replaceChildren(box); }
     } else await renderList(page, run);
     if (run === generation) pageActions(page);
