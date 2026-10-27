@@ -6,8 +6,9 @@ const {renewPasswordSession}=require('../auth/renew-password-session');
 const {listOptions,reportCsv}=require('../admin/routes');
 const {createOperatorRepository}=require('./repository');
 const {createOperatorService}=require('./service');
+const {createSessionCompletionService,canCompleteSession}=require('../sessions/completion-service');
 const RESOURCES=new Set(['services','requests','members','volunteers','sessions','locations']);
-function createOperatorRouter(repository=createOperatorRepository(),service=createOperatorService(),sessionSecret) {
+function createOperatorRouter(repository=createOperatorRepository(),service=createOperatorService(),sessionSecret,sessionCompletion=createSessionCompletionService()) {
   const router=express.Router();
   router.use(requireRole('Operator'));
   router.use((req,_res,next)=>{
@@ -24,6 +25,13 @@ function createOperatorRouter(repository=createOperatorRepository(),service=crea
     await renewPasswordSession(req,res,hash,personId,sessionSecret);
   });
   for(const decision of ['approve','reject']) router.post('/services/:id/'+decision,async(req,res)=>res.json(await service.decideService(context(req),recordId(req.params.id),decision,req.body)));
+  // Completion changes session status only. Attendance and time-credit processing remain separate.
+  router.post('/sessions/:id/complete',async(req,res)=>res.json(await sessionCompletion.complete({...context(req),role:'Operator'},recordId(req.params.id),req.body)));
+  const annotateSessions=(result)=>{
+    if(result.available===true&&Array.isArray(result.rows))
+      result.rows=result.rows.map(row=>({...row,can_complete:sessionCompletion.available===true&&canCompleteSession(row)}));
+    return result;
+  };
   router.get('/dashboard',async(req,res)=>res.json(await repository.dashboard(req.librarianLibraryId,{...context(req),role:'Operator'})));
   router.get('/profile',async(req,res)=>res.json(await repository.profile(req.identity.person_id)));
   router.get('/reports',async(req,res)=>res.json(await repository.reports(req.librarianLibraryId,{...context(req),role:'Operator'})));
@@ -32,7 +40,8 @@ function createOperatorRouter(repository=createOperatorRepository(),service=crea
     if(!RESOURCES.has(req.params.resource))return next();
     if(Object.keys(req.query).some((key)=>!['libraryId','search','page','pageSize','status','dateFrom','dateTo'].includes(key)))throw new AccessError('Unknown list filter.',400);
     const options=listOptions(req.params.resource,req.query);
-    res.json(await (req.params.resource==='sessions' && repository.sessionList ? repository.sessionList({...context(req),role:'Operator'},options) : repository.list(req.params.resource,req.librarianLibraryId,options)));
+    const result=await (req.params.resource==='sessions' && repository.sessionList ? repository.sessionList({...context(req),role:'Operator'},options) : repository.list(req.params.resource,req.librarianLibraryId,options));
+    res.json(req.params.resource==='sessions'?annotateSessions(result):result);
   });
   router.get('/:resource/:id',async(req,res,next)=>{
     if(!RESOURCES.has(req.params.resource))return next();
@@ -40,7 +49,7 @@ function createOperatorRouter(repository=createOperatorRepository(),service=crea
     const result=await (req.params.resource==='sessions' && repository.sessionList ? repository.sessionList({...context(req),role:'Operator'},options) : repository.list(req.params.resource,req.librarianLibraryId,options));
     if(!result.available)throw new AccessError(result.reason,409);
     if(!result.rows.length)throw new AccessError('Record not found at your library.',404);
-    res.json({record:result.rows[0],scope:result.scope});
+    res.json({record:req.params.resource==='sessions'?annotateSessions(result).rows[0]:result.rows[0],scope:result.scope});
   });
   router.use((req,res)=>res.status(['GET','HEAD','OPTIONS'].includes(req.method)?404:405).json({error:'This operation is not permitted for the Librarian role.'}));
   return router;
