@@ -124,10 +124,10 @@ nav details.active > summary { color: #fff; background: #203b5d; }
 .session-plan-learners ul { margin: 0; padding-left: 1.3rem; max-height: 220px; overflow-y: auto; }
 .session-plan-learners li { padding: .3rem 0; overflow-wrap: anywhere; font-size: .85rem; }
 
-/* Focused Librarian dashboard refresh: clean, blue-and-white, no extra controls. */
-body.librarian-dashboard { background: #f5f8fc; }
-.librarian-dashboard .breadcrumb { margin-bottom: 1rem; }
-.librarian-dashboard .page-heading {
+/* Shared Librarian and Volunteer dashboard appearance; only active on role dashboards. */
+body:is(.librarian-dashboard, .volunteer-dashboard) { background: #f5f8fc; }
+:is(.librarian-dashboard, .volunteer-dashboard) .breadcrumb { margin-bottom: 1rem; }
+:is(.librarian-dashboard, .volunteer-dashboard) .page-heading {
   background: linear-gradient(115deg, #143761 0%, #1e568c 100%);
   color: #fff;
   border-radius: 18px;
@@ -136,27 +136,27 @@ body.librarian-dashboard { background: #f5f8fc; }
   margin-bottom: 1.25rem;
   min-height: 185px;
 }
-.librarian-dashboard .page-heading .scope {
+:is(.librarian-dashboard, .volunteer-dashboard) .page-heading .scope {
   color: #c1e0ff;
   font-size: .76rem;
   letter-spacing: .1em;
 }
-.librarian-dashboard .page-heading h1 {
+:is(.librarian-dashboard, .volunteer-dashboard) .page-heading h1 {
   color: #fff;
   font-size: clamp(1.85rem, 3.2vw, 2.75rem);
   margin: .55rem 0 .5rem;
   line-height: 1.17;
 }
-.librarian-dashboard .page-heading .muted {
+:is(.librarian-dashboard, .volunteer-dashboard) .page-heading .muted {
   color: #e0edfb;
   font-size: .95rem;
 }
-.librarian-dashboard .stats {
+:is(.librarian-dashboard, .volunteer-dashboard) .stats {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1.1rem;
   margin: 1.35rem 0 1.5rem;
 }
-.librarian-dashboard .stat {
+:is(.librarian-dashboard, .volunteer-dashboard) .stat {
   position: relative;
   background: #fff;
   min-height: 146px;
@@ -169,19 +169,19 @@ body.librarian-dashboard { background: #f5f8fc; }
   justify-content: center;
   transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
 }
-.librarian-dashboard .stat-label {
+:is(.librarian-dashboard, .volunteer-dashboard) .stat-label {
   font-size: .88rem;
   color: #4a607b;
   font-weight: 650;
 }
-.librarian-dashboard .stat-value {
+:is(.librarian-dashboard, .volunteer-dashboard) .stat-value {
   margin: .55rem 0 0;
   font-size: clamp(2.1rem, 3vw, 2.6rem);
   line-height: 1.1;
   color: #173a66;
   letter-spacing: -.045em;
 }
-.librarian-dashboard a.stat-link::after {
+:is(.librarian-dashboard, .volunteer-dashboard) a.stat-link::after {
   content: "↗";
   position: absolute;
   right: 1.3rem;
@@ -189,32 +189,46 @@ body.librarian-dashboard { background: #f5f8fc; }
   font-size: 1.2rem;
   color: #6c91bc;
 }
-.librarian-dashboard a.stat-link:hover {
+:is(.librarian-dashboard, .volunteer-dashboard) a.stat-link:hover {
   border-color: #8fb1d5;
   box-shadow: 0 10px 25px #173a6617;
   transform: translateY(-2px);
 }
-.librarian-dashboard .panel {
+:is(.librarian-dashboard, .volunteer-dashboard) .panel {
   border: 1px solid #dce5f0;
   border-radius: 14px;
   background: #fff;
   box-shadow: 0 3px 12px #18375308;
   padding: 1.5rem;
 }
-.librarian-dashboard .panel h2 {
+:is(.librarian-dashboard, .volunteer-dashboard) .panel h2 {
   font-size: 1.08rem;
   color: #173a66;
 }
-.librarian-dashboard th { background: #f1f6fb; }
+:is(.librarian-dashboard, .volunteer-dashboard) th { background: #f1f6fb; }
 @media (max-width: 1000px) {
-  .librarian-dashboard .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :is(.librarian-dashboard, .volunteer-dashboard) .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 580px) {
-  .librarian-dashboard .stats { grid-template-columns: 1fr; }
-  .librarian-dashboard .page-heading { min-height: 0; border-radius: 14px; }
-  .librarian-dashboard .stat { min-height: 120px; }
+  :is(.librarian-dashboard, .volunteer-dashboard) .stats { grid-template-columns: 1fr; }
+  :is(.librarian-dashboard, .volunteer-dashboard) .page-heading { min-height: 0; border-radius: 14px; }
+  :is(.librarian-dashboard, .volunteer-dashboard) .stat { min-height: 120px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .librarian-dashboard .stat { transition: none; }
-  .librarian-dashboard a.stat-link:hover { transform: none; }
+  :is(.librarian-dashboard, .volunteer-dashboard) .stat { transition: none; }
+  :is(.librarian-dashboard, .volunteer-dashboard) a.stat-link:hover { transform: none; }
+}
+
+/* Make the Volunteer library selector readable inside its blue welcome banner. */
+.volunteer-dashboard .page-heading #page-actions { width: min(290px, 100%); }
+.volunteer-dashboard .page-heading #page-actions .workspace-filter { width: 100%; min-width: 0; }
+.volunteer-dashboard .page-heading #page-actions label { color: #e0edfb; }
+.volunteer-dashboard .page-heading #page-actions select {
+  background: #fff;
+  border-color: #b8d0eb;
+  color: #16395f;
+  min-height: 44px;
+}
+@media (max-width: 600px) {
+  .volunteer-dashboard .page-heading #page-actions { width: 100%; }
 }
