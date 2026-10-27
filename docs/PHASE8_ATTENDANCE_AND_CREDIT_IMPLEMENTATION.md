@@ -67,6 +67,25 @@ sessions are retained.
 
 ## Database changes required (NOT AUTOMATIC)
 
+### When an earlier version of the two tables already exists
+
+If the P7COPY tables already have `participant_id` as each table's
+primary key, **do not execute the CREATE TABLE script again**.
+Run the read-only row counts first. If **both tables are empty**,
+`scripts/proposals/phase8-convert-existing-keys-P7COPY-only.sql`
+can convert those two existing tables to independent `attendance_id`
+and `settlement_id` `IDENTITY(1,1)` primary keys, preserve the remaining
+columns/FKs, and establish unique one-to-one foreign keys.
+
+This conversion script is restricted to the marked `SAVAGEZA\P7COPY`
+instance, executes in one transaction with a shared exclusive app lock
+and no `GO` separators, and refuses to proceed if either table contains
+records, already has an identity key, or contains unexpected FK dependencies.
+The script does **not** drop either table or erase records.
+
+If either table contains rows, **stop** and plan a separate reviewed
+data-preserving conversion; do not delete the records to make it run.
+Do not apply the P7COPY conversion to the original `SQLEXPRESS` instance.
 The reviewed original \`desktop-participants-v1\` schema has no attendance
 confirmation and no participant/session identity in its transaction history.
 
