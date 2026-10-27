@@ -36,6 +36,17 @@ END;
 BEGIN TRY
   BEGIN TRANSACTION;
 
+  -- The P7COPY backup predates the Earned/Spent lookup rows added on the original.
+  -- This insert is ONLY inside the independently guarded disposable-copy transaction.
+  IF NOT EXISTS (SELECT 1 FROM dbo.Transaction_types WITH (UPDLOCK,HOLDLOCK) WHERE type_name=N'Earned')
+    INSERT dbo.Transaction_types(type_name) VALUES(N'Earned');
+  IF NOT EXISTS (SELECT 1 FROM dbo.Transaction_types WITH (UPDLOCK,HOLDLOCK) WHERE type_name=N'Spent')
+    INSERT dbo.Transaction_types(type_name) VALUES(N'Spent');
+  IF (SELECT COUNT(*) FROM dbo.Transaction_types WHERE LOWER(LTRIM(RTRIM(type_name))) IN(N'earned',N'spent') OR ttid IN (1,2))<>2
+    OR NOT EXISTS(SELECT 1 FROM dbo.Transaction_types WHERE ttid=1 AND LOWER(LTRIM(RTRIM(type_name)))=N'earned')
+    OR NOT EXISTS(SELECT 1 FROM dbo.Transaction_types WHERE ttid=2 AND LOWER(LTRIM(RTRIM(type_name)))=N'spent')
+    THROW 51004,'STOP: Earned/Spent transaction IDs do not match 1/2. No schema changes were saved.',1;
+
   CREATE TABLE dbo.Session_attendance (
     participant_id int NOT NULL,
     attended bit NOT NULL,
