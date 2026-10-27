@@ -47,7 +47,10 @@ function createVolunteerRepository({query=runQuery,inspect=inspectSchema}={}) {
     return {available:false,reason:resource==='transactions'?TRANSACTION_REASON:SESSION_REASON,detail,rows:[],total:null,scope:'owned-memberships'};
   }
   async function list(resource,personId,libraryId,options) {
-    if(resource==='transactions')return ledgerHistory.list('Volunteer',personId,libraryId,options);
+    if(resource==='transactions'){
+      const history=await ledgerHistory.list('Volunteer',personId,libraryId,options);
+      return history.available?history:unavailable('transactions');
+    }
     if(['sessions','session-scheduling'].includes(resource))return unavailable(resource);
     if(['categories','locations'].includes(resource))return shared.list(resource,null,options);
     const source=SOURCES[resource];if(!source)throw new Error('Unknown Volunteer resource');
