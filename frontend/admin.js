@@ -21,7 +21,7 @@ const roleCaption = (value) => value === 'Operator' ? 'Librarian' : value;
 const pages = {
   dashboard: { title: 'Admin dashboard', description: 'An overview of learning, membership and activity at your library.' },
   users: { title: 'Library members', description: 'Library Users, Volunteers and Librarians registered at your assigned library.', columns: ['first_name','last_name','username','role','library','membership_no'], detail: true },
-  library: { title: 'Your library', description: 'Contact and location information for your assigned library.' },
+  library: { title: 'Library', description: 'View your assigned library details and contact information.' },
   cities: { title: 'Cities', description: 'Shared city reference data used across all libraries.', global: true, columns: ['city_name'], detail: true },
   locations: { title: 'Locations', description: 'Shared locations and their associated cities.', global: true, columns: ['location_name','city_name'], detail: true },
   categories: { title: 'Service categories', description: 'Shared learning and volunteer service categories.', global: true, columns: ['category_name','description'], detail: true },
@@ -36,7 +36,7 @@ const pages = {
 Object.assign(pages, {
   'add-user': {title:'Add user',description:'Create an account and registration at your assigned library.',form:'user'},
   'register-member': {title:'Register existing member',description:'Register a known Volunteer or Library User without changing their existing account.',form:'register'},
-  'manage-library': {title:'Manage library',description:'Update contact and location details for your assigned library.',form:'library'},
+  'manage-library': {title:'Edit Library',description:'Update contact and location details for your assigned library.',form:'library'},
   'edit-profile': {title:'Edit my profile',description:'Update your own account details. Your role and library assignment stay protected.',form:'profile'},
   'change-password': {title:'Change password',description:'Verify your current password to choose a new one.',form:'password'},
 });
@@ -46,7 +46,7 @@ for (const resource of ['cities','locations','categories']) pages['manage-'+reso
 const adminNavigation = [
   ['home','Dashboard',null],
   ['users','Users',[['Manage','users']]],
-  ['library','Libraries',[['Manage','manage-library']]],
+  ['library','Libraries',[['Manage','library']]],
   ['location','Locations',[['Manage','manage-locations']]],
   ['categories','Service Categories',[['Manage','manage-categories']]],
   ['services','Services',[['Monitor Services','services'],['Monitor Service Requests','requests']]],
@@ -167,6 +167,44 @@ async function api(route, method = 'GET', body, operationKey) {
 function displayStatus(record) {
   if((isVolunteer||isLibraryUser)&&currentPage()==='requests')return ({3:'Awaiting Response from Volunteer',4:'Approved, Awaiting Scheduled Session',5:'Rejected'})[record.status_id]||record.status_name;
   return record.status_name;
+}
+// Show the Administrator's library as clear, read-only details.
+// Editing is intentionally a separate page opened through the Edit action.
+function renderAdminLibraryDetails(data) {
+  const container=panel('Library Details');
+  container.classList.add('admin-library-details');
+  const summary=element('div',undefined,'admin-library-summary');
+  const iconWrapper=element('span',undefined,'admin-library-symbol');
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 24 24');
+  svg.setAttribute('aria-hidden','true');
+  svg.setAttribute('focusable','false');
+  const use=document.createElementNS('http://www.w3.org/2000/svg','use');
+  use.setAttribute('href','/library-icons.svg#library');
+  svg.append(use);iconWrapper.append(svg);
+  const name=element('div',undefined,'admin-library-identity');
+  name.append(element('p','YOUR ASSIGNED LIBRARY','admin-library-eyebrow'));
+  name.append(element('h3',display(data.library_name),'admin-library-name'));
+  name.append(element('p','Library details and contact information','admin-library-summary-note'));
+  summary.append(iconWrapper,name);
+  container.append(summary);
+
+  const grid=element('dl',undefined,'admin-library-info-grid');
+  const fields=[
+    ['Library ID','library_id'],
+    ['Contact Number','contact_no'],
+    ['Email Address','email'],
+    ['Street Address','street'],
+    ['Location','location_name'],
+    ['City','city_name'],
+  ];
+  for (const [caption,key] of fields) {
+    const item=element('div',undefined,'admin-library-info');
+    item.append(element('dt',caption),element('dd',display(data[key])));
+    grid.append(item);
+  }
+  container.append(grid);
+  return container;
 }
 function detailGrid(record) {
   const list = element('dl', undefined, 'detail-grid');
@@ -460,12 +498,13 @@ async function render() {
   document.body.classList.toggle('volunteer-dashboard', isVolunteer && page === 'dashboard');
   document.body.classList.toggle('admin-dashboard', !isLibrarian && !isVolunteer && !isLibraryUser && page === 'dashboard');
   document.body.classList.toggle('library-user-dashboard', isLibraryUser && page === 'dashboard');
+  document.body.classList.toggle('admin-library-page', identity.role==='Admin' && page==='library');
   const run = ++generation;
   setNavigation(false);
   // Related Admin editor pages retain the correct highlighted parent menu.
   const adminAlias={
     'add-user':'users','register-member':'users',
-    'library':'manage-library',
+    'manage-library':'library',
     'locations':'manage-locations','cities':'manage-locations','manage-cities':'manage-locations',
     'categories':'manage-categories',
     'edit-profile':'profile','change-password':'profile'
@@ -496,7 +535,8 @@ async function render() {
     else if (page === 'reports') await renderReports(run);
     else if (page === 'library' || page === 'profile') {
       const data = await api(page); if (run !== generation) return;
-      const box = panel(definition.title); box.append(detailGrid(data)); content.replaceChildren(box);
+      if(page==='library' && identity.role==='Admin')content.replaceChildren(renderAdminLibraryDetails(data));
+      else { const box = panel(definition.title); box.append(detailGrid(data)); content.replaceChildren(box); }
     } else await renderList(page, run);
     if (run === generation) pageActions(page);
   } catch (error) {
@@ -554,7 +594,12 @@ function pageActions(page) {
   if(identity.role==='Admin' && page==='manage-cities')link('Manage Locations','manage-locations');
   if(['cities','locations','categories'].includes(page))link('Manage',`manage-${page}`);
   if(pages[page].manage)target.append(action('Add '+({cities:'city',locations:'location',categories:'category'}[pages[page].resource]),()=>openEditor(pages[page].resource)));
-  if(page==='library')link('Edit library','manage-library');
+  if(identity.role==='Admin' && page==='library'){
+    const edit=element('a','Edit','button library-edit-action');
+    edit.href='#manage-library';
+    edit.setAttribute('aria-label','Edit library details');
+    target.append(edit);
+  }
   if(page==='profile'){link('Edit profile','edit-profile');link('Change password','change-password');}
 }
 async function refreshSession() {
