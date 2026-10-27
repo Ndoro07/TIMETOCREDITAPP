@@ -105,7 +105,7 @@ function mock({stage='extended',statuses=[
             settlement_id:id,attendance_id:this.p.attendanceId,
             spent_transaction_id:this.p.spentId,earned_transaction_id:this.p.earnedId,
             learner_llid:this.p.llid,volunteer_vlid:this.p.vlid,
-            credit_amount:this.p.amount,processed_by_operator_id:this.p.operatorId,
+            credit_amount:this.p.amount,operator_id:this.p.operatorId,
           });
           return result([{id,attendance_id:this.p.attendanceId}]);
         }
