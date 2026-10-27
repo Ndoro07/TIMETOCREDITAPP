@@ -296,7 +296,9 @@ async function filters(page, options) {
   const form = element('form', undefined, 'filters');
   const search = element('div', undefined, 'search-field');
   const fieldLabel = element('label', 'Search'); fieldLabel.htmlFor = 'search';
-  const input = element('input'); input.id = 'search'; input.name = 'search'; input.type = 'search'; input.maxLength = 100; input.value = options.search || ''; input.placeholder = `Search ${pages[page].title.toLowerCase()}…`;
+  const input = element('input'); input.id = 'search'; input.name = 'search'; input.type = 'search'; input.maxLength = 100; input.value = options.search || ''; input.placeholder = identity?.role==='Admin' && ['manage-locations','manage-cities'].includes(page)
+    ? `Search ${page==='manage-cities'?'cities':'locations'}…`
+    : `Search ${pages[page].title.toLowerCase()}…`;
   search.append(fieldLabel, input); form.append(search);
   if(identity?.role==='Admin' && page==='users') appendAdminRoleTabs(form,options,input);
   else if (['users','balances'].includes(pages[page].resource || page)) addSelect(form, 'Roles', 'role', ['Library User','Volunteer','Operator'].filter((role) => page !== 'balances' || role !== 'Operator'), options.role);
@@ -339,6 +341,18 @@ async function requestVolunteers(rows) {
   }));
   return rows.map((row)=>({...row,volunteer:row.volunteer || volunteers.get(row.service_id) || null}));
 }
+// Two visible management tabs keep both shared reference lists in one Locations menu.
+function adminLocationNavigation(page) {
+  const navigation=element('nav',undefined,'admin-location-tabs');
+  navigation.setAttribute('aria-label','Location management views');
+  for(const [name,destination] of [['Locations','manage-locations'],['Cities','manage-cities']]){
+    const link=element('a',name,'admin-location-tab');
+    link.href='#'+destination;
+    if(page===destination)link.setAttribute('aria-current','page');
+    navigation.append(link);
+  }
+  return navigation;
+}
 async function renderList(page, run) {
   const options = state.get(page) || { page: 1 };
   const params = new URLSearchParams(Object.entries(options).filter(([,value]) => value !== ''));
@@ -355,6 +369,19 @@ async function renderList(page, run) {
   }
   if(isVolunteer && resource==='requests'){const summary=await api('dashboard');if(run!==generation)return;content.append(volunteerStats(summary.counts));}
   const box = panel(pages[page].title);
+  if(identity?.role==='Admin' && ['manage-locations','manage-cities'].includes(page)){
+    box.classList.add('admin-locations-panel');
+    const heading=box.querySelector('h2');
+    heading.textContent=page==='manage-cities'?'Cities Directory':'Locations Directory';
+    const header=element('div',undefined,'admin-locations-panel-header');
+    const count=element('span',new Intl.NumberFormat().format(data.total)+' '+(data.total===1?'record':'records'),'admin-locations-total');
+    heading.replaceWith(header);
+    header.append(heading,count);
+    box.append(element('p',page==='manage-cities'
+      ? 'Review cities used by library locations, or add a new city.'
+      : 'Review locations and their associated cities, or add a new location.','admin-locations-panel-description'));
+    box.append(adminLocationNavigation(page));
+  }
   if(identity?.role==='Admin' && page==='users'){
     box.classList.add('admin-users-panel');
     const heading=box.querySelector('h2');
@@ -548,6 +575,7 @@ async function render() {
   document.body.classList.toggle('library-user-dashboard', isLibraryUser && page === 'dashboard');
   document.body.classList.toggle('admin-library-page', identity.role==='Admin' && page==='library');
   document.body.classList.toggle('admin-users-page', identity.role==='Admin' && page==='users');
+  document.body.classList.toggle('admin-locations-page', identity.role==='Admin' && ['manage-locations','manage-cities'].includes(page));
   const run = ++generation;
   setNavigation(false);
   // Related Admin editor pages retain the correct highlighted parent menu.
@@ -638,9 +666,7 @@ function pageActions(page) {
     return;
   }
   if(page==='users'){link('Add user','add-user');link('Register existing member','register-member');}
-  // City management remains reachable from Locations, without another sidebar entry.
-  if(identity.role==='Admin' && page==='manage-locations')link('Manage Cities','manage-cities');
-  if(identity.role==='Admin' && page==='manage-cities')link('Manage Locations','manage-locations');
+  // Cities and Locations are both reachable using the tabs inside the management page.
   if(['cities','locations','categories'].includes(page))link('Manage',`manage-${page}`);
   if(pages[page].manage)target.append(action('Add '+({cities:'city',locations:'location',categories:'category'}[pages[page].resource]),()=>openEditor(pages[page].resource)));
   if(identity.role==='Admin' && page==='library'){
