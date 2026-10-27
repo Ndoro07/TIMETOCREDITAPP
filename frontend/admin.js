@@ -283,30 +283,130 @@ async function renderList(page, run) {
   next.addEventListener('click', () => { state.set(page, { ...options, page: data.page + 1 }); render(); });
   controls.append(previous, next); pagination.append(controls); box.append(pagination); content.append(box);
 }
+// Presentation-only dashboard components. All statistics are from existing, scoped APIs.
+function dashboardMetricIcon(iconName) {
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.classList.add('role-metric-svg');
+  svg.setAttribute('viewBox','0 0 24 24');
+  svg.setAttribute('aria-hidden','true');
+  svg.setAttribute('focusable','false');
+  const use=document.createElementNS('http://www.w3.org/2000/svg','use');
+  use.setAttribute('href','/library-icons.svg#'+iconName);
+  svg.append(use);
+  return svg;
+}
+function dashboardOverview(label,explanation) {
+  const section=element('div',undefined,'role-dashboard-overview');
+  const heading=element('div');
+  heading.append(element('p','YOUR ACTIVITY','role-dashboard-overline'),element('h2',label));
+  section.append(heading,element('p',explanation,'role-dashboard-explanation'));
+  return section;
+}
+function dashboardMetricGrid(counts, cards) {
+  const grid=element('div',undefined,'stats role-dashboard-stats');
+  for(const [key,caption,page,status,icon,note,tone] of cards) {
+    const card=element('a',undefined,'stat stat-link role-dashboard-metric');
+    card.href='#'+page;
+    card.dataset.tone=tone||'teal';
+    const head=element('div',undefined,'role-dashboard-metric-head');
+    const iconBox=element('span',undefined,'role-dashboard-metric-icon');
+    iconBox.append(dashboardMetricIcon(icon));
+    head.append(element('span',caption,'stat-label'),iconBox);
+    const value=counts[key]==null?'Unavailable':new Intl.NumberFormat().format(counts[key]);
+    card.append(head,element('strong',value,'stat-value'),element('span',note,'role-dashboard-metric-note'));
+    card.addEventListener('click',()=>{
+      state.set(page,{page:1,...(status?{status}:{})});
+      if(currentPage()===page)render();
+    });
+    grid.append(card);
+  }
+  return grid;
+}
+function dashboardWorkflow(title,description,steps) {
+  const section=element('section',undefined,'role-dashboard-workflow');
+  const intro=element('div',undefined,'role-dashboard-workflow-intro');
+  intro.append(element('h2',title),element('p',description));
+  section.append(intro);
+  const list=element('ol',undefined,'role-dashboard-steps');
+  for(const [index,name] of steps.entries()) {
+    const step=element('li',undefined,'role-dashboard-step');
+    step.append(element('span',String(index+1).padStart(2,'0'),'role-dashboard-step-number'),element('span',name,'role-dashboard-step-title'));
+    list.append(step);
+  }
+  section.append(list);
+  return section;
+}
+function dashboardPanelLink(label,page) {
+  const link=element('a',label,'role-dashboard-panel-link');
+  link.href='#'+page;
+  return link;
+}
+function dashboardCreditPanel(accounts,role) {
+  const balances=panel('My Time Credits');
+  balances.classList.add('role-dashboard-balance-panel');
+  const description=role==='Library User'
+    ?'Balances are separate for each library. Credits are spent only after confirmed attendance and processing.'
+    :'Balances are separate for each registered library.';
+  balances.append(element('p',description,'role-dashboard-panel-note'));
+  if(accounts?.length) {
+    const list=element('div',undefined,'role-dashboard-accounts');
+    for(const account of accounts) {
+      const row=element('div',undefined,'role-dashboard-account');
+      const info=element('div',undefined,'role-dashboard-account-meta');
+      info.append(element('strong',display(account.library_name)),element('span','Membership: '+display(account.membership_no)));
+      const amount=element('div',undefined,'role-dashboard-account-value');
+      amount.append(element('strong',display(account.credit_balance)),element('span','credits'));
+      row.append(info,amount);
+      list.append(row);
+    }
+    balances.append(list);
+  } else balances.append(element('p','No balances recorded in this library scope.','empty'));
+  balances.append(dashboardPanelLink('View transaction history','transactions'));
+  return balances;
+}
 async function renderDashboard(run) {
   if(isLibraryUser)return renderLibraryUserDashboard(run);
   if(isVolunteer)return renderVolunteerDashboard(run);
-  const data = await api('dashboard'); if (run !== generation) return;
+  const data=await api('dashboard'); if(run!==generation)return;
   content.replaceChildren();
-  const stats = isLibrarian ? librarianStats(data.counts) : element('div', undefined, 'stats');
-  const names = { library_users: 'Library Users', volunteers: 'Volunteers', operators: 'Librarians', approved_services: 'Approved services', pending_services: 'Pending services', service_requests: 'Service requests', online_sessions: 'Online sessions' };
-  for (const [key, name] of Object.entries(isLibrarian ? {} : names)) {
-    const card = element('div', undefined, 'stat');
-    card.append(element('span', name, 'stat-label'), element('strong', data.counts[key] == null ? 'Unavailable' : new Intl.NumberFormat().format(data.counts[key]), 'stat-value'), element('span', 'Your assigned library', 'stat-hint'));
-    stats.append(card);
-  }
-  content.append(stats);
-  if (!data.sessionAvailability.available) content.append(info(data.sessionAvailability.reason));
-  // Librarian navigation is already available in the menu: avoid duplicate quick links.
-  if (!isLibrarian) {
-    const quick = panel('Quick access'); const actions = element('div', undefined, 'quick-actions');
-    for (const [text, page] of [['Library members','users'],['View services','services'],['Library reports','reports']]) {
-      const action = element('a', text); action.href = `#${page}`; actions.append(action);
-    }
-    quick.append(actions); content.append(quick);
-  }
-  const recent = panel('Recent services');
-  recent.append(data.recentServices.length ? table(data.recentServices, ['service_name','created_at','status_name']) : element('p', 'No service activity is recorded for this library.', 'empty'));
+
+  const cards=isLibrarian?[
+    ['total_services','Total Services','services',null,'services','Services offered at your library','blue'],
+    ['approved_services','Approved Services','services','Approved','services','Ready for library users','teal'],
+    ['pending_services','Pending Services','services','Pending','reports','Awaiting your review','amber'],
+    ['total_members','Library Members','members',null,'users','Registered library users','blue'],
+    ['total_volunteers','Volunteers','volunteers',null,'users','Registered volunteers','teal'],
+    ['rejected_services','Rejected Services','services','Rejected','reports','Services not approved','slate'],
+  ]:[
+    ['library_users','Library Users','users',null,'users','Members at your library','blue'],
+    ['volunteers','Volunteers','users',null,'users','Registered volunteers','teal'],
+    ['operators','Librarians','users',null,'library','Library staff','slate'],
+    ['approved_services','Approved Services','services',null,'services','Educational services available','teal'],
+    ['pending_services','Pending Services','services',null,'reports','Awaiting Librarian decisions','amber'],
+    ['service_requests','Service Requests','requests',null,'sessions','Learning support requested','blue'],
+  ];
+  const title=isLibrarian?'Library overview':'Library administration';
+  const note=isLibrarian
+    ?'Services, volunteers and members at your assigned library.'
+    :'Members, services and requests at your assigned library.';
+  content.append(dashboardOverview(title,note),dashboardMetricGrid(data.counts,cards));
+
+  if(!data.sessionAvailability.available)content.append(info(data.sessionAvailability.reason));
+  content.append(isLibrarian
+    ?dashboardWorkflow('How library learning is managed',
+      'The Librarian verifies participation before processing time credits.',
+      ['Review services','Volunteers respond to requests','Monitor online sessions','Confirm attendance','Process time credits'])
+    :dashboardWorkflow('How the system is managed',
+      'Administrators manage their library and monitor activity; Librarians handle service approvals.',
+      ['Register members','Manage library details','Maintain categories','Monitor services','View library reports']));
+
+  const recent=panel('Recent Services');
+  recent.classList.add('role-dashboard-recent-panel');
+  recent.append(element('p','Latest services and their approval status.','role-dashboard-panel-note'));
+  recent.append(data.recentServices.length
+    ?table(data.recentServices,['service_name','created_at','status_name'])
+    :element('p','No service activity is recorded for this library.','empty'));
+  recent.append(dashboardPanelLink('View all services','services'));
   content.append(recent);
 }
 async function renderReports(run) {
@@ -335,6 +435,8 @@ async function render() {
   const definition = pages[page]; if (!definition) { location.hash = 'dashboard'; return; }
   document.body.classList.toggle('librarian-dashboard', isLibrarian && page === 'dashboard');
   document.body.classList.toggle('volunteer-dashboard', isVolunteer && page === 'dashboard');
+  document.body.classList.toggle('admin-dashboard', !isLibrarian && !isVolunteer && !isLibraryUser && page === 'dashboard');
+  document.body.classList.toggle('library-user-dashboard', isLibraryUser && page === 'dashboard');
   const run = ++generation;
   setNavigation(false);
   for (const link of document.querySelectorAll('nav a')) {
