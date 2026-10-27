@@ -114,7 +114,7 @@ function configureWorkspace() {
     requests:{title:'View Requests',description:'Read-only service request monitoring. Volunteers manage decisions for their own services.',columns:['requester','service_name','request_reason','request_date','status_name','volunteer'],detail:true},
     members:{title:'Library Members',description:'Read-only Library User memberships at your assigned library. Balances and numbers belong to this library only.',columns:['membership_no','first_name','last_name','username','email','phone','library_name','credit_balance'],detail:true},
     volunteers:{title:'Library Volunteers',description:'Read-only Volunteer registrations and service activity at your library.',columns:['first_name','last_name','username','membership_no','library_name','offered_services'],detail:true},
-    sessions:{title:'Session Reports',description:'Read-only sessions at your assigned library. Recorded notes and statuses do not certify attendance or outcomes.',columns:['session_title','service_name','volunteer','session_date','start_time','end_time','platform','status_name','linked_requests','note'],detail:true},
+    sessions:{title:'Session Reports',description:'Review sessions at your assigned library. When enabled, mark a finished session Completed; attendance and credits remain separate.',columns:['session_title','service_name','volunteer','session_date','start_time','end_time','platform','status_name','linked_requests','note'],detail:true},
     reports:{title:'Librarian Reports',description:'Library-scoped service decisions, requests and membership summaries.'},
     profile:{title:'Librarian Profile',description:'Your account details and assigned library.'},
     'edit-profile':editProfile,'change-password':password,
@@ -265,9 +265,13 @@ async function renderList(page, run) {
     const details = document.querySelector('#record-details'); details.replaceChildren();
     if (page === 'users') details.append(info(detail.record.library_count > 1 ? 'This person belongs to multiple libraries. Global personal details must not be silently changed by one library.' : 'Only this library’s membership can be removed; global account records and history are preserved.'));
     details.append(detailGrid(detail.record));
-    if(resource==='sessions')appendSessionLinks(details,detail.record);
+    if(resource==='sessions'){
+      appendSessionLinks(details,detail.record);
+      if(isLibrarian&&detail.record.can_complete===true)
+        details.append(action('Complete Session',()=>{dialog.close();confirmSessionCompletion(detail.record);},'text-button'));
+    }
     dialog.showModal();
-  } : null, resource==='sessions' ? appendSessionLinks : isLibraryUser && resource === 'services' ? serviceRequestActions : isVolunteer && resource === 'requests' ? requestDecisionActions : isLibrarian && resource === 'services' ? decisionActions : page === 'users' || pages[page].manage ? (td,row) => managementActions(td,resource,row) : null));
+  } : null, resource==='sessions' ? sessionRowActions : isLibraryUser && resource === 'services' ? serviceRequestActions : isVolunteer && resource === 'requests' ? requestDecisionActions : isLibrarian && resource === 'services' ? decisionActions : page === 'users' || pages[page].manage ? (td,row) => managementActions(td,resource,row) : null));
   const pagination = element('div', undefined, 'pagination');
   pagination.append(element('span', `${data.total} record${data.total === 1 ? '' : 's'} · page ${data.page} of ${Math.max(1, Math.ceil(data.total / data.pageSize))}`));
   const controls = element('div');
@@ -529,6 +533,39 @@ function decisionActions(cell,row) {
   if(row.status_id!==3 && !['pending','awaiting response'].includes(String(row.status_name).trim().toLowerCase()))return;
   for(const decision of ['approve','reject']) cell.append(action(decision === 'approve' ? 'Approve' : 'Reject',()=>confirmDecision(row,decision),'text-button'));
 }
+function sessionRowActions(cell,row) {
+  appendSessionLinks(cell,row);
+  if(isLibrarian&&row.can_complete===true)
+    cell.append(action('Complete Session',()=>confirmSessionCompletion(row),'text-button'));
+}
+function confirmSessionCompletion(row) {
+  if(!isLibrarian||row.can_complete!==true)return;
+  document.querySelector('#dialog-title').textContent='Complete this online session?';
+  const details=document.querySelector('#record-details');details.replaceChildren();
+  details.append(info('Mark “'+row.session_title+'” as Completed for your assigned library. This only changes the session status; attendance is not confirmed and time credits are not processed.'));
+  const acknowledgment=element('label');
+  const checked=element('input');checked.type='checkbox';
+  acknowledgment.append(checked,document.createTextNode(' I understand this does not record attendance or award time credits.'));
+  details.append(acknowledgment);
+  const error=element('p',undefined,'form-error');error.setAttribute('role','alert');
+  const cancel=action('Cancel',()=>dialog.close());
+  const confirm=action('Complete Session',async()=>{
+    if(!checked.checked)return;
+    confirm.disabled=true;cancel.disabled=true;checked.disabled=true;
+    dialog.dataset.busy='true';document.querySelector('#close-dialog').disabled=true;
+    try{const result=await api('sessions/'+encodeURIComponent(row.id)+'/complete','POST',{});await saved(result.message);}
+    catch(failure){error.textContent=failure.message;if(failure.status===409||failure.status===404)await render();}
+    finally{
+      confirm.disabled=!checked.checked;cancel.disabled=false;checked.disabled=false;
+      dialog.dataset.busy='false';document.querySelector('#close-dialog').disabled=false;
+    }
+  });
+  confirm.disabled=true;
+  checked.addEventListener('change',()=>{confirm.disabled=!checked.checked;});
+  const controls=element('div',undefined,'form-actions');controls.append(cancel,confirm);
+  details.append(error,controls);dialog.showModal();
+}
+
 function confirmDecision(row,decision,resource='services') {
   const caption=decision==='approve'?'Approve':'Reject';
   const noun=resource==='requests'?'request':'service';
