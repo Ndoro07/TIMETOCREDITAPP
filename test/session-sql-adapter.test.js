@@ -51,7 +51,11 @@ test('procedure review artifact reuses exact eligibility SQL and contains one se
  // Normalize only line endings; all SQL tokens, predicates and whitespace stay exact.
  assert.ok(sqlArtifactText(sql).includes(sqlArtifactText(REQUEST_SOURCE)));
  assert.equal((sql.match(/INSERT dbo.Online_sessions\(/g)||[]).length,1);assert.equal((sql.match(/INSERT dbo.Session_participants\(/g)||[]).length,1);assert.match(sql,/OUTPUT INSERTED.session_id/);assert.match(sql,/IF @existing_owner<>@person_id OR @existing_hash<>@hash/);assert.doesNotMatch(sql,/\bCOMMIT\b|UPDATE\s+dbo|INSERT\s+dbo\.(Transactions|Session_participations)/i);
- assert.equal(definitionHash(sql),definitionHash(sql.replace(/\n/g,'\r\n')));
+ // Convert the checked-out file to LF *before* producing the CRLF variant.
+ // Otherwise a Windows CRLF checkout becomes CRCRLF and hashes differently.
+ const lf=sqlArtifactText(sql),crlf=lf.replace(/\n/g,'\r\n');
+ assert.equal(definitionHash(lf),definitionHash(crlf));
+ assert.equal(definitionHash(sql),definitionHash(lf));
 });
 
 test('exact SQL eligibility text comparison is invariant to Windows line endings',()=>{
