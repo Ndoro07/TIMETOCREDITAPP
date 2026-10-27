@@ -39,36 +39,71 @@ function verifyTypes(rows){
     throw Error('Transaction types Earned=1 and Spent=2 are missing or ambiguous on the disposable copy.');
   return true;
 }
+// Only phase labels are printed on failure. Never expose SQL Server
+// connection strings, credentials, raw schema, or query error details.
+const PHASE_HINTS=Object.freeze({
+  CONFIGURATION:'Verify the PowerShell DB_SERVER, DB_INSTANCE, DB_NAME, and read-only intent values.',
+  CONNECTION:'Verify the local ODBC driver, Windows login access, and that P7COPY is running.',
+  COPY_IDENTITY:'Verify P7COPY server name, TIMETOCREDITDB and the disposable-copy marker.',
+  SCHEMA_QUERY:'Confirm database metadata visibility (VIEW DEFINITION) and SQL access.',
+  SCHEMA_EXACT_MATCH:'The database schema differs from the reviewed Phase 8 contract; inspect metadata before any writes.',
+  TRANSACTION_TYPES_QUERY:'Check that Transaction_types is readable.',
+  TRANSACTION_TYPES_MATCH:'Check Earned (ttid=1) and Spent (ttid=2), with no duplicates.',
+  SESSION_STATUSES_QUERY:'Check that Statuses is readable.',
+  SESSION_STATUSES_MATCH:'Check Completed (status_id=6) and Credits Processed (status_id=8) labels.',
+  ROW_COUNTS_QUERY:'Check that the attendance, settlement, and online session tables can be read.',
+  ROW_COUNTS_MATCH:'Read-only row counts were missing or invalid.',
+});
 async function preflight({env=process.env,connect=withConnection,verifySchema=verifyAttendanceStage}={}){
-  verifyConfiguration(env);
-  return connect(async pool=>{
-    const identity=(await pool.request().query(IDENTITY_SQL)).recordset?.[0];
-    if(!identity||identity.server_name?.toUpperCase()!==EXPECTED_SERVER.toUpperCase()||
-      identity.database_name!==EXPECTED_DATABASE||identity.copy_marker!==MARKER)
-      throw Error('Wrong server, database or disposable marker; attendance preflight denied.');
-    const schema=await pool.request().query(SCHEMA_QUERY);
-    if(verifySchema(schema.recordsets)!=='desktop-attendance-v1')
-      throw Error('Expected exact Phase 8 attendance schema not recognized.');
-    verifyTypes((await pool.request().query(TYPES_SQL)).recordset);
-    const statuses=(await pool.request().query(STATUSES_SQL)).recordset;
-    resolveStatus(statuses,'completed');
-    resolveStatus(statuses,'processed');
-    const counts=(await pool.request().query(COUNTS_SQL)).recordset?.[0];
-    if(!counts||['attendance_rows','settlement_rows','completed_sessions'].some(k=>
-       !Number.isSafeInteger(counts[k])||counts[k]<0))
-      throw Error('Phase 8 read-only row counts could not be verified.');
-    return Object.freeze({
-      disposableCopyVerified:true,
-      schemaStage:'desktop-attendance-v1',
-      transactionTypesVerified:true,
-      statusesVerified:true,
-      attendanceRows:counts.attendance_rows,
-      settlementRows:counts.settlement_rows,
-      completedSessions:counts.completed_sessions,
-      writesPerformed:false,
-      settlementEnabled:false
+  let phase='CONFIGURATION';
+  try{
+    verifyConfiguration(env);
+    phase='CONNECTION';
+    return await connect(async pool=>{
+      phase='COPY_IDENTITY';
+      const identity=(await pool.request().query(IDENTITY_SQL)).recordset?.[0];
+      if(!identity||identity.server_name?.toUpperCase()!==EXPECTED_SERVER.toUpperCase()||
+        identity.database_name!==EXPECTED_DATABASE||identity.copy_marker!==MARKER)
+        throw Error('Wrong server, database or disposable marker; attendance preflight denied.');
+      phase='SCHEMA_QUERY';
+      const schema=await pool.request().query(SCHEMA_QUERY);
+      phase='SCHEMA_EXACT_MATCH';
+      if(verifySchema(schema.recordsets)!=='desktop-attendance-v1')
+        throw Error('Expected exact Phase 8 attendance schema not recognized.');
+      phase='TRANSACTION_TYPES_QUERY';
+      const types=(await pool.request().query(TYPES_SQL)).recordset;
+      phase='TRANSACTION_TYPES_MATCH';
+      verifyTypes(types);
+      phase='SESSION_STATUSES_QUERY';
+      const statuses=(await pool.request().query(STATUSES_SQL)).recordset;
+      phase='SESSION_STATUSES_MATCH';
+      resolveStatus(statuses,'completed');
+      resolveStatus(statuses,'processed');
+      phase='ROW_COUNTS_QUERY';
+      const counts=(await pool.request().query(COUNTS_SQL)).recordset?.[0];
+      phase='ROW_COUNTS_MATCH';
+      if(!counts||['attendance_rows','settlement_rows','completed_sessions'].some(k=>
+        !Number.isSafeInteger(counts[k])||counts[k]<0))
+        throw Error('Phase 8 read-only row counts could not be verified.');
+      return Object.freeze({
+        disposableCopyVerified:true,
+        schemaStage:'desktop-attendance-v1',
+        transactionTypesVerified:true,
+        statusesVerified:true,
+        attendanceRows:counts.attendance_rows,
+        settlementRows:counts.settlement_rows,
+        completedSessions:counts.completed_sessions,
+        writesPerformed:false,
+        settlementEnabled:false
+      });
     });
-  });
+  }catch(error){
+    // A fixed allowlisted phase is enough to diagnose the failing check.
+    // Do not echo native SQL/ODBC errors, SQL statements, or credentials.
+    const failure=new Error('Read-only attendance preflight refused.');
+    failure.phase=Object.hasOwn(PHASE_HINTS,phase)?phase:'CONNECTION';
+    throw failure;
+  }
 }
 async function main(args=process.argv.slice(2),options={}){
   if(args.length!==1||args[0]!=='--read-only')
@@ -78,8 +113,12 @@ async function main(args=process.argv.slice(2),options={}){
   console.log('Attendance records: '+data.attendanceRows+'; settlements: '+data.settlementRows+'; Completed sessions: '+data.completedSessions+'.');
   console.log('READ ONLY PASS: No attendance, transaction, or credit-balance changes were made.');
 }
-if(require.main===module)main().catch(()=>{
-  console.error('Read-only Phase 8 preflight refused. Confirm the test instance, marker, two tables, reviewed metadata, and status/transaction types. No writes were attempted.');
+
+if(require.main===module)main().catch(error=>{
+  const stage=Object.hasOwn(PHASE_HINTS,error?.phase)?error.phase:'CONFIGURATION';
+  console.error('READ-ONLY PREFLIGHT STOPPED AT: '+stage);
+  console.error(PHASE_HINTS[stage]);
+  console.error('No database writes were attempted. Leave SESSION_ACCOUNTING_MODE disabled.');
   process.exitCode=1;
 });
 module.exports={EXPECTED_SERVER,EXPECTED_DATABASE,MARKER,INTENT,
