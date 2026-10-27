@@ -39,7 +39,7 @@ async function renderVolunteerDashboard(run) {
   content.replaceChildren(volunteerStats(data.counts));
   const registered=panel('Registered libraries');registered.append(element('p',identity.libraries.map((l)=>l.library_name).join(' · ')));content.append(registered);
   const quick=panel('Quick access'),actions=element('div',undefined,'quick-actions');
-  for(const [caption,page] of [['Offer Service','offer-service'],['Manage My Services','services'],['Manage Requests','requests']]){const link=element('a',caption);link.href='#'+page;actions.append(link);}
+  for(const [caption,page] of [['Offer Service','offer-service'],['Manage My Services','services'],['Manage Requests','requests'],['Plan Group Session','create-group-session'],['My Sessions','sessions']]){const link=element('a',caption);link.href='#'+page;actions.append(link);}
   quick.append(actions);content.append(quick);
   const balances=panel('Membership credit balances');
   balances.append(data.balances.length?table(data.balances,['library_name','membership_no','credit_balance']):element('p','No membership balances in this scope.','empty'));content.append(balances);

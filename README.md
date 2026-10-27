@@ -80,6 +80,12 @@ Passwords must be correctly formatted bcrypt hashes with cost 4–15; input is l
 
 See [the authorization contract](docs/AUTHORIZATION.md) for reusable helpers, future API rules and session security details. This local development app uses in-memory sessions and rate limits; sessions are lost on restart. A persistent/shared session store and HTTPS are needed before public deployment. Setting `NODE_ENV=production` requires HTTPS for Secure cookies; use normal development mode for local HTTP.
 
+## Phase 7: preparing safe Save Session testing
+
+The Volunteer Create Group Session page validates registered-library requests and currently linked scheduling conflicts against the reviewed participant schema. **This is a preview, not a saved session.** All production session-write/attendance/credit flags remain disabled.
+
+The next milestone is a separately authorized SQL Server **disposable restored-copy** rehearsal. A new opt-in **read-only** preflight (`npm run preflight:writer-copy -- --read-only`) checks the isolated copy's server identity, disposable marker and full exact schema; it never connects automatically during app startup or standard tests. Do not run it against the working SQL Server. See [copy preparation and remaining writer blockers](docs/PHASE7_SAFE_WRITER_COPY_PREFLIGHT.md).
+
 ## Automated checks
 
 ```powershell
