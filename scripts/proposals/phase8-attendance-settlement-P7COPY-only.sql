@@ -63,11 +63,11 @@ BEGIN TRY
     attendance_id int NOT NULL,
     spent_transaction_id int NOT NULL,
     earned_transaction_id int NOT NULL,
-    learner_llid int NOT NULL,
-    volunteer_vlid int NOT NULL,
+    llid int NOT NULL,
+    vlid int NOT NULL,
     credit_amount int NOT NULL,
     operator_id int NOT NULL,
-    processed_at_utc datetime2(0) NOT NULL,
+    processed_at datetime2(0) NOT NULL,
     CONSTRAINT PK_Session_credit_settlements PRIMARY KEY CLUSTERED(settlement_id),
     CONSTRAINT UQ_Session_settlements_attendance UNIQUE NONCLUSTERED(attendance_id),
     CONSTRAINT UQ_Session_settlements_spent UNIQUE NONCLUSTERED(spent_transaction_id),
@@ -79,9 +79,9 @@ BEGIN TRY
     CONSTRAINT FK_Session_settlements_earned
       FOREIGN KEY(earned_transaction_id) REFERENCES dbo.Transactions(transaction_id),
     CONSTRAINT FK_Session_settlements_learner
-      FOREIGN KEY(learner_llid) REFERENCES dbo.Libraryusers_libraries(llid),
+      FOREIGN KEY(llid) REFERENCES dbo.Libraryusers_libraries(llid),
     CONSTRAINT FK_Session_settlements_volunteer
-      FOREIGN KEY(volunteer_vlid) REFERENCES dbo.Volunteers_libraries(vlid),
+      FOREIGN KEY(vlid) REFERENCES dbo.Volunteers_libraries(vlid),
     CONSTRAINT FK_Session_settlements_operator
       FOREIGN KEY(operator_id) REFERENCES dbo.Operators(operator_id)
   );
