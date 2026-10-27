@@ -21,7 +21,9 @@ function timeChoices(rows) {
   return rows.flatMap(row=>{
     const value=minutes(row.timeslot);
     // Timeslots allows 30 characters, but the legacy session time columns allow 15.
-    return value!==null&&value>=600&&value<=1080&&row.timeslot.length<=15?[{slot_id:row.slot_id,timeslot:row.timeslot,minutes:value}]:[];
+    // Existing SQL Server Timeslots remain the authoritative choices.
+    // Accept only five-minute clock boundaries from 10:00 through 18:00.
+    return value!==null&&value>=600&&value<=1080&&value%5===0&&row.timeslot.length<=15?[{slot_id:row.slot_id,timeslot:row.timeslot,minutes:value}]:[];
   }).sort((a,b)=>a.minutes-b.minutes||a.slot_id-b.slot_id);
 }
 function meetingLink(value) {
