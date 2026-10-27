@@ -1664,3 +1664,88 @@ body.admin-users-page {
   .admin-users-page .admin-users-panel .filters .search-field { flex-basis: 100%; }
   .admin-users-page .admin-users-panel .filters button { flex: 1 1 90px; }
 }
+
+
+/* Admin Users: four role tabs replace the dropdown with quick, clear filtering. */
+.admin-users-page .admin-users-panel .filters .admin-role-filter {
+  display: flex;
+  flex: 2 1 450px;
+  flex-direction: column;
+  min-width: min(100%, 380px);
+  gap: .4rem;
+}
+.admin-users-page .admin-users-panel .filters .admin-role-filter-label {
+  color: #466379;
+  font-size: .76rem;
+  font-weight: 730;
+}
+.admin-users-page .admin-users-panel .filters .admin-role-tabs {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  padding: 4px;
+  background: #e9f0f3;
+  border: 1px solid #d5e4ea;
+  border-radius: 11px;
+  min-height: 44px;
+  gap: 3px;
+}
+.admin-users-page .admin-users-panel .filters .admin-role-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: #416176;
+  padding: .52rem .55rem;
+  min-height: 40px;
+  font-weight: 730;
+  font-size: .77rem;
+  line-height: 1.3;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .16s ease,color .16s ease,border-color .16s ease;
+}
+.admin-users-page .admin-users-panel .filters .admin-role-tab:hover {
+  background: #f6fbfc;
+  color: #0b6f6b;
+}
+.admin-users-page .admin-users-panel .filters .admin-role-tab[aria-pressed="true"] {
+  background: #087e75;
+  color: #fff;
+  border-color: #087e75;
+  box-shadow: 0 2px 7px rgba(8,116,108,.19);
+}
+.admin-users-page .admin-users-panel .filters .admin-role-tab[aria-pressed="true"]:hover {
+  background: #066960;
+  color: #fff;
+  border-color: #066960;
+}
+.admin-users-page .admin-users-panel .filters .admin-role-tab:focus-visible {
+  outline: 3px solid #63cdbd;
+  outline-offset: 2px;
+}
+.admin-users-page .admin-users-panel .filters .admin-role-filter input[type="hidden"] {
+  display: none;
+}
+@media (max-width: 1050px) {
+  .admin-users-page .admin-users-panel .filters .admin-role-filter {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+}
+@media (max-width: 580px) {
+  .admin-users-page .admin-users-panel .filters .admin-role-tabs {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  .admin-users-page .admin-users-panel .filters .admin-role-tab {
+    min-height: 40px;
+    white-space: normal;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-users-page .admin-users-panel .filters .admin-role-tab {
+    transition: none;
+  }
+}
