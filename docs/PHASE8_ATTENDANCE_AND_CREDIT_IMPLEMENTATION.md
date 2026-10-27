@@ -138,6 +138,38 @@ deployment script that validates server/database identity and preserves all
 existing records. The original submission branch should not be advanced
 to an unverified migration by a force reset.
 
+## Lecturer-friendly settlement FK and transaction types
+
+`Session_credit_settlements` keeps two transaction foreign keys,
+`spent_transaction_id` and `earned_transaction_id`, both referencing
+`Transactions.transaction_id`, plus `learner_llid` and `volunteer_vlid`
+to their existing same-library membership tables.
+The Librarian field is now named **`operator_id`** and is a direct FK
+to `Operators.operator_id` (not `processed_by_operator_id`).
+
+Do not add one `ttid` to the settlement: this one record represents
+**two different transaction rows**. Existing `Transactions.ttid`
+already references `Transaction_types.ttid` and distinguishes
+Spent (2) from Earned (1). The guarded lecturer report view
+`scripts/proposals/phase8-lecturer-credit-report-view-P7COPY-only.sql`
+joins `Transactions` twice and `Transaction_types` twice to show both
+actual type IDs and names without duplicating them in the ledger.
+
+### Existing P7COPY settlement table
+
+If the table already exists with `processed_by_operator_id`, stop
+the P7COPY-connected Node server, leave real-database apps alone, and
+run **only** `scripts/proposals/phase8-rename-settlement-operator-P7COPY-only.sql`
+on the independently marked `SAVAGEZA\P7COPY` test instance.
+The script is transactional and refuses wrong instances, an
+unreviewed FK shape, an already-renamed column, or known dependent
+objects; it preserves any existing settlement rows and IDs.
+Do not run the original CREATE TABLE proposal or the key-conversion
+script again. After renaming, pull the updated application branch,
+rerun `preflight:attendance-copy`, and only then restart app testing.
+Create/refresh the lecturer report view *after* the rename. If a
+pre-existing view blocks the rename, do not DROP it; inspect the
+dependency and choose a controlled view update.
 ## Before testing the application against the disposable copy
 
 First confirm the existing tables' foreign keys and primary keys in SSMS.
