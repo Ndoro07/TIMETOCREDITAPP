@@ -7,8 +7,9 @@ const {listOptions,reportCsv}=require('../admin/routes');
 const {createOperatorRepository}=require('./repository');
 const {createOperatorService}=require('./service');
 const {createSessionCompletionService,canCompleteSession}=require('../sessions/completion-service');
+const {createCreditPreviewService}=require('../sessions/credit-preview');
 const RESOURCES=new Set(['services','requests','members','volunteers','sessions','locations']);
-function createOperatorRouter(repository=createOperatorRepository(),service=createOperatorService(),sessionSecret,sessionCompletion=createSessionCompletionService()) {
+function createOperatorRouter(repository=createOperatorRepository(),service=createOperatorService(),sessionSecret,sessionCompletion=createSessionCompletionService(),creditPreview=createCreditPreviewService()) {
   const router=express.Router();
   router.use(requireRole('Operator'));
   router.use((req,_res,next)=>{
@@ -27,6 +28,8 @@ function createOperatorRouter(repository=createOperatorRepository(),service=crea
   for(const decision of ['approve','reject']) router.post('/services/:id/'+decision,async(req,res)=>res.json(await service.decideService(context(req),recordId(req.params.id),decision,req.body)));
   // Completion changes session status only. Attendance and time-credit processing remain separate.
   router.post('/sessions/:id/complete',async(req,res)=>res.json(await sessionCompletion.complete({...context(req),role:'Operator'},recordId(req.params.id),req.body)));
+  // Read-only attendance/credit preview: no attendance is inferred, and no balances are updated.
+  router.get('/sessions/:id/credit-preview',async(req,res)=>res.json(await creditPreview.preview({...context(req),role:'Operator'},recordId(req.params.id))));
   const annotateSessions=(result)=>{
     if(result.available===true&&Array.isArray(result.rows))
       result.rows=result.rows.map(row=>({...row,can_complete:sessionCompletion.available===true&&canCompleteSession(row)}));

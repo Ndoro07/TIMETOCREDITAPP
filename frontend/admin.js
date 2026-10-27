@@ -269,6 +269,8 @@ async function renderList(page, run) {
       appendSessionLinks(details,detail.record);
       if(isLibrarian&&detail.record.can_complete===true)
         details.append(action('Complete Session',()=>{dialog.close();confirmSessionCompletion(detail.record);},'text-button'));
+      if(isLibrarian&&detail.record.status_id===6)
+        details.append(action('Review Credit Preview',()=>{dialog.close();showCreditPreview(detail.record);},'text-button'));
     }
     dialog.showModal();
   } : null, resource==='sessions' ? sessionRowActions : isLibraryUser && resource === 'services' ? serviceRequestActions : isVolunteer && resource === 'requests' ? requestDecisionActions : isLibrarian && resource === 'services' ? decisionActions : page === 'users' || pages[page].manage ? (td,row) => managementActions(td,resource,row) : null));
@@ -537,6 +539,42 @@ function sessionRowActions(cell,row) {
   appendSessionLinks(cell,row);
   if(isLibrarian&&row.can_complete===true)
     cell.append(action('Complete Session',()=>confirmSessionCompletion(row),'text-button'));
+  if(isLibrarian&&row.status_id===6)
+    cell.append(action('Review Credits',()=>showCreditPreview(row),'text-button'));
+}
+async function showCreditPreview(row){
+  if(!isLibrarian||row.status_id!==6)return;
+  try{
+    const preview=await api('sessions/'+encodeURIComponent(row.id)+'/credit-preview');
+    if(!preview.available||!preview.preview_only)throw new Error('The session credit preview is unavailable.');
+    if(dialog.open)dialog.close();
+    document.querySelector('#dialog-title').textContent='Credit Preview · '+preview.session.title;
+    const details=document.querySelector('#record-details');details.replaceChildren();
+    details.append(info('Preview only — no attendance has been verified and no credits have been transferred.'));
+    details.append(detailGrid({
+      session_date:preview.session.date,
+      library:preview.session.library,
+      approved_requests:preview.session.linked_requests,
+      credits_per_attending_learner:preview.service_credits,
+      volunteer_current_balance:preview.current_volunteer_balance,
+      maximum_potential_volunteer_earnings:preview.maximum_potential_earned,
+      transaction_types:preview.earned_type_id===1&&preview.spent_type_id===2?'Earned (1) / Spent (2)':'Not configured',
+    }));
+    details.append(element('h3','Linked learners — attendance not yet confirmed'));
+    const rows=preview.learners.map(learner=>({
+      id:learner.participant_id,
+      requester:learner.requester,
+      request_id:learner.request_id,
+      credits_if_attended:learner.service_credits,
+      current_balance:learner.current_learner_balance,
+      sufficient_balance:learner.enough_credits?'Yes':'No or unknown',
+      attendance:learner.attendance,
+    }));
+    details.append(table(rows,['requester','request_id','credits_if_attended','current_balance','sufficient_balance','attendance']));
+    for(const warning of preview.warnings)details.append(element('p',warning,'field-hint'));
+    details.append(info('Processing is disabled until we record attendance and guarantee each credit transfer can happen only once.'));
+    dialog.showModal();
+  }catch(error){notification.textContent=error.message;}
 }
 function confirmSessionCompletion(row) {
   if(!isLibrarian||row.can_complete!==true)return;
