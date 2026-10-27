@@ -498,7 +498,9 @@ function pageActions(page) {
   if(isLibraryUser){
     if(page==='requests')target.append(action('Refresh',render));
     if(page==='profile'){link('Edit profile','edit-profile');link('Change password','change-password');}
-    appendMemberLibraryFilter(page);return;
+    // Keep the welcome banner uncluttered; library filtering remains on other Library User pages.
+    if(page!=='dashboard')appendMemberLibraryFilter(page);
+    return;
   }
   if(isVolunteer){
     if(page==='services')link('Offer Service','offer-service');
