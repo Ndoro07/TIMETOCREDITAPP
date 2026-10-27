@@ -141,3 +141,50 @@ test('membership and approval changes after listing revoke direct join access im
   assert.equal((await c.request('/api/library-user/sessions/1/join?libraryId=1')).status,403);
   assert.equal((await c.request('/api/library-user/sessions/2/join?libraryId=2')).status,302); // Other registered library remains usable.
 });
+
+test('read-only group-session preview denies a Volunteer overlap and permits adjacent times',async()=>{
+ const f=makeSessionAppFixture(),context={role:'Volunteer',personId:11,libraryId:1};
+ const session=f.store.state.Online_sessions.find(s=>s.session_id===1);
+ session.session_date='2030-01-03';session.start_time='11:00';session.end_time='12:00';
+ const before=structuredClone(f.store.state);
+ await assert.rejects(f.sessionRepository.validatePlan(context,plan()),e=>e.status===409&&/overlapping linked session/.test(e.message));
+ assert.deepEqual(f.store.state,before);
+ session.start_time='12:00';session.end_time='13:00';
+ const result=await f.sessionRepository.validatePlan(context,plan());
+ assert.equal(result.valid,true);assert.equal(result.saved,false);assert.equal(result.previewOnly,true);
+ assert.equal(result.conflictScope,'currently linked sessions');
+ assert.equal(result.linked_requests,2);
+ assert.equal(result.writingEnabled,false);
+ assert.deepEqual(f.store.state,{...before,Online_sessions:before.Online_sessions.map(s=>s.session_id!==1?s:{...s,start_time:'12:00',end_time:'13:00'})});
+});
+test('read-only group preview also detects a selected learner collision across Volunteers',async()=>{
+ const f=makeSessionAppFixture(),context={role:'Volunteer',personId:11,libraryId:1};
+ const learner=f.store.state.Service_requests.find(r=>r.request_id===21).luid;
+ const ownedService=f.store.state.Services.find(s=>s.service_id===1);
+ const owner=f.store.state.Volunteers_libraries.find(m=>m.vlid===ownedService.vlid);
+ const foreignService=f.store.state.Services.find(s=>f.store.state.Volunteers_libraries.some(m=>
+   m.vlid===s.vlid&&m.volunteer_id!==owner.volunteer_id));
+ assert(foreignService,'fixture requires a service owned by a different Volunteer');
+ const foreignSession=f.store.state.Online_sessions.find(s=>s.session_id===4);
+ foreignSession.session_date='2030-01-03';foreignSession.start_time='11:00';foreignSession.end_time='12:00';
+ f.store.state.Service_requests.push({request_id:250,service_id:foreignService.service_id,luid:learner,status_id:4,request_reason:'Other tutor'});
+ f.store.state.Session_participants.push({participant_id:250,request_id:250,session_id:4});
+ const before=structuredClone(f.store.state);
+ await assert.rejects(f.sessionRepository.validatePlan(context,plan()),e=>e.status===409&&/overlapping linked session/.test(e.message));
+ assert.deepEqual(f.store.state,before);
+});
+test('group-session preview blocks ambiguous existing intervals without disclosing other people',async()=>{
+ const f=makeSessionAppFixture(),context={role:'Volunteer',personId:11,libraryId:1};
+ f.store.state.Online_sessions.find(s=>s.session_id===1).session_date='unreviewed';
+ await assert.rejects(f.sessionRepository.validatePlan(context,plan()),e=>e.status===409&&/unclear schedule/.test(e.message)&&!/learner|request 21/.test(e.message));
+});
+test('linked-session preview checks are pure and reject malformed evidence',()=>{
+ const {checkLinkedSessionConflicts}=require('../backend/sessions/validation');
+ const base={session_date:'2030-01-03',start_time:'10:00',end_time:'12:00'};
+ const row=(start_time,end_time,session_date='2030-01-03')=>({session_date,start_time,end_time});
+ assert.doesNotThrow(()=>checkLinkedSessionConflicts(base,[row('12:00','13:00'),row('10:00','12:00','2030-01-04')]));
+ assert.throws(()=>checkLinkedSessionConflicts(base,[row('11:00','12:00')]),e=>e.status===409);
+ assert.throws(()=>checkLinkedSessionConflicts(base,[row('tomorrow','13:00')]),e=>e.status===409);
+ assert.throws(()=>checkLinkedSessionConflicts(base,[row('11:00','10:00')]),e=>e.status===409);
+ assert.throws(()=>checkLinkedSessionConflicts(base,null),e=>e.status===409);
+});

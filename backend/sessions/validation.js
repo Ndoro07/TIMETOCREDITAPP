@@ -51,10 +51,24 @@ function schedulePlan(body,slots,now=new Date()) {
   return {library_id:id(body.library_id),service_id:id(body.service_id),request_ids:requests,session_title:text(body,'session_title',150),session_date:date,
     start_time:start[0].timeslot,end_time:end[0].timeslot,platform:text(body,'platform',200),join_link:link,note:text(body,'note',300,{optional:true})};
 }
+// Preview safeguard only: a linked session may block the selected learner or
+// Volunteer even when the session's status is ambiguous. No slot is reserved.
+// The eventual writer must recheck all conflicts inside its write transaction.
+function checkLinkedSessionConflicts(plan,rows) {
+  if(!Array.isArray(rows))throw new AccessError('Existing session availability is incomplete. Nothing was saved.',409);
+  const start=minutes(plan.start_time),end=minutes(plan.end_time);
+  if(!civilDate(plan.session_date)||start===null||end===null||end<=start)fail('Choose a valid session date and ordered Timeslots.');
+  for(const session of rows){
+    const date=civilDate(session.session_date),from=minutes(session.start_time),to=minutes(session.end_time);
+    if(!date||from===null||to===null||to<=from)throw new AccessError('An existing linked session has an unclear schedule. A safe planning preview is unavailable.',409);
+    if(date===plan.session_date&&start<to&&end>from)
+      throw new AccessError('The Volunteer or a selected learner has an overlapping linked session. Choose another date or time.',409);
+  }
+}
 function joinWindow(record,now=new Date()) {
   const date=civilDate(record.session_date),start=minutes(record.start_time),end=minutes(record.end_time);
   if(!date||start===null||end===null||start<600||end>1080||end<=start)return false;
   const midnight=Date.parse(date+'T00:00:00+02:00');
   return now.valueOf()>=midnight+start*60000&&now.valueOf()<midnight+end*60000;
 }
-module.exports={civilDate,minutes,timeChoices,meetingLink,localToday,schedulePlan,joinWindow};
+module.exports={civilDate,minutes,timeChoices,meetingLink,localToday,schedulePlan,checkLinkedSessionConflicts,joinWindow};

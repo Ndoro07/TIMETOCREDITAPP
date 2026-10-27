@@ -50,10 +50,32 @@ async function renderSessionPlanner(run) {
       }finally{controls.forEach(control=>{control.disabled=false;});}
       return;
     }
+    // Clear any previous confirmation before validation. A new conflict must not
+    // leave an old "valid" preview visible below the error message.
+    box.querySelector('.session-plan-result')?.remove();
     const result=await api('session-scheduling/validate','POST',data);
     if(run!==generation)return;
-    box.querySelector('.session-plan-result')?.remove();const preview=panel('Validated plan · not saved');preview.classList.add('session-plan-result');
-    preview.setAttribute('role','status');preview.append(info(result.message),detailGrid({session_title:result.plan.session_title,session_date:result.plan.session_date,start_time:result.plan.start_time,end_time:result.plan.end_time,linked_requests:result.linked_requests}));box.append(preview);
+    const preview=panel('Validated group session plan · not saved');preview.classList.add('session-plan-result');
+    preview.setAttribute('role','status');
+    const selectedLibrary=identity.libraries.find(l=>l.library_id===result.plan.library_id);
+    const selectedService=options.services.find(s=>s.service_id===result.plan.service_id&&s.library_id===result.plan.library_id);
+    preview.append(info(result.message),detailGrid({
+      library_name:selectedLibrary?.library_name||'Registered library',
+      service_name:selectedService?.service_name||'Approved service',
+      session_title:result.plan.session_title,session_date:result.plan.session_date,
+      start_time:result.plan.start_time,end_time:result.plan.end_time,
+      platform:result.plan.platform,linked_requests:result.linked_requests
+    }));
+    const people=element('section',undefined,'session-plan-learners');
+    people.append(element('h3','Selected approved requests'));
+    const list=element('ul');
+    for(const id of result.plan.request_ids){
+      const request=options.requests.find(r=>r.request_id===id&&r.service_id===result.plan.service_id&&r.library_id===result.plan.library_id);
+      if(request)list.append(element('li',`${request.requester} · Request ${request.request_id}`));
+    }
+    people.append(list);preview.append(people);
+    preview.append(element('p','Preview only. Existing linked-session times were checked, but no booking was saved or reserved. The server must recheck eligibility and conflicts before any future creation.','field-hint'));
+    box.append(preview);
   },()=>{location.hash='sessions';},{submitLabel:options.writingEnabled===true?'Create Session':'Validate Session Plan'});
   if(run!==generation)return;
   const library=form.elements.library_id,service=form.elements.service_id,requests=form.querySelector('#edit-request_ids');

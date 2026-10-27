@@ -117,3 +117,9 @@ nav details.active > summary { color: #fff; background: #203b5d; }
 #edit-request_ids { min-width:0; border:1px solid var(--border, #d7d4c8); border-radius:.5rem; padding:.75rem; }
 #edit-request_ids label { display:flex; gap:.6rem; align-items:flex-start; padding:.4rem 0; overflow-wrap:anywhere; }
 #edit-request_ids input { width:auto; flex:0 0 auto; margin-top:.2rem; }
+
+/* Volunteer session preview stays readable at desktop and mobile widths. */
+.session-plan-learners { border-top: 1px solid var(--line); margin-top: 1.25rem; padding-top: 1rem; }
+.session-plan-learners h3 { color: var(--navy); font-size: .94rem; margin: 0 0 .65rem; }
+.session-plan-learners ul { margin: 0; padding-left: 1.3rem; max-height: 220px; overflow-y: auto; }
+.session-plan-learners li { padding: .3rem 0; overflow-wrap: anywhere; font-size: .85rem; }
