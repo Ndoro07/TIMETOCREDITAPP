@@ -7,14 +7,14 @@ function configureVolunteerWorkspace() {
     'offer-service':{title:'Offer Service',description:'Offer a service at one of your registered libraries for Librarian review.',form:'offering'},
     services:{title:'Manage My Services',description:'Your offered services across registered memberships. Existing offerings are read-only to preserve Librarian approval.',columns:['service_name','category_name','library_name','time_credit','created_at','status_name'],detail:true},
     requests:{title:'Manage Requests',description:'Review eligible pending requests for your approved services. Decisions do not transfer time credits.',columns:['id','service_name','requester','request_reason','request_date','status_name','library_name'],detail:true},
-    'schedule-session':{title:'Schedule Session',description:'Validate a session plan for your approved service and requests. Saving awaits database safety approval.',resource:'session-scheduling',form:'session-plan'},
+    'schedule-session':{title:'Schedule Session',description:'Choose approved requests, a date and a meeting link. Save your session when database creation is enabled.',resource:'session-scheduling',form:'session-plan'},
     sessions:{title:'Manage My Sessions',description:'Read-only sessions for your approved services and eligible requests. Linked requests do not prove attendance.',columns:['session_title','service_name','library_name','session_date','start_time','end_time','platform','linked_requests','status_name'],detail:true},
     credits:{title:'My Credits',description:'Recorded balances for each of your library memberships, shown separately. A dash means no balance is recorded.',columns:['library_name','membership_no','credit_balance'],detail:true},
     transactions:{title:'Transaction History',description:'A personal transaction history requires a verified link to your membership credit account.'},
     profile:{title:'Volunteer Profile',description:'Your personal details. Role, library registrations and credit balances are protected.'},
     'edit-profile':editProfile,'change-password':password,
   });
-  pages['create-group-session']={...pages['schedule-session'],title:'Create Group Session',description:'Select approved requests for one service and library. Creation stays disabled pending database security approval.'};
+  pages['create-group-session']={...pages['schedule-session'],title:'Create Group Session',description:'Create one shared session for approved requests in your registered library, or validate a preview when saving is unavailable.'};
   document.querySelector('.header-role').textContent='Volunteer';
   sidebar.setAttribute('aria-label','Volunteer Navigation');
   buildNavigation([

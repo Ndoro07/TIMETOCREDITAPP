@@ -8,11 +8,17 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 // Its promise MUST resolve only after commit, never from inside an open transaction.
 function createSessionCreationService({commit,capabilities=phase7}={}) {
   if(commit!==undefined&&typeof commit!=='function')throw Error('Invalid session commit adapter');
+  // Explicit classroom mode writes through the verified existing participant schema.
+  // It is OFF by default and never changes the advanced Phase 7/credit gates.
+  const existingSchemaMode=commit===undefined&&process.env.SESSION_CREATION_MODE==='existing-schema';
+  if(existingSchemaMode){
+    commit=require('./existing-schema-writer').createExistingSchemaWriter().commit;
+  }
   if(commit===undefined){
     const adapter=require('./sql-adapter').createSqlSessionAdapter({capabilities});
     if(adapter.available)commit=adapter.commit;
   }
-  const available=capabilities.sessions===true&&typeof commit==='function';
+  const available=(existingSchemaMode||capabilities.sessions===true)&&typeof commit==='function';
   return Object.freeze({available,
     async create(context,body,operationKey){
       if(!available)throw new AccessError(WRITE_REASON,405);

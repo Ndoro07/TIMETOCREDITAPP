@@ -5,7 +5,7 @@ const {AccessError}=require('../auth/authorization');
 const {schedulePlan,timeChoices,meetingLink,joinWindow,civilDate,checkLinkedSessionConflicts}=require('./validation');
 const {statusSql,sessionLabelSql}=require('../auth/statuses');
 const REQUIRED_STAGE='desktop-participants-v1';
-const WRITE_REASON='Session creation is unavailable pending approval of database consistency, membership and duplicate-assignment protections. You can validate a scheduling plan; no session will be saved.';
+const WRITE_REASON='Saving is off in this checkout. You can still validate a scheduling plan; no session will be saved.';
 const READ_REASON='Session views require the reviewed Session_participants schema and complete metadata visibility.';
 const normalized=alias=>`LOWER(LTRIM(RTRIM(${alias}.status_name)))`;
 const roleCount=person=>`(SELECT COUNT(*) FROM (SELECT person_id FROM dbo.Itadmins UNION ALL SELECT person_id FROM dbo.Operators UNION ALL SELECT person_id FROM dbo.Volunteers UNION ALL SELECT person_id FROM dbo.Library_users) roles WHERE roles.person_id=${person})=1`;
