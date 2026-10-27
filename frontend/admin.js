@@ -292,6 +292,14 @@ function table(rows, columns, onView, rowActions) {
         td.append(element('span',
           row.membership_no!=null && String(row.membership_no).trim()?String(row.membership_no):isStaff?'Staff account':'—',
           row.membership_no!=null && String(row.membership_no).trim()?'admin-member-number':'admin-member-number admin-member-no-number'));
+      } else if(identity?.role==='Admin' && adminPolishedPages.has(currentPage())
+        && ['service_name','session_title','category_name'].includes(column)){
+        td.classList.add('admin-highlight-cell');
+        td.append(element('strong',display(row[column]),'admin-highlight-value'));
+      } else if(identity?.role==='Admin' && adminPolishedPages.has(currentPage())
+        && ['credit_balance','credit_amount','time_credit'].includes(column)){
+        td.classList.add('admin-number-cell');
+        td.append(element('strong',display(row[column]),'admin-number-value'));
       } else if (column === 'status_name' && row[column]) {
         const badge = element('span', displayStatus(row), 'badge'); badge.dataset.status = String(row[column]).trim().toLowerCase(); td.append(badge);
       } else if (column==='role' && identity?.role==='Admin' && currentPage()==='users') {
@@ -322,6 +330,15 @@ function table(rows, columns, onView, rowActions) {
       }
       if (rowActions) rowActions(actions,row);
       if(adminDirectory)td.append(actions);
+      if(identity?.role==='Admin' && adminPolishedPages.has(currentPage())) {
+        td.classList.add('admin-polished-actions');
+        for(const view of td.querySelectorAll('button')) {
+          if(view.textContent==='View') {
+            view.classList.add('admin-action-view');
+            view.prepend(adminUserActionIcon('view'));
+          }
+        }
+      }
       tr.append(td);
     }
     body.append(tr);
@@ -904,7 +921,19 @@ async function renderFormPage(page,run) {
     await saved(result.message||`Saved successfully${result.membership_no?' · '+result.membership_no:''}.`,destination);
   },()=>{location.hash=destination;},{warning:page==='register-member'?'Use details the member has supplied. There is no global directory search. Existing accounts, passwords and other-library balances will be preserved.':undefined});
   if(run!==generation)return;
-  const box=panel(pages[page].title);box.append(form);content.replaceChildren(box);
+  const box=panel(pages[page].title);
+  if(identity?.role==='Admin' && adminPolishedPages.has(page)) {
+    box.classList.add('admin-form-panel');
+    const notes={
+      'add-user':'Provide the member’s information and choose the correct role for your assigned library.',
+      'register-member':'Register an existing account at your library using their verified details.',
+      'manage-library':'Update only your assigned library’s contact and location information.',
+      'edit-profile':'Edit your personal details. Your Administrator role and assigned library stay unchanged.',
+      'change-password':'Protect your account using your current password and a strong new password.',
+    };
+    if(notes[page])box.querySelector('h2').after(element('p',notes[page],'admin-form-intro'));
+  }
+  box.append(form);content.replaceChildren(box);
 }
 async function openEditor(resource,row) {
   const request=++editorRequest, requestedPage=currentPage();
@@ -921,15 +950,17 @@ async function openEditor(resource,row) {
     if(request!==editorRequest || requestedPage!==currentPage())return;
     const itemName=resource==='users'?'User':resource==='cities'?'City':resource==='locations'?'Location':'Category';
     document.querySelector('#dialog-title').textContent=(row?'Edit ':'Add ')+itemName;
-    const isLocationReference=['locations','cities'].includes(resource);
+    const isLocationReference=['locations','cities','categories'].includes(resource);
     dialog.classList.toggle('reference-editor-dialog',isLocationReference);
     const details=document.querySelector('#record-details');
     if(isLocationReference){
       form.classList.add('reference-editor-form');
       const introduction=element('p',
         resource==='locations'
-          ? row?'Update this location and its associated city.':'Enter the location name and select its city.'
-          : row?'Update this city name.':'Add a city that library locations can use.',
+          ? (row?'Update this location and its associated city.':'Enter the location name and select its city.')
+          : resource==='cities'
+            ? (row?'Update this city name.':'Add a city that library locations can use.')
+            : (row?'Update the category name or description.':'Add an educational support category to the shared library list.'),
         'reference-editor-intro');
       details.replaceChildren(introduction,form);
     } else {
@@ -952,11 +983,14 @@ function confirmRemoval(resource,row) {
 }
 function managementActions(cell,resource,row) {
   const adminUser=identity?.role==='Admin' && resource==='users' && currentPage()==='users';
+  const adminReference=identity?.role==='Admin' && resource==='categories' && ['categories','manage-categories'].includes(currentPage());
   if(resource!=='users'||row.library_count===1){
     const edit=action('Edit',()=>openEditor(resource,row),'text-button');
+    if(adminReference){edit.classList.add('admin-action-edit');edit.prepend(adminUserActionIcon('edit'));}
     cell.append(adminUser?decorateAdminUserAction(edit,'edit',row):edit);
   }
   const remove=action(resource==='users'?'Remove':'Delete',()=>confirmRemoval(resource,row),'text-button danger-text');
+  if(adminReference){remove.classList.add('admin-action-delete');remove.prepend(adminUserActionIcon('remove'));}
   cell.append(adminUser?decorateAdminUserAction(remove,'remove',row):remove);
 }
 
