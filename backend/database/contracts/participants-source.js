@@ -3,7 +3,7 @@
 // A fresh export (including the backup table) is required for any production contract.
 const desktop=require('./desktop-bridge-v1.json');
 const verified=require('./participants-verified-partial.json');
-const source=structuredClone(desktop);source.stage='desktop-participants-v1';
+const source=structuredClone(desktop);source.stage='desktop-participants-fixture-v1';
 delete source.reviewed_export;delete source.source_sha256;
 source.review_status='synthetic-fixture-only';source.fixture_only=true;
 for(const key of ['columns','indexes','checks','triggers'])source[key]=source[key].filter(r=>r.table_name!=='Sessions_meetings');
