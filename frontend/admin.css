@@ -2392,3 +2392,688 @@ body.admin-locations-page {
     transition: none;
   }
 }
+
+
+/* Administrator remaining pages: unified professional secondary-page design, scoped by role. */
+body.admin-polished-page {
+  --admin-ink:#163950;
+  --admin-muted:#627c8e;
+  --admin-line:#dce7ed;
+  --admin-teal:#087f76;
+  background:#f3f7f9;
+}
+.admin-polished-page .breadcrumb {
+  color:#647c8b;
+  margin-bottom:1.45rem;
+}
+.admin-polished-page .page-heading {
+  align-items:center;
+  gap:1.1rem;
+  margin:.5rem 0 1.6rem;
+}
+.admin-polished-page .page-heading .scope {
+  color:#087c73;
+  letter-spacing:.10em;
+  font-weight:820;
+}
+.admin-polished-page .page-heading h1 {
+  color:#173950;
+  font-size:clamp(1.85rem,2.7vw,2.4rem);
+  font-weight:820;
+  margin:.48rem 0 .57rem;
+  letter-spacing:-.04em;
+}
+.admin-polished-page .page-heading .muted {
+  color:#667e8d;
+  font-size:.91rem;
+  line-height:1.6;
+  max-width:55rem;
+}
+.admin-polished-page #page-actions {
+  gap:.65rem;
+  justify-content:flex-end;
+  align-items:center;
+}
+.admin-polished-page #page-actions .button,
+.admin-polished-page #page-actions button {
+  border-radius:10px;
+  border:1px solid #087f76;
+  background:#087f76;
+  color:#fff;
+  box-shadow:0 5px 15px rgba(8,127,118,.14);
+  min-height:44px;
+  padding:.65rem 1.12rem;
+  font-size:.82rem;
+  font-weight:770;
+}
+.admin-polished-page #page-actions .button:hover,
+.admin-polished-page #page-actions button:hover {
+  background:#066b64;
+  border-color:#066b64;
+}
+.admin-polished-page #notification:empty {
+  min-height:0;
+}
+.admin-polished-page .notice.info {
+  border:1px solid #d2eae5;
+  background:#edf8f5;
+  color:#2b6a66;
+  border-radius:11px;
+  padding:.82rem 1.1rem;
+  font-size:.82rem;
+}
+.admin-polished-page .admin-directory-panel,
+.admin-polished-page .admin-form-panel,
+.admin-polished-page .admin-profile-panel {
+  max-width:none;
+  padding:clamp(1.2rem,2.3vw,1.85rem);
+  background:#fff;
+  border:1px solid var(--admin-line);
+  border-radius:17px;
+  box-shadow:0 7px 29px rgba(23,59,82,.055);
+  margin:.5rem 0 2rem;
+}
+.admin-polished-page .admin-directory-panel-header {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:.7rem;
+  margin-bottom:.25rem;
+}
+.admin-polished-page .admin-directory-panel-header h2 {
+  font-size:1.13rem;
+  color:#163950;
+  font-weight:820;
+  letter-spacing:-.018em;
+  margin:0;
+}
+.admin-polished-page .admin-directory-total {
+  display:inline-flex;
+  align-items:center;
+  padding:.4rem .78rem;
+  border-radius:999px;
+  border:1px solid #cfebe4;
+  background:#e7f5f1;
+  color:#0b736b;
+  font-size:.77rem;
+  font-weight:800;
+}
+.admin-polished-page .admin-directory-panel-description {
+  margin:.35rem 0 1.3rem;
+  color:var(--admin-muted);
+  font-size:.83rem;
+  line-height:1.55;
+}
+.admin-polished-page .admin-directory-panel .filters {
+  background:#f5f9fa;
+  border:1px solid #e1eaee;
+  border-radius:12px;
+  margin:0 0 1.35rem;
+  padding:1.05rem;
+  gap:.75rem;
+  align-items:flex-end;
+}
+.admin-polished-page .admin-directory-panel .filters .search-field {
+  flex:1 1 280px;
+}
+.admin-polished-page .admin-directory-panel .filters > div:not(.search-field) {
+  flex:1 1 140px;
+}
+.admin-polished-page .admin-directory-panel .filters label {
+  color:#456276;
+  margin-bottom:.44rem;
+  font-size:.76rem;
+  font-weight:760;
+}
+.admin-polished-page .admin-directory-panel .filters input,
+.admin-polished-page .admin-directory-panel .filters select {
+  width:100%;
+  min-height:45px;
+  background:#fff;
+  border:1px solid #ccdae4;
+  border-radius:9px;
+  padding:.71rem .85rem;
+  color:#153950;
+}
+.admin-polished-page .admin-directory-panel .filters input:focus,
+.admin-polished-page .admin-directory-panel .filters select:focus {
+  outline:2px solid #b9e8df;
+  outline-offset:1px;
+  border-color:#0a9587;
+}
+.admin-polished-page .admin-directory-panel .filters button {
+  min-height:45px;
+  padding:.69rem 1.05rem;
+  border-radius:9px;
+  background:#173f5b;
+  color:#fff;
+  border:1px solid #173f5b;
+  font-size:.81rem;
+  font-weight:750;
+}
+.admin-polished-page .admin-directory-panel .filters button:hover {
+  background:#102e43;
+}
+.admin-polished-page .admin-directory-panel .filters button.secondary {
+  background:#fff;
+  color:#355870;
+  border:1px solid #cddfe6;
+}
+.admin-polished-page .admin-directory-panel .filters button.secondary:hover {
+  background:#e9f3f6;
+}
+.admin-polished-page .admin-directory-panel .table-scroll {
+  background:#fff;
+  border:1px solid #dfe9ee;
+  border-radius:12px;
+  overflow-x:auto;
+  scrollbar-width:thin;
+  scrollbar-color:#b6ced7 #f2f7f9;
+}
+.admin-polished-page .admin-directory-panel table {
+  border-collapse:separate;
+  border-spacing:0;
+  min-width:650px;
+  font-size:.83rem;
+}
+.admin-polished-page .admin-directory-panel thead th {
+  background:#edf5f7;
+  border-bottom:1px solid #dce7ed;
+  color:#416378;
+  font-size:.74rem;
+  font-weight:800;
+  padding:1.05rem .9rem;
+  white-space:nowrap;
+}
+.admin-polished-page .admin-directory-panel tbody tr {
+  background:#fff;
+  transition:background .15s ease;
+}
+.admin-polished-page .admin-directory-panel tbody tr:nth-child(even) {
+  background:#fcfefe;
+}
+.admin-polished-page .admin-directory-panel tbody tr:hover,
+.admin-polished-page .admin-directory-panel tbody tr:focus-within {
+  background:#f2f9f7;
+}
+.admin-polished-page .admin-directory-panel tbody td {
+  font-size:.82rem;
+  line-height:1.5;
+  color:#29465c;
+  padding:1rem .9rem;
+  vertical-align:middle;
+  border-bottom:1px solid #edf1f3;
+}
+.admin-polished-page .admin-directory-panel tbody tr:last-child td {
+  border-bottom:0;
+}
+.admin-polished-page .admin-directory-panel .admin-highlight-value {
+  display:inline-block;
+  color:#173b52;
+  font-size:.85rem;
+  font-weight:770;
+  line-height:1.45;
+}
+.admin-polished-page .admin-directory-panel .admin-number-value {
+  display:inline-flex;
+  align-items:center;
+  background:#e8f6f1;
+  border:1px solid #d4eae3;
+  border-radius:8px;
+  color:#08766c;
+  padding:.37rem .62rem;
+  font-size:.8rem;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+.admin-polished-page .admin-directory-panel .badge {
+  display:inline-block;
+  border:1px solid #dbe7ec;
+  border-radius:999px;
+  padding:.33rem .65rem;
+  font-weight:760;
+  font-size:.72rem;
+  background:#eef5fa;
+  color:#37617d;
+}
+.admin-polished-page .admin-directory-panel .badge[data-status="approved"],
+.admin-polished-page .admin-directory-panel .badge[data-status="completed"],
+.admin-polished-page .admin-directory-panel .badge[data-status="credits processed"] {
+  background:#e6f5ee;
+  border-color:#cbe8d7;
+  color:#237653;
+}
+.admin-polished-page .admin-directory-panel .badge[data-status="pending"],
+.admin-polished-page .admin-directory-panel .badge[data-status="scheduled"],
+.admin-polished-page .admin-directory-panel .badge[data-status="awaiting response"] {
+  background:#fff6e6;
+  border-color:#f1e0c0;
+  color:#956620;
+}
+.admin-polished-page .admin-directory-panel .badge[data-status="rejected"],
+.admin-polished-page .admin-directory-panel .badge[data-status="cancelled"] {
+  background:#fff0f2;
+  border-color:#f0d6dd;
+  color:#a34451;
+}
+.admin-polished-page .admin-directory-panel .row-actions.admin-polished-actions {
+  min-width:105px;
+  white-space:nowrap;
+  text-align:center;
+}
+.admin-polished-page .admin-directory-panel .row-actions button {
+  display:inline-flex;
+  align-items:center;
+  gap:.35rem;
+  min-height:34px;
+  margin:.1rem .15rem;
+  padding:.5rem .67rem;
+  font-size:.76rem;
+  font-weight:760;
+  border-radius:8px;
+  background:#eef5fa;
+  color:#235875;
+  border:1px solid #d5e5ec;
+  box-shadow:none;
+}
+.admin-polished-page .admin-directory-panel .row-actions .admin-action-edit {
+  background:#ecf8f4;
+  border-color:#cde8df;
+  color:#0d766c;
+}
+.admin-polished-page .admin-directory-panel .row-actions .admin-action-delete {
+  background:#fff2f4;
+  border-color:#edd8dc;
+  color:#ad4651;
+}
+.admin-polished-page .admin-directory-panel .row-actions .admin-action-view {
+  background:#edf5fb;
+  border-color:#d4e4ed;
+  color:#27617d;
+}
+.admin-polished-page .admin-directory-panel .row-actions button:hover {
+  filter:brightness(.97);
+}
+.admin-polished-page .admin-directory-panel .row-actions .admin-member-action-icon {
+  width:15px;
+  height:15px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.9;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+.admin-polished-page .admin-directory-panel .pagination {
+  color:#617c8d;
+  padding-top:1.25rem;
+  font-size:.81rem;
+}
+.admin-polished-page .admin-directory-panel .pagination button {
+  border:1px solid #d7e3e9;
+  background:#f4f8fa;
+  border-radius:9px;
+  min-height:36px;
+  padding:.48rem .78rem;
+  color:#285068;
+  font-weight:710;
+  font-size:.78rem;
+}
+.admin-polished-page .admin-directory-panel .pagination button:hover:not(:disabled) {
+  background:#eaf3f6;
+}
+.admin-polished-page .admin-directory-panel .empty {
+  border:1px dashed #dbe9ed;
+  background:#f7fafb;
+  border-radius:11px;
+  color:#6b8492;
+  margin-bottom:.2rem;
+}
+/* Reports: tidy overview and readable real-data summary panels. */
+.admin-polished-page .admin-report-intro {
+  background:linear-gradient(112deg,#14334b,#19596a 78%,#147a77);
+  color:#fff;
+  border-radius:16px;
+  padding:1.45rem clamp(1.2rem,2.6vw,2rem);
+  margin:.45rem 0 1.25rem;
+  box-shadow:0 12px 28px rgba(17,51,75,.12);
+}
+.admin-polished-page .admin-report-kicker {
+  color:#9ce9db;
+  letter-spacing:.14em;
+  font-weight:820;
+  font-size:.69rem;
+  margin:0 0 .32rem;
+}
+.admin-polished-page .admin-report-intro h2 {
+  color:#fff;
+  font-size:1.33rem;
+  margin:0 0 .3rem;
+  font-weight:820;
+}
+.admin-polished-page .admin-report-intro p:last-child {
+  margin:0;
+  color:#e0eeef;
+  font-size:.85rem;
+}
+.admin-polished-page .admin-report-filter {
+  margin-bottom:1.35rem;
+  border:1px solid #deeaed;
+  border-radius:12px;
+  background:#fff;
+  box-shadow:0 3px 13px rgba(18,58,79,.035);
+  padding:.95rem 1.25rem;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:.7rem 1rem;
+}
+.admin-polished-page .admin-report-filter label {
+  color:#3e5e72;
+  font-size:.8rem;
+  font-weight:760;
+  margin:0;
+}
+.admin-polished-page .admin-report-filter select {
+  width:min(100%,360px);
+  min-height:43px;
+  border-radius:9px;
+  border:1px solid #cedfe6;
+  background:#f9fcfd;
+  color:#173b52;
+}
+.admin-polished-page .admin-report-grid {
+  gap:1.2rem;
+  margin:0 0 2rem;
+}
+.admin-polished-page .admin-report-panel {
+  background:#fff;
+  border:1px solid #dce7ed;
+  border-radius:15px;
+  margin:0;
+  padding:1.3rem;
+  box-shadow:0 4px 20px rgba(18,55,75,.045);
+}
+.admin-polished-page .admin-report-panel-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:.65rem;
+  margin-bottom:1.1rem;
+}
+.admin-polished-page .admin-report-panel-heading h2 {
+  color:#193d55;
+  margin:0;
+  font-size:1.01rem;
+  font-weight:800;
+}
+.admin-polished-page .admin-report-group-count {
+  background:#e9f5f1;
+  border:1px solid #d4ebe4;
+  color:#0a756c;
+  border-radius:999px;
+  padding:.32rem .62rem;
+  font-size:.72rem;
+  white-space:nowrap;
+  font-weight:750;
+}
+.admin-polished-page .admin-report-panel .table-scroll {
+  border:1px solid #e5edef;
+  border-radius:9px;
+}
+.admin-polished-page .admin-report-panel table {
+  font-size:.82rem;
+}
+.admin-polished-page .admin-report-panel th {
+  background:#eff6f7;
+  color:#456376;
+  font-weight:760;
+  font-size:.75rem;
+}
+.admin-polished-page .admin-report-panel td,
+.admin-polished-page .admin-report-panel th {
+  padding:.7rem .8rem;
+}
+.admin-polished-page .admin-report-panel .empty {
+  padding:1.5rem .8rem;
+}
+/* My Profile: verified account data in a pleasant overview card. */
+.admin-polished-page .admin-profile-panel {
+  max-width:1040px;
+}
+.admin-polished-page .admin-profile-panel > h2 {
+  color:#163950;
+  font-size:1.12rem;
+  font-weight:820;
+  margin:0 0 1.1rem;
+}
+.admin-polished-page .admin-profile-overview {
+  display:flex;
+  gap:1.15rem;
+  align-items:center;
+  padding:1.3rem;
+  margin-bottom:1.25rem;
+  border:1px solid #d1e9e4;
+  border-radius:12px;
+  background:linear-gradient(105deg,#eaf7f3 0%,#f9fbfc 100%);
+}
+.admin-polished-page .admin-profile-avatar {
+  display:grid;
+  place-items:center;
+  width:64px;
+  height:64px;
+  flex:0 0 64px;
+  border-radius:16px;
+  border:1px solid #badfd5;
+  background:#d3efe7;
+  color:#086c65;
+  font-size:1.25rem;
+  font-weight:850;
+}
+.admin-polished-page .admin-profile-person {
+  min-width:0;
+}
+.admin-polished-page .admin-profile-overline {
+  font-size:.68rem;
+  color:#08776e;
+  font-weight:830;
+  letter-spacing:.1em;
+  margin:0 0 .3rem;
+}
+.admin-polished-page .admin-profile-name {
+  font-size:1.4rem;
+  color:#173b52;
+  letter-spacing:-.023em;
+  margin:0;
+  overflow-wrap:anywhere;
+}
+.admin-polished-page .admin-profile-username {
+  color:#668193;
+  font-size:.83rem;
+  margin:.3rem 0 0;
+  overflow-wrap:anywhere;
+}
+.admin-polished-page .admin-profile-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:1rem;
+  margin:0;
+}
+.admin-polished-page .admin-profile-detail {
+  padding:1rem 1.15rem;
+  background:#fafcfd;
+  border:1px solid #e1ebef;
+  border-radius:11px;
+  min-width:0;
+}
+.admin-polished-page .admin-profile-detail dt {
+  color:#6b8392;
+  font-size:.75rem;
+  font-weight:760;
+  margin:0 0 .45rem;
+}
+.admin-polished-page .admin-profile-detail dd {
+  color:#163d55;
+  font-size:.9rem;
+  font-weight:680;
+  overflow-wrap:anywhere;
+  white-space:normal;
+  margin:0;
+}
+.admin-polished-page .admin-profile-note {
+  margin:1.25rem 0 0;
+  padding:.8rem 1rem;
+  border-left:3px solid #0b978c;
+  background:#f1f8f7;
+  border-radius:0 9px 9px 0;
+  color:#507080;
+  font-size:.81rem;
+}
+/* Accounts and library editing forms use the same design language. */
+.admin-polished-page .admin-form-panel {
+  max-width:1100px;
+}
+.admin-polished-page .admin-form-panel > h2 {
+  color:#183b52;
+  font-size:1.13rem;
+  font-weight:820;
+  margin:0 0 .35rem;
+}
+.admin-polished-page .admin-form-intro {
+  color:#617b8b;
+  font-size:.85rem;
+  margin:0 0 1.35rem;
+}
+.admin-polished-page .admin-form-panel .editor-form {
+  max-width:100%;
+}
+.admin-polished-page .admin-form-panel .form-grid {
+  display:grid;
+  gap:1.2rem 1.5rem;
+  margin:0 0 1.55rem;
+}
+.admin-polished-page .admin-form-panel .form-grid > div {
+  min-width:0;
+}
+.admin-polished-page .admin-form-panel .form-grid label {
+  color:#36566c;
+  margin:0 0 .42rem;
+  font-size:.79rem;
+  font-weight:760;
+}
+.admin-polished-page .admin-form-panel .form-grid input,
+.admin-polished-page .admin-form-panel .form-grid select,
+.admin-polished-page .admin-form-panel .form-grid textarea {
+  min-height:46px;
+  border:1px solid #cbdce5;
+  border-radius:10px;
+  color:#163b52;
+  background:#fff;
+  padding:.72rem .85rem;
+  font-size:.89rem;
+}
+.admin-polished-page .admin-form-panel .form-grid input:focus,
+.admin-polished-page .admin-form-panel .form-grid select:focus,
+.admin-polished-page .admin-form-panel .form-grid textarea:focus {
+  outline:2px solid #bce9df;
+  outline-offset:1px;
+  border-color:#0b988a;
+}
+.admin-polished-page .admin-form-panel .form-actions {
+  padding-top:1.3rem;
+  margin-top:.4rem;
+  border-top:1px solid #e2ebef;
+}
+.admin-polished-page .admin-form-panel .form-actions button {
+  min-height:44px;
+  border-radius:9px;
+  padding:.7rem 1.2rem;
+  font-size:.86rem;
+  font-weight:770;
+}
+.admin-polished-page .admin-form-panel .form-actions button:first-child {
+  background:#fff;
+  border:1px solid #d2e1e8;
+  color:#345870;
+}
+.admin-polished-page .admin-form-panel .form-actions button:last-child {
+  background:#087f76;
+  border:1px solid #087f76;
+  color:#fff;
+}
+.admin-polished-page .admin-form-panel .form-actions button:last-child:hover {
+  background:#066960;
+}
+.admin-polished-page .admin-form-panel .notice.info {
+  margin-bottom:1.2rem;
+}
+.admin-polished-page .admin-form-panel .field-hint {
+  color:#677f8e;
+  line-height:1.5;
+  font-size:.75rem;
+}
+/* Category Add/Edit uses the existing location-style modal, with a generous textarea. */
+#record-dialog.reference-editor-dialog .reference-editor-form .form-grid textarea {
+  width:100%;
+  min-height:128px;
+  border-radius:10px;
+  border:1px solid #cbdce5;
+  padding:.75rem .9rem;
+  background:#fff;
+  color:#163b52;
+  line-height:1.5;
+  font-size:.9rem;
+}
+#record-dialog.reference-editor-dialog .reference-editor-form .form-grid textarea:focus {
+  outline:none;
+  border-color:#0d9488;
+  box-shadow:0 0 0 3px rgba(13,148,136,.16);
+}
+@media (max-width:1000px) {
+  .admin-polished-page .admin-report-grid {
+    grid-template-columns:1fr;
+  }
+}
+@media (max-width:720px) {
+  .admin-polished-page .page-heading {
+    align-items:stretch;
+    flex-direction:column;
+  }
+  .admin-polished-page #page-actions {
+    justify-content:flex-start;
+  }
+  .admin-polished-page .admin-directory-panel .filters .search-field {
+    flex-basis:100%;
+  }
+  .admin-polished-page .admin-profile-grid {
+    grid-template-columns:1fr;
+  }
+  .admin-polished-page .admin-report-filter {
+    align-items:stretch;
+    flex-direction:column;
+  }
+  .admin-polished-page .admin-report-filter select {
+    width:100%;
+  }
+}
+@media (max-width:560px) {
+  .admin-polished-page .admin-form-panel .form-grid {
+    grid-template-columns:1fr;
+  }
+  .admin-polished-page .admin-profile-avatar {
+    width:53px;
+    height:53px;
+    flex-basis:53px;
+    border-radius:13px;
+  }
+  .admin-polished-page #page-actions .button {
+    flex:1 1 155px;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .admin-polished-page .admin-directory-panel tbody tr {
+    transition:none;
+  }
+}
