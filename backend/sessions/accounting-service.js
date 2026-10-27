@@ -100,7 +100,7 @@ function previewFrom(state){
   const duplicateLearner=new Set(participants.map(p=>p.llid)).size!==participants.length;
   const amount=participants[0]?.service_credits;
   const creditsValid=Number.isSafeInteger(amount)&&amount>0&&participants.every(p=>p.service_credits===amount);
-  const missingBalance=present.some(p=>!Number.isSafeInteger(p.learner_balance)||p.learner_balance<p.credit_amount);
+  const missingBalance=present.some(p=>!p.processed&&(!Number.isSafeInteger(p.learner_balance)||p.learner_balance<p.credit_amount));
   const alreadyPartiallyProcessed=present.some(p=>p.processed)&&present.some(p=>!p.processed);
   const volunteerBalance=participants[0]?.volunteer_balance;
   const consistentVolunteer=participants.every(p=>p.vlid===participants[0].vlid &&
