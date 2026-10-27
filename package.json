@@ -20,7 +20,8 @@
     "prepare:session-sql": "node scripts/prepare-session-migration.js",
     "test:sql-copy": "node --test test/integration/session-migration.test.js",
     "verify:participant-contract": "node scripts/verify-participant-contract.js",
-    "preflight:writer-copy": "node scripts/preflight-writer-copy.js"
+    "preflight:writer-copy": "node scripts/preflight-writer-copy.js",
+    "preflight:attendance-copy": "node scripts/preflight-attendance-copy.js"
   },
   "repository": {
     "type": "git",
