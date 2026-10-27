@@ -19,9 +19,9 @@ const TYPES_SQL='SELECT ttid,type_name FROM dbo.Transaction_types;';
 const STATUSES_SQL='SELECT status_id,status_name FROM dbo.Statuses;';
 const COUNTS_SQL=[
  'SELECT',
- '(SELECT COUNT_BIG(*) FROM dbo.Session_attendance) AS attendance_rows,',
- '(SELECT COUNT_BIG(*) FROM dbo.Session_credit_settlements) AS settlement_rows,',
- '(SELECT COUNT_BIG(*) FROM dbo.Online_sessions WHERE status_id=6) AS completed_sessions;',
+ '(SELECT COUNT(*) FROM dbo.Session_attendance) AS attendance_rows,',
+ '(SELECT COUNT(*) FROM dbo.Session_credit_settlements) AS settlement_rows,',
+ '(SELECT COUNT(*) FROM dbo.Online_sessions WHERE status_id=6) AS completed_sessions;',
 ].join('\n');
 
 function verifyConfiguration(env=process.env){
