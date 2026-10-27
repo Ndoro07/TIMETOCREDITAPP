@@ -2165,3 +2165,230 @@ body.admin-locations-page {
     transition: none;
   }
 }
+
+
+/* Refined Admin member directory: real identity summary and clearly separated safe actions. */
+.admin-users-page .admin-users-panel .admin-members-scroll {
+  border: 1px solid #dbe7ed;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 2px 12px rgba(20,55,77,.035);
+}
+.admin-users-page .admin-users-panel .admin-members-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  min-width: 780px;
+  font-size: .85rem;
+}
+.admin-users-page .admin-users-panel .admin-members-table thead th {
+  background: #edf5f7;
+  color: #3c5f72;
+  padding: 1.05rem 1.15rem;
+  font-size: .75rem;
+  font-weight: 800;
+  letter-spacing: .015em;
+  border-bottom: 1px solid #dce8ed;
+}
+.admin-users-page .admin-users-panel .admin-members-table thead th:last-child {
+  text-align: center;
+  width: 265px;
+  min-width: 265px;
+}
+.admin-users-page .admin-users-panel .admin-members-table tbody tr {
+  background: #fff;
+  transition: background .15s ease;
+}
+.admin-users-page .admin-users-panel .admin-members-table tbody tr:nth-child(even) {
+  background: #fcfefe;
+}
+.admin-users-page .admin-users-panel .admin-members-table tbody tr:hover,
+.admin-users-page .admin-users-panel .admin-members-table tbody tr:focus-within {
+  background: #f2f9f8;
+}
+.admin-users-page .admin-users-panel .admin-members-table tbody td {
+  padding: 1.1rem 1.15rem;
+  color: #28445a;
+  border-bottom: 1px solid #e9f0f2;
+  vertical-align: middle;
+}
+.admin-users-page .admin-users-panel .admin-members-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.admin-users-page .admin-member-info {
+  display: flex;
+  align-items: center;
+  gap: .9rem;
+  min-width: 190px;
+}
+.admin-users-page .admin-member-avatar {
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  min-width: 43px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  border: 1px solid #cde3ee;
+  background: #e7f3fa;
+  color: #1d5b7e;
+  font-size: .88rem;
+  font-weight: 830;
+  letter-spacing: .035em;
+}
+.admin-users-page .admin-member-avatar[data-role="volunteer"] {
+  background: #def4ed;
+  border-color: #c4e9dc;
+  color: #06766e;
+}
+.admin-users-page .admin-member-avatar[data-role="operator"] {
+  background: #ecedfb;
+  border-color: #d8dbf3;
+  color: #5a588f;
+}
+.admin-users-page .admin-member-details {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: .24rem;
+}
+.admin-users-page .admin-member-fullname {
+  display: block;
+  font-weight: 780;
+  color: #163b55;
+  font-size: .88rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.admin-users-page .admin-member-username {
+  color: #6a8394;
+  font-size: .75rem;
+  font-weight: 520;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.admin-users-page .admin-member-library {
+  display: flex;
+  align-items: center;
+  min-width: 165px;
+}
+.admin-users-page .admin-member-library-name {
+  color: #385770;
+  font-size: .81rem;
+  line-height: 1.5;
+}
+.admin-users-page .admin-member-number {
+  display: inline-block;
+  color: #315d75;
+  font-size: .77rem;
+  font-weight: 720;
+  letter-spacing: .01em;
+  background: #edf6fa;
+  border: 1px solid #d9e8f0;
+  border-radius: 7px;
+  padding: .35rem .55rem;
+  white-space: nowrap;
+}
+.admin-users-page .admin-member-no-number {
+  color: #748997;
+  background: #f3f6f7;
+  border-color: #e6ecef;
+  font-weight: 600;
+  font-style: italic;
+}
+.admin-users-page .admin-users-panel .admin-members-table .row-actions.admin-users-actions-cell {
+  width: 265px;
+  min-width: 265px;
+  text-align: center;
+  padding: .95rem .8rem;
+}
+.admin-users-page .admin-member-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: .42rem;
+  white-space: nowrap;
+}
+.admin-users-page .admin-users-panel .admin-member-actions .admin-member-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .37rem;
+  flex: 0 0 auto;
+  min-height: 37px;
+  margin: 0;
+  padding: .55rem .68rem;
+  border-radius: 9px;
+  font-size: .76rem;
+  line-height: 1.1;
+  font-weight: 750;
+  white-space: nowrap;
+  text-decoration: none;
+  box-shadow: none;
+  background: #f2f7fa;
+  color: #214b69;
+  border: 1px solid #d9e7ee;
+  transition: background .15s ease,border-color .15s ease,color .15s ease;
+}
+.admin-users-page .admin-users-panel .admin-member-actions .admin-member-action--view {
+  color: #20577c;
+  border-color: #cbdfea;
+  background: #edf5fa;
+}
+.admin-users-page .admin-users-panel .admin-member-actions .admin-member-action--edit {
+  color: #087469;
+  border-color: #c9e8df;
+  background: #edf8f4;
+}
+.admin-users-page .admin-users-panel .admin-member-actions .admin-member-action--remove {
+  color: #aa4752;
+  border-color: #efdae0;
+  background: #fff4f5;
+}
+.admin-users-page .admin-users-panel .admin-member-actions .admin-member-action--view:hover:not(:disabled) {
+  background: #dceef8;
+  border-color: #a8cbdf;
+}
+.admin-users-page .admin-users-panel .admin-member-actions .admin-member-action--edit:hover:not(:disabled) {
+  background: #dcf2ea;
+  border-color: #9ed6c8;
+}
+.admin-users-page .admin-users-panel .admin-member-actions .admin-member-action--remove:hover:not(:disabled) {
+  background: #ffe7ea;
+  border-color: #e7b9c1;
+}
+.admin-users-page .admin-users-panel .admin-member-actions .admin-member-action:focus-visible {
+  outline: 3px solid #67cdbd;
+  outline-offset: 2px;
+}
+.admin-users-page .admin-users-panel .admin-member-actions .admin-member-action:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+.admin-users-page .admin-member-action-icon {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (max-width: 820px) {
+  .admin-users-page .admin-users-panel .admin-members-table {
+    min-width: 780px;
+  }
+  .admin-users-page .admin-users-panel .admin-members-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: #a8c9d1 #f0f6f8;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-users-page .admin-users-panel .admin-members-table tbody tr,
+  .admin-users-page .admin-users-panel .admin-member-actions .admin-member-action {
+    transition: none;
+  }
+}
