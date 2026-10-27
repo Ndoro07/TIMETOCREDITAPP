@@ -334,6 +334,7 @@ async function render() {
   const page = currentPage();
   const definition = pages[page]; if (!definition) { location.hash = 'dashboard'; return; }
   document.body.classList.toggle('librarian-dashboard', isLibrarian && page === 'dashboard');
+  document.body.classList.toggle('volunteer-dashboard', isVolunteer && page === 'dashboard');
   const run = ++generation;
   setNavigation(false);
   for (const link of document.querySelectorAll('nav a')) {
