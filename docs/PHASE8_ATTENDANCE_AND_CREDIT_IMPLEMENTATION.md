@@ -104,8 +104,8 @@ It adds exactly:
   attended BIT, confirmed_by_operator_id FK, confirmed_at_utc)`
 - `dbo.Session_credit_settlements(settlement_id IDENTITY PK,
   attendance_id UNIQUE FK, spent_transaction_id UNIQUE FK,
-  earned_transaction_id UNIQUE FK, learner_llid FK, volunteer_vlid FK,
-  credit_amount, operator_id FK, processed_at_utc)`
+  earned_transaction_id UNIQUE FK, llid FK, vlid FK,
+  credit_amount, operator_id FK, processed_at)`
 
 Both tables have their **own automatically generated primary key**. The
 `Session_attendance.participant_id` foreign key references the existing
@@ -140,36 +140,57 @@ to an unverified migration by a force reset.
 
 ## Lecturer-friendly settlement FK and transaction types
 
-`Session_credit_settlements` keeps two transaction foreign keys,
-`spent_transaction_id` and `earned_transaction_id`, both referencing
-`Transactions.transaction_id`, plus `learner_llid` and `volunteer_vlid`
-to their existing same-library membership tables.
-The Librarian field is now named **`operator_id`** and is a direct FK
-to `Operators.operator_id` (not `processed_by_operator_id`).
+The settlement's simplified columns are:
+`settlement_id` (PK identity), `attendance_id` (unique FK),
+`spent_transaction_id` (unique FK), `earned_transaction_id` (unique FK),
+`llid` (FK to `Libraryusers_libraries.llid`), `vlid`
+(FK to `Volunteers_libraries.vlid`), `credit_amount`,
+`operator_id` (FK to `Operators.operator_id`), and `processed_at`.
 
-Do not add one `ttid` to the settlement: this one record represents
-**two different transaction rows**. Existing `Transactions.ttid`
-already references `Transaction_types.ttid` and distinguishes
-Spent (2) from Earned (1). The guarded lecturer report view
+**The two transaction IDs MUST remain separate in the backing table:**
+one settlement creates one Spent transaction and one Earned transaction,
+each with a distinct `Transactions.transaction_id`. Replacing both with
+one `ttid` would lose their identities and make reliable audit and
+duplicate-settlement protection impossible. The real `Transactions.ttid`
+remains a single FK to `Transaction_types.ttid` (Earned = 1, Spent = 2).
+No `ttid` column is added to the settlement table.
+
+For the lecturer, the guarded
 `scripts/proposals/phase8-lecturer-credit-report-view-P7COPY-only.sql`
-joins `Transactions` twice and `Transaction_types` twice to show both
-actual type IDs and names without duplicating them in the ledger.
+creates/replaces `VW_SESSION_CREDIT_REPORT` with **one `ttid` and
+one `transaction_id` column per displayed row**. It shows two rows per
+settlement, a Spent learner row and an Earned Volunteer row, reading
+`Transactions` and `Transaction_types` directly. No duplicate
+transactions are created. A session with no settlement yet has no rows
+in the report.
 
-### Existing P7COPY settlement table
+### Migrating an existing P7COPY settlement table
 
-If the table already exists with `processed_by_operator_id`, stop
-the P7COPY-connected Node server, leave real-database apps alone, and
-run **only** `scripts/proposals/phase8-rename-settlement-operator-P7COPY-only.sql`
-on the independently marked `SAVAGEZA\P7COPY` test instance.
-The script is transactional and refuses wrong instances, an
-unreviewed FK shape, an already-renamed column, or known dependent
-objects; it preserves any existing settlement rows and IDs.
-Do not run the original CREATE TABLE proposal or the key-conversion
-script again. After renaming, pull the updated application branch,
-rerun `preflight:attendance-copy`, and only then restart app testing.
-Create/refresh the lecturer report view *after* the rename. If a
-pre-existing view blocks the rename, do not DROP it; inspect the
-dependency and choose a controlled view update.
+**Do not run the CREATE TABLE proposal or the prior key conversion again.**
+Stop the P7COPY Node server (Ctrl+C). On the marked disposable
+`SAVAGEZA\\P7COPY` test database only, run
+`scripts/proposals/phase8-rename-settlement-columns-P7COPY-only.sql`.
+It renames `learner_llid`→`llid`, `volunteer_vlid`→`vlid`,
+`processed_at_utc`→`processed_at`, and (if still needed)
+`processed_by_operator_id`→`operator_id`.
+
+The renaming script is transactional, checks the exact server/database
+marker and FK relationships, handles the already-renamed `operator_id`,
+preserves any existing settlements, IDs, audit rows and balances,
+and rejects dependent SQL objects that might break.
+**Do not also execute the older single-field operator rename script.**
+If `VW_SESSION_CREDIT_REPORT` already exists and a rename is required,
+the migration deliberately stops. Review that view's dependencies first;
+do not manually DROP it merely to make the migration pass.
+
+After the guarded renames, pull the updated branch in VS Code,
+run `npm.cmd run preflight:attendance-copy -- --read-only` with
+`PHASE8_READONLY_COPY_PREFLIGHT` and P7COPY connection variables set,
+then execute the lecturer-report view script.
+Do not restart Phase 8 credit processing if the native read-only
+preflight fails. No changes have been applied to the original
+`SAVAGEZA\\SQLEXPRESS` database.
+
 ## Before testing the application against the disposable copy
 
 First confirm the existing tables' foreign keys and primary keys in SSMS.
