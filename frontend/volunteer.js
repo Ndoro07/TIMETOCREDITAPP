@@ -3,7 +3,7 @@ function configureVolunteerWorkspace() {
   const editProfile=pages['edit-profile'],password=pages['change-password'];
   for(const key of Object.keys(pages))delete pages[key];
   Object.assign(pages,{
-    dashboard:{title:'Volunteer Dashboard',description:'Your learning services, requests and separate membership balances.'},
+    dashboard:{title:'Volunteer Dashboard',description:'A clear overview of your services, requests and credits.'},
     'offer-service':{title:'Offer Service',description:'Offer a service at one of your registered libraries for Librarian review.',form:'offering'},
     services:{title:'Manage My Services',description:'Your offered services across registered memberships. Existing offerings are read-only to preserve Librarian approval.',columns:['service_name','category_name','library_name','time_credit','created_at','status_name'],detail:true},
     requests:{title:'Manage Requests',description:'Review eligible pending requests for your approved services. Decisions do not transfer time credits.',columns:['id','service_name','requester','request_reason','request_date','status_name','library_name'],detail:true},
@@ -24,24 +24,23 @@ function configureVolunteerWorkspace() {
     ['profile','My Profile',[['View Profile','profile'],['Edit Profile','edit-profile'],['Change Password','change-password']]],
   ]);
 }
-function volunteerStats(counts) {
+function volunteerStats(counts,{compact=false}={}) {
   const stats=element('div',undefined,'stats');
-  const cards=[['registered_libraries','Registered Libraries','credits'],['total_services','Total Services Offered','services'],['pending_services','Pending Services','services','Pending'],['approved_services','Approved Services','services','Approved'],['rejected_services','Rejected Services','services','Rejected'],['requests_received','Requests Received','requests'],['pending_requests','Pending Requests','requests','Pending']];
-  for(const [key,caption,page,status] of cards){
+  const cards=[['total_services','Total Services Offered','services'],['pending_services','Pending Services','services','Pending'],['approved_services','Approved Services','services','Approved'],['requests_received','Requests Received','requests'],['pending_requests','Pending Requests','requests','Pending'],['registered_libraries','Registered Libraries','credits'],['rejected_services','Rejected Services','services','Rejected']];
+  for(const [key,caption,page,status] of (compact?cards.filter(([key])=>key!=='rejected_services'):cards)){
     const card=element('a',undefined,'stat stat-link');card.href='#'+page;
-    card.append(element('span',caption,'stat-label'),element('strong',counts[key]==null?'Unavailable':new Intl.NumberFormat().format(counts[key]),'stat-value'),element('span',memberScopeLabel(),'stat-hint'));
+    card.append(element('span',caption,'stat-label'),element('strong',counts[key]==null?'Unavailable':new Intl.NumberFormat().format(counts[key]),'stat-value'));
+    if(!compact)card.append(element('span',memberScopeLabel(),'stat-hint'));
     card.addEventListener('click',()=>{state.set(page,{page:1,...(status?{status}:{})});if(currentPage()===page)render();});stats.append(card);
   }
   return stats;
 }
 async function renderVolunteerDashboard(run) {
   const data=await api('dashboard');if(run!==generation)return;
-  content.replaceChildren(volunteerStats(data.counts));
-  const registered=panel('Registered libraries');registered.append(element('p',identity.libraries.map((l)=>l.library_name).join(' · ')));content.append(registered);
-  const quick=panel('Quick access'),actions=element('div',undefined,'quick-actions');
-  for(const [caption,page] of [['Offer Service','offer-service'],['Manage My Services','services'],['Manage Requests','requests'],['Plan Group Session','create-group-session'],['My Sessions','sessions']]){const link=element('a',caption);link.href='#'+page;actions.append(link);}
-  quick.append(actions);content.append(quick);
-  const balances=panel('Membership credit balances');
+  content.replaceChildren(volunteerStats(data.counts,{compact:true}));
+  // Registered libraries and navigation destinations are already available in the header and menu.
+  // Keep the dashboard focused on its six summary cards, balances, and recent services.
+  const balances=panel('My Credit Balances');
   balances.append(data.balances.length?table(data.balances,['library_name','membership_no','credit_balance']):element('p','No membership balances in this scope.','empty'));content.append(balances);
   const recent=panel('Recent services');recent.append(data.recentServices.length?table(data.recentServices,['service_name','library_name','created_at','status_name']):element('p','You have not offered any services in this scope.','empty'));content.append(recent);
 }
