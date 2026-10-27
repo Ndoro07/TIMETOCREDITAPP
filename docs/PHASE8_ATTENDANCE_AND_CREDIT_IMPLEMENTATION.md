@@ -81,13 +81,20 @@ requires a separate approval for any DDL even on the copy.
 
 It adds exactly:
 
-- \`dbo.Session_attendance(participant_id PK/FK, attended BIT,
-  confirmed_by_operator_id FK, confirmed_at_utc)\`
-- \`dbo.Session_credit_settlements(participant_id PK/FK,
-  spent_transaction_id UNIQUE FK, earned_transaction_id UNIQUE FK,
-  learner_llid FK, volunteer_vlid FK, credit_amount,
-  processed_by_operator_id FK, processed_at_utc)\`
+- `dbo.Session_attendance(attendance_id IDENTITY PK, participant_id UNIQUE FK,
+  attended BIT, confirmed_by_operator_id FK, confirmed_at_utc)`
+- `dbo.Session_credit_settlements(settlement_id IDENTITY PK,
+  attendance_id UNIQUE FK, spent_transaction_id UNIQUE FK,
+  earned_transaction_id UNIQUE FK, learner_llid FK, volunteer_vlid FK,
+  credit_amount, processed_by_operator_id FK, processed_at_utc)`
 
+Both tables have their **own automatically generated primary key**. The
+`Session_attendance.participant_id` foreign key references the existing
+`Session_participants.PARTICIPANT_ID`, while the
+`Session_credit_settlements.attendance_id` foreign key references
+`Session_attendance.attendance_id`. Both connecting columns are **UNIQUE**
+to prevent duplicate attendance or double processing. Neither identity
+needs to be typed in by a Librarian. No existing table is replaced.
 The exact reviewed metadata contract is
 \`backend/database/contracts/attendance-extension.js\`. It rejects
 unexpected columns/indexes/FKs/constraints or tables; all existing
