@@ -3,7 +3,7 @@ function configureLibraryUserWorkspace(){
   const editProfile=pages['edit-profile'],password=pages['change-password'];
   for(const key of Object.keys(pages))delete pages[key];
   Object.assign(pages,{
-    dashboard:{title:'Library User Dashboard',description:'Learning opportunities, your requests and separate library membership balances.'},
+    dashboard:{title:'Library User Dashboard',description:'Find learning support, follow requests and manage your time credits.'},
     services:{title:'Browse Services',description:'Approved services at your registered libraries. Choose a service to request educational support.',columns:['service_name','description','category_name','volunteer','library_name','time_credit','status_name'],detail:true},
     requests:{title:'My Service Requests',description:'Your requests at libraries where you remain registered. Refresh or revisit to see Volunteer responses.',columns:['id','service_name','volunteer','library_name','request_date','request_reason','status_name'],detail:true},
     sessions:{title:'Available Sessions',description:'Sessions linked to your approved requests at registered libraries. Join during the recorded session time; opening a link is not attendance.',columns:['session_title','service_name','volunteer','library_name','session_date','start_time','end_time','platform','status_name'],detail:true},
@@ -22,25 +22,39 @@ function configureLibraryUserWorkspace(){
     ['profile','My Profile',[['View Profile','profile'],['Edit Profile','edit-profile'],['Change Password','change-password']]],
   ]);
 }
-function libraryUserStats(counts){
-  const stats=element('div',undefined,'stats');
-  const cards=[['registered_libraries','Registered Libraries','credits'],['available_services','Available Approved Services','services'],['total_requests','Total Service Requests','requests'],['pending_requests','Pending Requests','requests','Pending'],['approved_requests','Approved Requests','requests','Approved'],['available_sessions','Available Sessions','sessions']];
-  for(const[key,caption,page,status]of cards){
-    const card=element('a',undefined,'stat stat-link');card.href='#'+page;
-    card.append(element('span',caption,'stat-label'),element('strong',counts[key]==null?'Unavailable':new Intl.NumberFormat().format(counts[key]),'stat-value'),element('span',memberScopeLabel(),'stat-hint'));
-    card.addEventListener('click',()=>{state.set(page,{page:1,...(status?{status}:{})});if(currentPage()===page)render();});stats.append(card);
-  }
-  return stats;
+function libraryUserStats(counts) {
+  return dashboardMetricGrid(counts,[
+    ['available_services','Approved Services','services',null,'services','Learning support you can request','teal'],
+    ['total_requests','My Requests','requests',null,'reports','Requests you have submitted','blue'],
+    ['approved_requests','Approved Requests','requests','Approved','services','Accepted support requests','teal'],
+    ['pending_requests','Pending Requests','requests','Pending','sessions','Awaiting a volunteer response','amber'],
+    ['available_sessions','Available Sessions','sessions',null,'sessions','Sessions linked to your requests','blue'],
+    ['registered_libraries','Registered Libraries','credits',null,'library','Libraries where you are registered','slate'],
+  ]);
 }
-async function renderLibraryUserDashboard(run){
-  const data=await api('dashboard');if(run!==generation)return;
-  content.replaceChildren(libraryUserStats(data.counts));
-  const registered=panel('Registered libraries');registered.append(element('p',identity.libraries.map((l)=>l.library_name).join(' · ')));content.append(registered);
-  const quick=panel('Quick access'),actions=element('div',undefined,'quick-actions');
-  for(const[caption,page]of [['Browse Services','services'],['My Service Requests','requests'],['My Credits','credits']]){const link=element('a',caption);link.href='#'+page;actions.append(link);}
-  quick.append(actions);content.append(quick);
-  const balances=panel('Membership credit balances');balances.append(data.balances.length?table(data.balances,['library_name','membership_no','credit_balance']):element('p','No balances recorded in this scope.','empty'));content.append(balances);
-  const recent=panel('Recent service requests');recent.append(data.recentRequests.length?table(data.recentRequests,['service_name','volunteer','library_name','request_date','status_name']):element('p','You have not requested any services in this scope.','empty'));content.append(recent);
+async function renderLibraryUserDashboard(run) {
+  const data=await api('dashboard'); if(run!==generation)return;
+  content.replaceChildren();
+  content.append(
+    dashboardOverview('My learning overview','Find approved services, follow your requests, and view your credits.'),
+    libraryUserStats(data.counts),
+    dashboardWorkflow('How your learning credits work',
+      'Only confirmed attendance can lead to credits being spent after the Librarian processes the session.',
+      ['Browse approved services','Request learning support','Join an eligible online session','Attendance confirmed','Credits recorded'])
+  );
+
+  const details=element('div',undefined,'role-dashboard-details');
+  details.append(dashboardCreditPanel(data.balances,'Library User'));
+
+  const recent=panel('Recent Requests');
+  recent.classList.add('role-dashboard-recent-panel');
+  recent.append(element('p','Your latest requests and their current status.','role-dashboard-panel-note'));
+  recent.append(data.recentRequests.length
+    ?table(data.recentRequests,['service_name','volunteer','library_name','request_date','status_name'])
+    :element('p','You have not requested any services in this library scope.','empty'));
+  recent.append(dashboardPanelLink('View all requests','requests'));
+  details.append(recent);
+  content.append(details);
   if(!data.sessionAvailability.available)content.append(info(data.sessionAvailability.reason));
 }
 function serviceRequestActions(cell,row){cell.append(action('Request Service',()=>openServiceRequest(row),'text-button'));}
