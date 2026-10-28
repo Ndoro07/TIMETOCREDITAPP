@@ -20,13 +20,18 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
         assert.match(await page.title(),/Library User Dashboard/);await page.getByRole('heading',{name:'Welcome back, Shared',exact:true}).waitFor();assert.equal(await page.locator('#sidebar-library').textContent(),'Library One · Library Two');assert.equal(await page.locator('#scope').textContent(),'All registered libraries');
         assert.equal(await page.locator('.stat').filter({hasText:'Approved Services'}).locator('strong').textContent(),'27');assert.equal(await page.locator('.stat').filter({has:page.locator('.stat-label').getByText('Available Sessions',{exact:true})}).locator('strong').textContent(),'Unavailable');
         async function scope(value){
-          await page.locator('.stat').filter({hasText:'Approved Services'}).click();
-          await page.waitForURL('**#services');await page.locator('#content[aria-busy=false]').waitFor();
+          const wasDashboard=page.url().endsWith('#dashboard')||!page.url().includes('#');
+          if(wasDashboard){
+            await page.locator('.stat').filter({hasText:'Approved Services'}).click();
+            await page.waitForURL('**#services');await page.locator('#content[aria-busy=false]').waitFor();
+          }
           await page.selectOption('#workspace-library',value);
           await page.locator('#content[aria-busy=false]').waitFor();
           assert.equal(await page.locator('#workspace-library').inputValue(),value);
-          await page.locator('#nav-toggle').click();await page.locator('nav > a').click();
-          await page.waitForURL('**#dashboard');await page.locator('#content[aria-busy=false]').waitFor();
+          if(wasDashboard){
+            await page.locator('#nav-toggle').click();await page.locator('nav > a').click();
+            await page.waitForURL('**#dashboard');await page.locator('#content[aria-busy=false]').waitFor();
+          }
         }
         assert.equal(await page.locator('.library-user-metrics .role-dashboard-metric').count(),6);assert.equal(await page.locator('.library-user-dashboard-details .panel').count(),2);assert.equal(await page.locator('.role-dashboard-recent-panel.library-user-recent-panel').count(),1);assert.equal(await page.locator('#notification').innerText(),'');assert.equal(await page.locator('#page-actions').locator('*').count(),0);
         await scope('2');assert.equal(await page.locator('#scope').textContent(),'Library Two');assert.equal(await page.locator('.stat').filter({hasText:'Approved Services'}).locator('strong').textContent(),'2');await scope('');
