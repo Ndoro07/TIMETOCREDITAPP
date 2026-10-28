@@ -47,7 +47,7 @@ async function renderLibraryUserDashboard(run) {
   details.append(dashboardCreditPanel(data.balances,'Library User'));
 
   const recent=panel('Recent Requests');
-  recent.classList.add('role-dashboard-recent-panel library-user-recent-panel');
+  recent.classList.add('role-dashboard-recent-panel', 'library-user-recent-panel');
   recent.append(element('p','Your latest learning requests and their status.','role-dashboard-panel-note'));
   recent.append(data.recentRequests.length
     ?table(data.recentRequests,['service_name','library_name','request_date','status_name'])
