@@ -3443,3 +3443,97 @@ body.librarian-workspace-page {
   .librarian-workspace-page .librarian-profile-overview{padding:1rem;gap:.8rem;}
   .librarian-workspace-page .librarian-profile-avatar{width:52px;height:52px;}
 }
+
+/* Library User Dashboard: the same calm blue/white visual language as the
+   approved Volunteer design. Presentation only: never change data or roles. */
+.library-user-dashboard .page-heading {
+  min-height: 186px;
+  padding: clamp(1.45rem, 3vw, 2.35rem);
+  margin-bottom: 1.25rem;
+}
+.library-user-dashboard .page-heading #page-actions:empty { display: none; }
+.library-user-dashboard .page-heading h1 { font-size: clamp(1.85rem,3.2vw,2.55rem); }
+.library-user-dashboard .page-heading .muted { max-width: 40rem; }
+.library-user-dashboard .library-user-overview {
+  margin: 1.25rem 0 .65rem;
+}
+.library-user-dashboard .library-user-overview .role-dashboard-overline { color: #087b72; }
+.library-user-dashboard .library-user-overview h2 { color: #163a54; }
+.library-user-dashboard .library-user-metrics {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 1.05rem;
+  margin: .85rem 0 1.25rem;
+}
+.library-user-dashboard .library-user-metrics .role-dashboard-metric {
+  min-height: 155px;
+  border-radius: 15px;
+  border-color: #dce8ed;
+  padding: 1.17rem 1.25rem;
+  box-shadow: 0 4px 17px rgba(15,49,68,.055);
+}
+.library-user-dashboard .library-user-metrics .role-dashboard-metric .stat-value {
+  font-size: clamp(1.9rem,2.7vw,2.45rem);
+  color: #143b57;
+}
+.library-user-dashboard .library-user-metrics .role-dashboard-metric-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+}
+.library-user-dashboard .library-user-metrics .role-dashboard-metric-note {
+  line-height: 1.45;
+  color: #61798a;
+}
+.library-user-dashboard .library-user-dashboard-details {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1.3fr);
+  gap: 1rem;
+  margin: 0 0 1.1rem;
+  align-items: stretch;
+}
+.library-user-dashboard .library-user-dashboard-details .panel {
+  background: #fff;
+  margin: 0;
+  padding: clamp(1rem,2vw,1.45rem);
+  border: 1px solid #deeaee;
+  border-radius: 15px;
+  box-shadow: 0 4px 18px rgba(17,54,76,.045);
+}
+.library-user-dashboard .library-user-dashboard-details .panel h2 {
+  color: #163a54;
+  font-size: 1.06rem;
+}
+.library-user-dashboard .library-user-recent-panel .table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  margin-bottom: 1rem;
+  border-radius: 9px;
+}
+.library-user-dashboard .library-user-recent-panel th {
+  background: #ecf5f7;
+  color: #3b6174;
+}
+.library-user-dashboard .library-user-recent-panel td,
+.library-user-dashboard .library-user-recent-panel th { padding: .8rem .6rem; }
+.library-user-dashboard .library-user-attendance-note {
+  margin: .55rem 0 1.15rem;
+  padding: .85rem 1rem;
+  border: 1px solid #dcebe9;
+  border-left: 3px solid #198d82;
+  border-radius: 9px;
+  background: #fff;
+  color: #406074;
+  font-size: .83rem;
+  line-height: 1.6;
+}
+@media (max-width:1080px) {
+  .library-user-dashboard .library-user-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .library-user-dashboard .library-user-dashboard-details { grid-template-columns: 1fr; }
+}
+@media (max-width:600px) {
+  .library-user-dashboard .page-heading { min-height: 0; }
+  .library-user-dashboard .library-user-metrics { grid-template-columns: 1fr; gap: .8rem; }
+  .library-user-dashboard .library-user-metrics .role-dashboard-metric { min-height: 138px; }
+  .library-user-dashboard .library-user-dashboard-details .panel { padding: 1.05rem; }
+}
