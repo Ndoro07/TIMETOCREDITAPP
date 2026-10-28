@@ -6131,3 +6131,204 @@ body.library-user-workspace-page dialog button:not(.secondary):not(.text-button)
   }
   .library-user-services-page .library-user-service-title { min-height: 0; }
 }
+
+
+/* Library User service cards: align with the approved Request Details navy/teal UI. */
+.library-user-services-page .library-user-services-banner {
+  background: linear-gradient(110deg,#eff9f6 0%,#f7fafb 100%);
+  border: 1px solid #d5ebe5;
+  border-top: 3px solid #0a887c;
+  box-shadow: 0 4px 14px rgba(20,54,78,.035);
+}
+.library-user-services-page .library-user-services-banner-icon {
+  background: #15394f;
+  box-shadow: none;
+}
+.library-user-services-page .library-user-services-banner h2 { color: #15394f; }
+.library-user-services-page .library-user-services-banner p { color: #587387; }
+.library-user-services-page .library-user-service-grid {
+  align-items: stretch;
+  gap: 1.1rem;
+}
+.library-user-services-page .library-user-service-card {
+  border: 1px solid #d7e5ea;
+  border-top: 3px solid #0a887c;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 6px 22px rgba(14,46,66,.075);
+  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.library-user-services-page .library-user-service-card:hover {
+  border-color: #a9d5cf;
+  box-shadow: 0 11px 28px rgba(14,46,66,.12);
+  transform: translateY(-2px);
+}
+.library-user-services-page .library-user-service-photo {
+  flex: none;
+  min-height: 0;
+  aspect-ratio: 2.35 / 1;
+  background-color: #dcebea;
+  border-bottom: 1px solid #dce9ed;
+}
+.library-user-services-page .library-user-service-status {
+  top: .75rem;
+  left: .75rem;
+  padding: .45rem .75rem;
+  background: #eef4f6;
+  border: 1px solid #d3e3e9;
+  border-radius: 999px;
+  color: #42687a;
+  font-size: .75rem;
+  font-weight: 780;
+  box-shadow: 0 4px 16px rgba(12,35,54,.11);
+}
+.library-user-services-page .library-user-service-status::before {
+  color: currentColor;
+  font-size: .56rem;
+}
+.library-user-services-page .library-user-service-status[data-status="approved"] {
+  background: #e3f5ee;
+  border-color: #bfe7d8;
+  color: #14745d;
+}
+.library-user-services-page .library-user-service-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: .6rem;
+  padding: 1.1rem 1.15rem 1.2rem;
+}
+.library-user-services-page .library-user-service-overline {
+  color: #0d8177;
+  font-size: .65rem;
+  font-weight: 850;
+  letter-spacing: .115em;
+  line-height: 1.45;
+  margin: 0;
+}
+.library-user-services-page .library-user-service-title {
+  color: #15394f;
+  font-size: clamp(1.02rem,1.3vw,1.16rem);
+  font-weight: 820;
+  line-height: 1.35;
+  letter-spacing: -.015em;
+  min-height: 2.7em;
+  margin: 0;
+}
+.library-user-services-page .library-user-service-description {
+  color: #587487;
+  font-size: .84rem;
+  line-height: 1.5;
+  min-height: 3em;
+  max-height: 4.5em;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.library-user-services-page .library-user-service-category {
+  align-self: flex-start;
+  border: 1px solid #cfe7e1;
+  border-radius: 999px;
+  padding: .35rem .7rem;
+  background: #eaf6f3;
+  color: #0c776c;
+  font-size: .74rem;
+  font-weight: 760;
+}
+.library-user-services-page .library-user-service-category[data-category] {
+  background: #eaf6f3;
+  color: #0c776c;
+}
+.library-user-services-page .library-user-service-meta {
+  display: grid;
+  grid-template-rows: repeat(3,auto);
+  gap: .45rem;
+  margin: .2rem 0 .55rem;
+  padding: .9rem .95rem;
+  background: #f8fbfc;
+  border: 1px solid #e1eaf0;
+  border-radius: 11px;
+}
+.library-user-services-page .library-user-service-meta-row {
+  display: grid;
+  grid-template-columns: 90px minmax(0,1fr);
+  gap: .7rem;
+  padding: 0;
+  line-height: 1.5;
+}
+.library-user-services-page .library-user-service-meta-row dt {
+  color: #617b8c;
+  font-size: .76rem;
+  font-weight: 740;
+}
+.library-user-services-page .library-user-service-meta-row dd {
+  color: #173e58;
+  font-size: .82rem;
+  font-weight: 720;
+  margin: 0;
+}
+.library-user-services-page .library-user-service-actions {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: .65rem;
+  margin-top: auto;
+}
+.library-user-services-page .library-user-service-actions button {
+  min-height: 44px;
+  border-radius: 9px;
+  font-weight: 760;
+  font-size: .81rem;
+  padding: .6rem .5rem;
+}
+.library-user-services-page .library-user-service-view {
+  background: #fff;
+  border: 1px solid #d3e3e9;
+  color: #2d536d;
+}
+.library-user-services-page .library-user-service-view:hover {
+  background: #eaf5f2;
+  border-color: #a5d7cd;
+  color: #08766b;
+}
+.library-user-services-page .library-user-service-request {
+  background: #0b746e;
+  border: 1px solid #0b746e;
+  color: #fff;
+}
+.library-user-services-page .library-user-service-request:hover {
+  background: #095c57;
+  border-color: #095c57;
+}
+.library-user-services-page .library-user-service-actions button:focus-visible,
+.library-user-services-page .library-user-service-card a:focus-visible {
+  outline: 3px solid #65cdbf;
+  outline-offset: 2px;
+}
+/* Service Details reuses Request Details markup and shared dialog styling. */
+#record-dialog.library-user-service-dialog .library-user-service-detail-photo {
+  width: 100%;
+  min-height: 0;
+  height: auto;
+  max-height: none;
+  aspect-ratio: 2.35 / 1;
+  border: 1px solid #d5e8e4;
+  border-radius: 14px;
+  background-size: 400% 200%;
+  box-shadow: 0 3px 14px rgba(14,46,66,.07);
+}
+#record-dialog.library-user-service-dialog .request-details-person {
+  background: #f8fbfc;
+}
+#record-dialog.library-user-service-dialog .request-details-status[data-status="approved"] {
+  background: #e3f5ee;
+  color: #14745d;
+  border-color: #bfe7d8;
+}
+@media (max-width: 650px) {
+  .library-user-services-page .library-user-service-card:hover { transform: none; }
+  .library-user-services-page .library-user-service-title { min-height: 0; }
+  .library-user-services-page .library-user-service-description { min-height: 0; }
+  .library-user-services-page .library-user-service-body { padding: 1rem; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .library-user-services-page .library-user-service-card { transition: none; transform: none; }
+}
