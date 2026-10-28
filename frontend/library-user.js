@@ -5,7 +5,7 @@ function configureLibraryUserWorkspace(){
   Object.assign(pages,{
     dashboard:{title:'Library User Dashboard',description:'See your learning requests, sessions and time credits at a glance.'},
     services:{title:'Browse Services',description:'Approved services at your registered libraries. Choose a service to request educational support.',columns:['service_name','description','category_name','volunteer','library_name','time_credit','status_name'],detail:true},
-    requests:{title:'My Service Requests',description:'Your requests at libraries where you remain registered. Refresh or revisit to see Volunteer responses.',columns:['id','service_name','volunteer','library_name','request_date','request_reason','status_name'],detail:true},
+    requests:{title:'My Service Requests',description:'Your requests at libraries where you remain registered. Refresh or revisit to see Volunteer responses.',columns:['service_name','volunteer','library_name','request_date','request_reason','status_name'],detail:true},
     sessions:{title:'Available Sessions',description:'Sessions linked to your approved requests at registered libraries. Join during the recorded session time; opening a link is not attendance.',columns:['session_title','service_name','volunteer','library_name','session_date','start_time','end_time','platform','status_name'],detail:true},
     'joined-sessions':{title:'My Joined Sessions',description:'Attendance must be recorded before joined-session information can be displayed.'},
     credits:{title:'My Credits',description:'Your recorded balance at each library, shown separately. A dash means no balance is recorded.',columns:['library_name','membership_no','credit_balance'],detail:true},
@@ -68,7 +68,7 @@ async function openServiceRequest(row){
     const form=await buildForm([{name:'request_reason',label:'Request Reason',type:'textarea',max:155}],{},async(data)=>{
       const result=await api('requests','POST',{service_id:record.id,...data});
       memberLibraryId=String(result.library_id);state.set('requests',{page:1});await saved(result.message,'requests');
-    },()=>dialog.close(),{submitLabel:'Submit',warning:'Your request will be Awaiting Response from Volunteer (status 3). Submitting does not deduct time credits. Existing Pending or Approved requests prevent a duplicate.'});
+    },()=>dialog.close(),{submitLabel:'Submit',warning:'Your request will be Awaiting Response from Volunteer. Submitting does not deduct time credits. Existing Pending or Approved requests prevent a duplicate.'});
     if(request!==editorRequest || requestedPage!==currentPage())return;
     document.querySelector('#dialog-title').textContent='Request Service';
     document.querySelector('#record-details').replaceChildren(detailGrid({service_name:record.service_name,description:record.description,volunteer:record.volunteer,library_name:record.library_name,time_credit:record.time_credit}),form);dialog.showModal();
