@@ -719,10 +719,12 @@ async function renderList(page, run) {
   const listFilters=data.available ? await filters(page,options) : null;
   if (run !== generation) return;
   content.replaceChildren();
+  if (isLibraryUser && page==='services') content.append(libraryUserBrowseBanner());
   if (pages[page].global) content.append(info('Global reference data — these records are shared by every library.'));
   if (!data.available) { content.append(info(data.reason)); return; }
   // Non-dashboard pages are focused on their records; overview metrics stay on dashboards.
   const box = panel(pages[page].title);
+  if(isLibraryUser && page==='services')box.classList.add('library-user-services-panel');
   librarianListIntro(box,page,data);
   if(identity?.role==='Admin' && adminDirectoryTitles[page])decorateAdminDirectoryPanel(box,page,data);
   if(identity?.role==='Admin' && ['manage-locations','manage-cities'].includes(page)){
@@ -750,6 +752,7 @@ async function renderList(page, run) {
   }
   box.append(listFilters);
   if (!data.rows.length) box.append(element('p', options.search || options.status || options.role || options.categoryId ? 'No records match these filters.' : isLibrarian && resource === 'members' ? 'No Library Users are registered at your assigned library.' : 'No records to display.', 'empty'));
+  else if (isLibraryUser && page==='services') box.append(libraryUserServiceCards(data.rows));
   else box.append(table(page === 'users' ? data.rows.map((row) => ({ ...row, library: identity.libraries[0].library_name })) : data.rows, pages[page].columns, pages[page].detail ? async (row) => {
     const detail = await api(`${resource}/${row.id}`);
     if (resource === 'requests' && !isVolunteer && !isLibraryUser) [detail.record] = await requestVolunteers([detail.record]);
@@ -969,6 +972,7 @@ async function render() {
   document.body.classList.toggle('admin-dashboard', !isLibrarian && !isVolunteer && !isLibraryUser && page === 'dashboard');
   document.body.classList.toggle('library-user-dashboard', isLibraryUser && page === 'dashboard');
   document.body.classList.toggle('library-user-libraries-page', isLibraryUser && page === 'my-libraries');
+  document.body.classList.toggle('library-user-services-page', isLibraryUser && page === 'services');
   document.body.classList.toggle('admin-library-page', identity.role==='Admin' && page==='library');
   document.body.classList.toggle('admin-users-page', identity.role==='Admin' && page==='users');
   document.body.classList.toggle('admin-locations-page', identity.role==='Admin' && ['manage-locations','manage-cities'].includes(page));
