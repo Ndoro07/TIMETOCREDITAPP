@@ -14,11 +14,10 @@ function configureLibraryUserWorkspace(){
     profile:{title:'Library User Profile',description:'Your personal details. Role, library registrations, membership numbers and balances are protected.'},
     'edit-profile':editProfile,'change-password':password,
   });
-  pages['my-sessions']={...pages.sessions,title:'My Sessions',resource:'sessions'};
   document.querySelector('.header-role').textContent='Library User';sidebar.setAttribute('aria-label','Library User Navigation');
   buildNavigation([
     ['home','Dashboard',null],['services','Services',[['Browse Services','services'],['My Service Requests','requests']]],
-    ['sessions','Sessions',[['My Sessions','my-sessions'],['Available Sessions','sessions'],['My Joined Sessions','joined-sessions']]],
+    ['sessions','Sessions',[['Available Sessions','sessions'],['My Joined Sessions','joined-sessions']]],
     ['library','My Libraries',[['View','my-libraries']]],
     ['credits','Time Credits',[['My Credits','credits'],['Transaction History','transactions']]],
     ['profile','My Profile',[['View Profile','profile'],['Edit Profile','edit-profile'],['Change Password','change-password']]],
@@ -30,7 +29,6 @@ function libraryUserListIntro(box,page,data){
     services:['Available Learning Services','Explore approved volunteer-led learning support at your registered libraries.'],
     requests:['My Learning Requests','Review your submitted requests and the latest response from each volunteer.'],
     sessions:['Available Learning Sessions','See eligible sessions and their schedules. Joining a link does not record attendance.'],
-    'my-sessions':['My Session Register','Follow the online sessions connected to your approved requests.'],
     'joined-sessions':['My Joined Sessions','View attendance information when verified session records are available.'],
     credits:['My Library Credit Balances','Credit balances are shown separately for each of your registered libraries.'],
     transactions:['My Time-Credit Transactions','Review verified time-credit transactions associated with your own memberships.']
@@ -159,11 +157,7 @@ async function renderLibraryUserLibraries(run){
     const emblem=element('span',undefined,'library-user-library-icon');
     emblem.append(dashboardMetricIcon('library'));
     top.append(emblem,element('span','Registered','library-user-library-status'));
-    const picture=element('div',undefined,'library-user-library-picture');
-    picture.dataset.photo=accounts.indexOf(account)%2===0?'research':'academic';
-    picture.setAttribute('role','img');
-    picture.setAttribute('aria-label','Illustrative library learning photograph');
-    card.append(picture,top,element('h3',display(account.library_name),'library-user-library-name'));
+    card.append(top,element('h3',display(account.library_name),'library-user-library-name'));
     const details=element('dl',undefined,'library-user-library-details');
     for(const [caption,value] of [['Membership number',account.membership_no],['Time-credit balance',account.credit_balance]]){
       const row=element('div',undefined,'library-user-library-detail');
