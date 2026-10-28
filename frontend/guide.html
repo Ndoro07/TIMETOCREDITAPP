@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Step-by-step role and service workflow guide for the Library Learning Services and Credits System.">
+  <meta name="theme-color" content="#142c50">
+  <title>How It Works · Library Learning Services and Credits System</title>
+  <link rel="icon" type="image/svg+xml" href="/book.svg">
+  <link rel="stylesheet" href="/guide.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to guide</a>
+  <header class="guide-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="/" aria-label="Library Learning Services and Credits System home">
+        <img src="/book.svg" width="42" height="42" alt="">
+        <span><strong>Library Learning</strong><small>Services &amp; Credits System</small></span>
+      </a>
+      <nav aria-label="Page navigation"><a href="/">Home</a><a class="sign-in" href="/login">Log in</a></nav>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="guide-title">
+      <p class="eyebrow">SYSTEM USER GUIDE</p>
+      <h1 id="guide-title">How the system works</h1>
+      <p class="intro">Four roles, one learning community. Follow the steps below to see how educational services move from an offer to an online session and verified time credits.</p>
+      <nav class="jump-links" aria-label="Choose your role">
+        <a href="#administrator">Administrator</a>
+        <a href="#librarian">Librarian</a>
+        <a href="#volunteer">Volunteer</a>
+        <a href="#library-user">Library User</a>
+      </nav>
+    </section>
+    <section class="wrap" aria-labelledby="journey-title">
+      <div class="section-intro"><p class="eyebrow">LEARNING SERVICE JOURNEY</p><h2 id="journey-title">From a service offer to time credits</h2></div>
+      <ol class="journey">
+        <li><span class="number">01</span><div><h3>Register with a library</h3><p>An Administrator manages authorised accounts and library memberships.</p></div></li>
+        <li><span class="number">02</span><div><h3>Offer a learning service</h3><p>A Volunteer submits an educational service at a library where they are registered.</p></div></li>
+        <li><span class="number">03</span><div><h3>Review the service</h3><p>The assigned Librarian approves or rejects the service. Only approved offerings are available for browsing.</p></div></li>
+        <li><span class="number">04</span><div><h3>Request support</h3><p>A Library User browses approved services at their registered library and submits a request.</p></div></li>
+        <li><span class="number">05</span><div><h3>Respond and schedule</h3><p>The Volunteer reviews eligible requests. An online session may be scheduled when the required approvals and session-creation capability are available.</p></div></li>
+        <li><span class="number">06</span><div><h3>Learn online</h3><p>An eligible Library User joins the approved session through its meeting link.</p></div></li>
+        <li><span class="number">07</span><div><h3>Verify participation</h3><p>Attendance must be confirmed. Joining a meeting link alone does not count as verified attendance.</p></div></li>
+        <li><span class="number">08</span><div><h3>Record time credits</h3><p>When enabled and supported by verified records, the Librarian processes credit settlement. Users can review recorded balances and history.</p></div></li>
+      </ol>
+      <p class="availability-note" role="note"><strong>Important:</strong> Some scheduling, attendance and credit-processing actions depend on the SQL Server schema and enabled system capabilities. An unavailable feature is not a completed transaction.</p>
+    </section>
+    <section class="role-section" aria-labelledby="role-heading">
+      <div class="wrap">
+        <div class="section-intro"><p class="eyebrow">USER-CENTERED DESIGN</p><h2 id="role-heading">What each role can do</h2><p>Every workspace focuses on the tasks that role is authorised to perform.</p></div>
+        <div class="role-grid">
+          <article class="role-card" id="administrator" aria-labelledby="admin-title">
+            <span class="role-tag">SYSTEM SETUP</span><h3 id="admin-title">Administrator</h3>
+            <ol><li>Manage authorised users and memberships at the assigned library.</li><li>Maintain library details, cities, locations and service categories.</li><li>Monitor services, requests, sessions and credit reports.</li></ol>
+            <p class="role-footnote">Cannot manage members of other libraries.</p>
+          </article>
+          <article class="role-card" id="librarian" aria-labelledby="librarian-title">
+            <span class="role-tag">LIBRARY OVERSIGHT</span><h3 id="librarian-title">Librarian</h3>
+            <ol><li>Review pending volunteer service offers at the assigned library.</li><li>Monitor local requests, volunteers and online sessions.</li><li>Verify attendance and process credits when supported and enabled.</li></ol>
+            <p class="role-footnote">Actions are limited to the assigned library.</p>
+          </article>
+          <article class="role-card" id="volunteer" aria-labelledby="volunteer-title">
+            <span class="role-tag">OFFER EDUCATIONAL HELP</span><h3 id="volunteer-title">Volunteer</h3>
+            <ol><li>Offer a service at a registered library.</li><li>Respond to eligible requests for approved services.</li><li>Plan sessions, then view recorded credits and transactions.</li></ol>
+            <p class="role-footnote">Only the volunteer's own registered libraries and services are available.</p>
+          </article>
+          <article class="role-card" id="library-user" aria-labelledby="user-title">
+            <span class="role-tag">FIND LEARNING SUPPORT</span><h3 id="user-title">Library User</h3>
+            <ol><li>Browse approved services at registered libraries.</li><li>Request help and track responses.</li><li>Join eligible sessions and view recorded credit information.</li></ol>
+            <p class="role-footnote">Requests and personal records are visible only to the authorised account.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+    <section class="wrap next-step" aria-labelledby="next-title">
+      <div><p class="eyebrow">READY TO BEGIN?</p><h2 id="next-title">Open your workspace</h2><p>Use your existing library account. Your dashboard and navigation adapt to your role and library membership.</p></div>
+      <a class="primary-link" href="/login">Log in to continue <span aria-hidden="true">→</span></a>
+    </section>
+  </main>
+  <footer class="guide-footer"><div class="wrap">Library Learning Services and Credits System · Educational support through community participation</div></footer>
+</body>
+</html>
