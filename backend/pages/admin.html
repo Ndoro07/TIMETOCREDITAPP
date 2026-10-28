@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Workspace · Library Learning Services and Credits System</title>
-  <link rel="stylesheet" href="/admin.css"><link rel="stylesheet" href="/volunteer-workspace.css"><script src="/member-workspace.js" defer></script><script src="/volunteer.js" defer></script><script src="/library-user.js" defer></script><script src="/sessions.js" defer></script><script src="/credit-wizard.js" defer></script><script src="/admin.js" defer></script>
+  <link rel="stylesheet" href="/admin.css"><link rel="stylesheet" href="/volunteer-workspace.css"><script src="/member-workspace.js" defer></script><script src="/volunteer.js" defer></script><script src="/library-user.js" defer></script><script src="/sessions.js" defer></script><script src="/credit-wizard.js" defer></script><script src="/workspace-enhancements.js" defer></script><script src="/admin.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -19,6 +19,10 @@
     </a>
     <div class="topbar-actions">
       <span class="header-role">Workspace</span>
+      <button id="workspace-help-button" class="secondary workspace-help-button" type="button" aria-controls="workspace-help-dialog" aria-haspopup="dialog" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.8 2.8 0 0 1 5.3 1.3c0 1.8-2.6 2.2-2.6 4M12 18h.01"/></svg>
+        <span>Help</span>
+      </button>
       <button id="logout" class="secondary" type="button" disabled>
         <svg class="topbar-logout-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4M14 16l4-4-4-4M8 12h10" />
@@ -37,5 +41,11 @@
     <section id="content" aria-busy="true"><p class="loading">Loading your workspace…</p></section>
   </main>
   <dialog id="record-dialog" aria-labelledby="dialog-title"><div class="dialog-heading"><h2 id="dialog-title">Record details</h2><button id="close-dialog" class="secondary">Close</button></div><div id="record-details"></div></dialog>
+  <dialog id="workspace-help-dialog" aria-labelledby="workspace-help-title">
+    <div class="workspace-help-heading"><div><p>YOUR WORKSPACE GUIDE</p><h2 id="workspace-help-title">Help &amp; next steps</h2></div>
+      <button id="workspace-help-close" class="secondary" type="button">Close</button>
+    </div>
+    <div id="workspace-help-body"></div>
+  </dialog>
 </body>
 </html>
