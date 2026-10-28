@@ -24,6 +24,63 @@ function configureLibraryUserWorkspace(){
     ['profile','My Profile',[['View Profile','profile'],['Edit Profile','edit-profile'],['Change Password','change-password']]],
   ]);
 }
+// Consistent directory headings and counts on every Library User list page.
+function libraryUserListIntro(box,page,data){
+  const headings={
+    services:['Available Learning Services','Explore approved volunteer-led learning support at your registered libraries.'],
+    requests:['My Learning Requests','Review your submitted requests and the latest response from each volunteer.'],
+    sessions:['Available Learning Sessions','See eligible sessions and their schedules. Joining a link does not record attendance.'],
+    'my-sessions':['My Session Register','Follow the online sessions connected to your approved requests.'],
+    'joined-sessions':['My Joined Sessions','View attendance information when verified session records are available.'],
+    credits:['My Library Credit Balances','Credit balances are shown separately for each of your registered libraries.'],
+    transactions:['My Time-Credit Transactions','Review verified time-credit transactions associated with your own memberships.']
+  };
+  if(!Object.hasOwn(headings,page))return;
+  const title=box.querySelector('h2');
+  if(!title)return;
+  box.classList.add('library-user-directory-panel');
+  title.textContent=headings[page][0];
+  const header=element('div',undefined,'library-user-directory-header');
+  const count=element('span',new Intl.NumberFormat().format(data.total)+' '+(data.total===1?'record':'records'),'library-user-directory-count');
+  title.replaceWith(header);
+  header.append(title,count);
+  box.append(element('p',headings[page][1],'library-user-directory-description'));
+}
+
+// Read-only profile presentation; never invent or edit memberships from a profile.
+function libraryUserProfileOverview(data){
+  const card=panel('My Account Details');
+  card.classList.add('library-user-profile-panel');
+  const summary=element('div',undefined,'library-user-profile-overview');
+  const first=String(data.first_name||'').trim(),last=String(data.last_name||'').trim();
+  const initials=[first,last].filter(Boolean).map(value=>value[0].toUpperCase()).join('')||'LU';
+  const avatar=element('span',initials,'library-user-profile-avatar');
+  avatar.setAttribute('aria-hidden','true');
+  const identityBlock=element('div',undefined,'library-user-profile-identity');
+  identityBlock.append(element('p','LIBRARY USER ACCOUNT','library-user-profile-overline'));
+  identityBlock.append(element('h3',[first,last].filter(Boolean).join(' ')||display(data.username),'library-user-profile-name'));
+  if(data.username)identityBlock.append(element('p','@'+String(data.username),'library-user-profile-username'));
+  summary.append(avatar,identityBlock);
+  const count=identity?.libraries?.length||0;
+  summary.append(element('span',count+' '+(count===1?'registered library':'registered libraries'),'library-user-profile-library-count'));
+  card.append(summary);
+
+  const fields=[['Username','username'],['Role','role'],['Email Address','email'],
+    ['Contact Number','phone'],['Street Address','street'],
+    ['Location','location_name'],['City','city_name']];
+  const details=element('dl',undefined,'library-user-profile-details');
+  for(const [caption,key] of fields){
+    const item=element('div',undefined,'library-user-profile-detail');
+    item.append(element('dt',caption),element('dd',key==='role'?'Library User':display(data[key])));
+    details.append(item);
+  }
+  card.append(details);
+  const actions=element('div',undefined,'library-user-profile-footer');
+  actions.append(element('p','Your role, registered libraries, membership numbers and credit balances are protected.','library-user-profile-note'));
+  const link=element('a','View My Libraries','library-user-profile-link');link.href='#my-libraries';
+  actions.append(link);card.append(actions);
+  return card;
+}
 function libraryUserStats(counts) {
   return dashboardMetricGrid(counts,[
     ['available_services','Approved Services','services',null,'services','Learning support you can request','teal'],
@@ -199,7 +256,7 @@ function libraryUserServiceCards(rows){
   }
   return grid;
 }
-function serviceRequestActions(cell,row){cell.append(action('Request Service',()=>openServiceRequest(row),'text-button'));}
+function serviceRequestActions(cell,row){cell.append(action('Request Service',()=>openServiceRequest(row),'library-user-request-action'));}
 async function openServiceRequest(row){
   const request=++editorRequest,requestedPage=currentPage();
   try{
