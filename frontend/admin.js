@@ -96,13 +96,15 @@ function buildNavigation(groups) {
   const target = document.querySelector('#navigation'); target.replaceChildren();
   const adminMenu=identity?.role==='Admin';
   const librarianMenu=identity?.role==='Operator';
-  const compactMenu=adminMenu||librarianMenu;
+  const volunteerMenu=identity?.role==='Volunteer';
+  const compactMenu=adminMenu||librarianMenu||volunteerMenu;
   sidebar.classList.toggle('admin-menu',adminMenu);
   sidebar.classList.toggle('librarian-menu',librarianMenu);
+  sidebar.classList.toggle('volunteer-menu',volunteerMenu);
   if(compactMenu) {
-    // Keep native details/summary and a keyboard-friendly, single-open navigation.
+    // Native details/summary supports keyboard navigation; only one section opens at a time.
     document.querySelector('.sidebar-heading').firstChild.textContent=
-      adminMenu?'ADMINISTRATOR WORKSPACE ':'LIBRARIAN WORKSPACE ';
+      adminMenu?'ADMINISTRATOR WORKSPACE ':librarianMenu?'LIBRARIAN WORKSPACE ':'VOLUNTEER WORKSPACE ';
   }
   for (const [icon, group, links] of groups) {
     const glyph = document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -981,7 +983,13 @@ async function render() {
     'categories':'manage-categories',
     'edit-profile':'profile','change-password':'profile'
   };
-  const menuPage=identity.role==='Admin'?(adminAlias[page]||page):isLibrarian&&['edit-profile','change-password'].includes(page)?'profile':page;
+  const menuPage=identity.role==='Admin'
+    ?(adminAlias[page]||page)
+    :(isLibrarian||isVolunteer)&&['edit-profile','change-password'].includes(page)
+      ?'profile'
+      :isVolunteer&&page==='create-group-session'
+        ?'schedule-session'
+        :page;
   for (const link of document.querySelectorAll('nav a')) {
     if (link.dataset.page === menuPage) {
       link.setAttribute('aria-current','page');
@@ -992,7 +1000,7 @@ async function render() {
   for (const group of document.querySelectorAll('nav details')) {
     const active=Boolean(group.querySelector('[aria-current=page]'));
     group.classList.toggle('active',active);
-    if((identity.role==='Admin'||isLibrarian) && !active)group.open=false;
+    if((identity.role==='Admin'||isLibrarian||isVolunteer) && !active)group.open=false;
   }
   title.textContent = page === 'dashboard' ? `Welcome back, ${identity.first_name}` : copy?.[0]||definition.title;
   document.title = `${definition.title} · Library Learning`;
