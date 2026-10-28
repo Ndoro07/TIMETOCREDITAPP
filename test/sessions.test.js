@@ -60,7 +60,7 @@ for(const [name,mutate]of Object.entries(corruptions))test('whole session denied
 test('meeting links require ownership, a unique active status, safe URL and actual join window',async()=>{
   const f=makeSessionAppFixture(),session=f.store.state.Online_sessions.find(s=>s.session_id===1);
   assert.equal((await list(f,'Library User',10,1,{id:1})).rows[0].join_available,true);
-  for(const patch of [{status_id:6},{status_id:7},{status_id:4},{session_date:'tomorrow'},{start_time:'09:00'},{end_time:'11:00'},{join_link:'javascript:alert(1)'},{join_link:'http://meet.example.org'}]){
+  for(const patch of [{status_id:6},{status_id:7},{status_id:4},{session_date:'tomorrow'},{start_time:'07:00'},{end_time:'11:00'},{join_link:'javascript:alert(1)'},{join_link:'http://meet.example.org'}]){
     const before={...session};Object.assign(session,patch);const row=(await list(f,'Library User',10,1,{id:1})).rows[0];assert.equal(row.join_available,false);assert(!row.meeting_link);Object.assign(session,before);
   }
   f.observed.clock=new Date('2030-01-02T07:00:00Z');assert.equal((await list(f,'Library User',10,1,{id:1})).rows[0].join_available,false);
@@ -69,7 +69,7 @@ test('meeting links require ownership, a unique active status, safe URL and actu
 test('actual Timeslots and own approved unassigned requests drive read-only multi-request planning',async()=>{
   const f=makeSessionAppFixture(),context={role:'Volunteer',personId:11,libraryId:1},before=structuredClone(f.store.state);
   const options=await f.sessionRepository.planningOptions(context);
-  assert.deepEqual(options.requests.map(r=>r.request_id),[21,22]);assert.deepEqual(options.timeslots.map(s=>s.slot_id),[1,2,3,4]);
+  assert.deepEqual(options.requests.map(r=>r.request_id),[21,22]);assert.deepEqual(options.timeslots.map(s=>s.slot_id),[1,2,3,4,5,6]);
   const result=await f.sessionRepository.validatePlan(context,plan());assert.equal(result.saved,false);assert.equal(result.valid,true);assert.equal(result.linked_requests,2);assert.equal(result.plan.start_time,'10:00');
   await Promise.all(Array.from({length:8},()=>f.sessionRepository.validatePlan(context,plan()))); // Validation reserves nothing.
   assert.deepEqual(f.store.state,before);assert.equal(f.observed.events.at(-1),'commit');
@@ -93,7 +93,7 @@ test('schema guard revalidates stage inside the same read transaction and closes
 test('date, time, URL and payload validation reject malformed or invented values',()=>{
   assert.equal(civilDate('2030-02-30'),null);assert.equal(civilDate('0000-01-01'),null);assert.equal(minutes('6:00 PM'),1080);assert.equal(minutes('18:00:00'),1080);assert.equal(minutes('18:00:01'),null);
   for(const link of ['javascript:alert(1)','http://meet.example.org','https://user:pass@meet.example.org','https://127.0.0.1/','https://[::1]/','https://localhost/','https://private.local/','https://meet.example.org:444/','https://meet.example.org/\n','https://meet.example.org\\evil'])assert.equal(meetingLink(link),null);
-  const slots=[{slot_id:1,timeslot:'10:00'},{slot_id:3,timeslot:'12:00'},{slot_id:4,timeslot:'18:00'},{slot_id:5,timeslot:'09:00'}];
+  const slots=[{slot_id:1,timeslot:'10:00'},{slot_id:3,timeslot:'12:00'},{slot_id:4,timeslot:'18:00'},{slot_id:5,timeslot:'07:00'}];
   for(const patch of [{request_ids:[]},{request_ids:[21,21]},{request_ids:['bad']},{request_ids:Array(101).fill(21)},{session_date:'2020-01-01'},{session_date:'2030-02-30'},{start_slot_id:999},{start_slot_id:5},{end_slot_id:1},{end_slot_id:3,start_slot_id:4},{join_link:'data:text/html,evil'},{platform:''},{session_title:'a'.repeat(151)},{note:'a'.repeat(301)},{volunteer_id:11},{vlid:1},{status_id:1}])assert.throws(()=>schedulePlan(plan(patch),slots,CLOCK),e=>e.status===400);
   assert.equal(joinWindow({session_date:'2030-01-02',start_time:'11:00',end_time:'12:00'},CLOCK),true);assert.equal(timeChoices(slots).length,3);
   assert.equal(timeChoices([{slot_id:90,timeslot:'10:00           AM'},{slot_id:91,timeslot:'10:00\n'}]).length,0);

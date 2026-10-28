@@ -2,6 +2,9 @@ const {AccessError}=require('../auth/authorization');
 const {fields,text,id}=require('../admin/validation');
 const fail=message=>{throw new AccessError(message,400);};
 // Local civil dates/times are explicitly South African; legacy free text is never guessed.
+// The reviewed five-minute scheduling window is 08:00 through 22:00, inclusive of the end boundary.
+const EARLIEST_SLOT_MINUTES=8*60;
+const LATEST_SLOT_MINUTES=22*60;
 function civilDate(value) {
   if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||value.startsWith('0000'))return null;
   const date=new Date(value+'T00:00:00Z');
@@ -22,8 +25,8 @@ function timeChoices(rows) {
     const value=minutes(row.timeslot);
     // Timeslots allows 30 characters, but the legacy session time columns allow 15.
     // Existing SQL Server Timeslots remain the authoritative choices.
-    // Accept only five-minute clock boundaries from 10:00 through 18:00.
-    return value!==null&&value>=600&&value<=1080&&value%5===0&&row.timeslot.length<=15?[{slot_id:row.slot_id,timeslot:row.timeslot,minutes:value}]:[];
+    // Accept only five-minute clock boundaries from 08:00 through 22:00.
+    return value!==null&&value>=EARLIEST_SLOT_MINUTES&&value<=LATEST_SLOT_MINUTES&&value%5===0&&row.timeslot.length<=15?[{slot_id:row.slot_id,timeslot:row.timeslot,minutes:value}]:[];
   }).sort((a,b)=>a.minutes-b.minutes||a.slot_id-b.slot_id);
   // Legacy rows may contain the same clock time under multiple slot IDs or formats.
   const seen=new Set();
@@ -53,7 +56,7 @@ function schedulePlan(body,slots,now=new Date()) {
   if(!date||date<localToday(now))fail('Choose a valid session date today or later (South African time).');
   const startId=id(body.start_slot_id),endId=id(body.end_slot_id),choices=timeChoices(slots);
   const start=choices.filter(s=>s.slot_id===startId),end=choices.filter(s=>s.slot_id===endId);
-  if(start.length!==1||end.length!==1||end[0].minutes<=start[0].minutes)fail('Choose existing Timeslots between 10:00 and 18:00, with end time after start time.');
+  if(start.length!==1||end.length!==1||end[0].minutes<=start[0].minutes)fail('Choose existing Timeslots between 08:00 and 22:00, with end time after start time.');
   const startsAt=Date.parse(`${date}T${String(Math.floor(start[0].minutes/60)).padStart(2,'0')}:${String(start[0].minutes%60).padStart(2,'0')}:00+02:00`);
   if(startsAt<=now.valueOf())fail('The session start must be in the future (South African time).');
   const link=meetingLink(body.join_link);if(!link)fail('Enter a valid public HTTPS meeting link without credentials.');
@@ -76,7 +79,7 @@ function checkLinkedSessionConflicts(plan,rows) {
 }
 function joinWindow(record,now=new Date()) {
   const date=civilDate(record.session_date),start=minutes(record.start_time),end=minutes(record.end_time);
-  if(!date||start===null||end===null||start<600||end>1080||end<=start)return false;
+  if(!date||start===null||end===null||start<EARLIEST_SLOT_MINUTES||end>LATEST_SLOT_MINUTES||end<=start)return false;
   const midnight=Date.parse(date+'T00:00:00+02:00');
   return now.valueOf()>=midnight+start*60000&&now.valueOf()<midnight+end*60000;
 }
