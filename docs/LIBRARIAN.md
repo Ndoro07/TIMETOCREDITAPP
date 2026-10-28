@@ -11,11 +11,14 @@ The workspace uses the same protected HTML template, CSS, header, book icons, ta
 - Dashboard (direct link)
 - Services → Manage Services
 - Service Requests → View Requests
-- Sessions → Session Reports
-- Library Members → View Members
-- Volunteers → View Volunteers
+- Sessions → Monitor Sessions
+- Transactions → Process Transactions, View
 - Reports → Library Reports
-- My Profile → View Profile, Edit Profile, Change Password
+- Profile → View Profile
+
+The former **Library Members** and **Volunteers** pages remain available from Dashboard quick access and count cards, though they are no longer separate sidebar groups. **Edit Profile** and **Change Password** remain available as actions on the Profile page. The internal role and library-scoped authorization are unchanged.
+
+**Transactions:** View is a read-only, filterable table from the existing library-scoped Transactions query; Librarians cannot view another library's records. Process Transactions is a clearly marked placeholder for a future audited credit-processing workflow: it does not create, adjust or approve credits. No transaction mutation endpoint was added.
 
 Groups expand/collapse independently. Active links and their parent groups are highlighted. A selection closes the sidebar; the header hamburger reopens/toggles it. Outside click and Escape close it. Logout remains in the header. `overflow-y: auto` is preserved with Firefox `scrollbar-width: none` and Chromium/WebKit scrollbar hiding; wheel, keyboard, touchpad and touch scrolling remain available. The sidebar starts below the shared header, uses dynamic viewport height, and prevents horizontal sidebar overflow.
 
@@ -25,10 +28,12 @@ Groups expand/collapse independently. Active links and their parent groups are h
 | Manage Services | Search, status filter, pagination, details and confirmation dialogs for pending-service approval/rejection. Counts and rows refresh after decisions. No service creation/deletion, credit changes or ownership changes. |
 | View Requests | Read-only search, status filter, pagination and details including requester, service, Volunteer, reason and recorded request status/date. Volunteers retain request decisions. |
 | Library Members | Read-only search, pagination and details: membership number, name, username, email, phone, library and current time-credit balance. No account or membership mutations. |
-| Session Reports | Explicit unavailable state with the reviewed schema; see below. No session rows or inferred outcomes are exposed. |
+| Monitor Sessions | Read-only monitoring when the schema has verified session-to-library relationships; otherwise explicitly unavailable. No inferred attendance or outcomes. |
+| View Transactions | Filterable read-only time-credit history, with server-side library scoping and record details. |
+| Process Transactions | Informational page only; credit processing is not implemented and no write endpoint is exposed. |
 | Library Reports | Actual service-status totals (including approved/rejected), pending approvals, request statuses, Volunteers offering services and membership count; section filtering and protected CSV export. |
-| Librarian Profile | Own profile viewing/editing and password change through three individual sidebar links and working page actions. Role and library assignment are protected. |
-| Library Volunteers | Read-only registration list, search, pagination, details and offered-service counts. Accessible through Volunteers → View Volunteers, as well as the dashboard Volunteer card/quick action. |
+| Librarian Profile | Own profile view with Edit Profile and Change Password actions on that page. Role and library assignment remain protected. |
+| Library Volunteers | Read-only registration list, search, pagination, details and offered-service counts via dashboard quick access or cards. |
 
 Admin retains its own menus, CRUD, reports and library restrictions. Admin role captions, role choices and role-group CSV exports also display Librarian while submitting/preserving the original internal role value.
 
