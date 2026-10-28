@@ -8,6 +8,9 @@ The authenticated Volunteer opens **Sessions → Create Group Session**,
 selects one of their own registered libraries, one of their approved services,
 and one or more approved unassigned requests. They choose an existing start
 and end Timeslot, title, date, platform, HTTPS meeting link, and optional note.
+The current scheduling window is **08:00 to 22:00 South African time**,
+at five-minute intervals; the ending slot must be later than the starting slot.
+The application reads the existing `Timeslots` IDs rather than inventing new ones.
 Once saving is enabled, **Create Session** posts the entire group to
 `POST /api/volunteer/sessions`.
 
@@ -69,6 +72,36 @@ database's exact SQL Server metadata does not match the reviewed schema.
   Insert failures roll back the transaction, including the participant links.
 - This does not verify learner attendance, award/transfer time credits,
   update requests, or create meeting URLs.
+
+## Verify after recovering a dropped Timeslots table
+
+If you recently recreated the `Timeslots` table, verify that the original
+schema metadata (including its identity primary key and constraint name)
+matches the reviewed stage. The app checks the **full database schema**,
+not just whether `Timeslots` exists. Back up the working database before
+making any further changes; recover original IDs from backup when references
+exist. An empty table makes the scheduling form unavailable.
+
+For a non-destructive read-only check in SSMS:
+
+```sql
+SELECT COUNT(*) AS total,
+       MIN(TRY_CONVERT(time(0),timeslot)) AS earliest_time,
+       MAX(TRY_CONVERT(time(0),timeslot)) AS latest_time
+FROM dbo.Timeslots;
+```
+
+The expected classroom choices for the new window are 169 distinct
+five-minute times, 08:00 through 22:00 inclusive. The optional
+`scripts/add-five-minute-timeslots.sql` is a *manual* guarded script,
+not an automatic recovery or a replacement for a full backup.
+
+If no approved requests are listed, confirm that the request is approved,
+its service is approved, the Volunteer belongs to that library, and the
+request is not already linked in `Session_participants`. Restoring slots
+alone cannot make an ineligible request available. The form's saving mode
+is a **separate** opt-in described above; do not enable it until the schema
+and request eligibility checks pass.
 
 ## Current limitations
 
