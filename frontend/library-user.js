@@ -219,7 +219,7 @@ function libraryUserServiceDetails(record){
   summary.append(copy,status);
   main.append(summary);
 
-  const picture=element('div',undefined,'library-user-service-detail-photo');
+  const picture=element('div',undefined,'library-user-service-photo library-user-service-detail-photo');
   picture.dataset.category=libraryUserServicePhoto(record.category_name);
   picture.setAttribute('role','img');
   picture.setAttribute('aria-label',display(record.category_name)+' learning illustration');
