@@ -87,7 +87,7 @@ document.addEventListener('click', (event) => {
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !sidebar.hidden) setNavigation(false, true); });
 document.querySelector('#close-dialog').addEventListener('click', () => dialog.close());
 dialog.addEventListener('close', () => {
-  dialog.classList.remove('reference-editor-dialog','librarian-review-dialog');
+  dialog.classList.remove('reference-editor-dialog','librarian-review-dialog','request-details-dialog');
   if (!dialog.open) document.querySelector('#record-details').replaceChildren();
 });
 dialog.addEventListener('cancel', (event) => { if (dialog.dataset.busy === 'true') event.preventDefault(); });
@@ -229,12 +229,70 @@ function renderAdminLibraryDetails(data) {
   container.append(grid);
   return container;
 }
+// Technical identifiers remain available to application logic, but are not
+// displayed as record details (for any role). Membership numbers are user-facing.
+function isInternalDetailId(key) {
+  return /^(?:id|ttid|luid|vlid|llid|[a-z][a-z0-9_]*_id)$/i.test(key);
+}
 function detailGrid(record) {
   const list = element('dl', undefined, 'detail-grid');
   for (const [key, value] of Object.entries(record)) {
-    const item = element('div'); item.append(element('dt', label(key)), element('dd', display(key === 'role' ? roleCaption(value) : key==='status_name'?displayStatus(record):value))); list.append(item);
+    if (isInternalDetailId(key)) continue;
+    const item = element('div');
+    item.append(
+      element('dt',label(key)),
+      element('dd',display(key === 'role' ? roleCaption(value) : key==='status_name'?displayStatus(record):value))
+    );
+    list.append(item);
   }
   return list;
+}
+// Curated, read-only request view: only meaningful details, no database IDs.
+function requestDetails(record) {
+  const main=element('div',undefined,'request-details');
+  const summary=element('section',undefined,'request-details-summary');
+  const summaryCopy=element('div',undefined,'request-details-summary-copy');
+  summaryCopy.append(
+    element('p','LEARNING SUPPORT REQUEST','request-details-overline'),
+    element('h3',display(record.service_name),'request-details-service-name')
+  );
+  const state=element('span',displayStatus(record),'request-details-status');
+  state.dataset.status=String(record.status_name||'').trim().toLowerCase();
+  summary.append(summaryCopy,state);
+  main.append(summary);
+
+  const information=element('section',undefined,'request-details-section');
+  information.append(element('h3','Request Information','request-details-section-heading'));
+  const infoGrid=element('dl',undefined,'request-details-grid');
+  const fields=[
+    ['Request Date','request_date'],
+    ['Reason for Request','request_reason'],
+    ['Librarian / Volunteer Note','note'],
+  ];
+  for(const [caption,key] of fields) {
+    const item=element('div',undefined,'request-details-item');
+    if(key==='request_reason'||key==='note')item.classList.add('request-details-item--wide');
+    item.append(element('dt',caption),element('dd',display(record[key])));
+    infoGrid.append(item);
+  }
+  information.append(infoGrid);
+  main.append(information);
+
+  const people=element('section',undefined,'request-details-section');
+  people.append(element('h3','People Involved','request-details-section-heading'));
+  const participants=element('dl',undefined,'request-details-grid');
+  for(const [caption,key] of [['Library User','requester'],['Volunteer','volunteer']]){
+    const item=element('div',undefined,'request-details-person');
+    const symbol=element('span',key==='requester'?'LU':'VO','request-details-person-avatar');
+    symbol.setAttribute('aria-hidden','true');
+    const copy=element('div',undefined,'request-details-person-copy');
+    copy.append(element('dt',caption),element('dd',display(record[key])));
+    item.append(symbol,copy);
+    participants.append(item);
+  }
+  people.append(participants);
+  main.append(people);
+  return main;
 }
 // User-directory display helpers: values come from existing Admin API rows.
 function adminMemberName(row) {
@@ -699,10 +757,13 @@ async function renderList(page, run) {
   else box.append(table(page === 'users' ? data.rows.map((row) => ({ ...row, library: identity.libraries[0].library_name })) : data.rows, pages[page].columns, pages[page].detail ? async (row) => {
     const detail = await api(`${resource}/${row.id}`);
     if (resource === 'requests' && !isVolunteer && !isLibraryUser) [detail.record] = await requestVolunteers([detail.record]);
-    document.querySelector('#dialog-title').textContent = `${pages[page].title} · record ${row.id}`;
+    const isRequestDetails=resource==='requests';
+    dialog.classList.toggle('request-details-dialog',isRequestDetails);
+    document.querySelector('#dialog-title').textContent=isRequestDetails
+      ? 'Request Details' : pages[page].title+' · Details';
     const details = document.querySelector('#record-details'); details.replaceChildren();
     if (page === 'users') details.append(info(detail.record.library_count > 1 ? 'This person belongs to multiple libraries. Global personal details must not be silently changed by one library.' : 'Only this library’s membership can be removed; global account records and history are preserved.'));
-    details.append(detailGrid(detail.record));
+    details.append(isRequestDetails?requestDetails(detail.record):detailGrid(detail.record));
     if(resource==='sessions'){
       appendSessionLinks(details,detail.record);
       if(isLibrarian&&detail.record.can_complete===true)
