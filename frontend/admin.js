@@ -802,6 +802,15 @@ async function renderList(page, run) {
     box.append(element('p','Search your library members, review their details, or choose an action.','admin-users-panel-description'));
   }
   box.append(listFilters);
+  workspaceEnhancements.appendStatusGuide(box,resource);
+  workspaceEnhancements.appendPageExport(box,{
+    page,rows:data.rows,
+    columns:(pages[page].columns||[]).filter(key=>!isInternalDetailId(key)),
+    displayField:(record,key)=>display(key==='status_name'?displayStatus(record):record[key]),
+    columnLabel:(key)=>label(key),
+    role:identity.role,
+    pageNumber:data.page
+  });
   if (!data.rows.length) box.append(element('p', options.search || options.status || options.role || options.categoryId ? 'No records match these filters.' : isLibrarian && resource === 'members' ? 'No Library Users are registered at your assigned library.' : 'No records to display.', 'empty'));
   else if (isLibraryUser && page==='services') box.append(libraryUserServiceCards(data.rows));
   else box.append(table(page === 'users' ? data.rows.map((row) => ({ ...row, library: identity.libraries[0].library_name })) : data.rows, pages[page].columns, pages[page].detail ? async (row) => {
@@ -1112,6 +1121,7 @@ window.addEventListener('hashchange', render);
     if (!data.user) { location.assign('/login'); return; }
     if (!['Admin','Operator','Volunteer','Library User'].includes(data.user.role)) { location.assign(data.user.dashboard); return; }
     identity = data.user; csrfToken = data.csrfToken; configureWorkspace();
+    workspaceEnhancements.installHelp(identity,pages);
     document.querySelector('#sidebar-library').textContent = (isVolunteer || isLibraryUser) ? identity.libraries.map((library)=>library.library_name).join(' · ') : identity.libraries[0].library_name;
     document.querySelector('#logout').disabled = false;
     await render();
