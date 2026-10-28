@@ -111,7 +111,9 @@ cannot reuse an already assigned request; make any corrections through a
 separately reviewed workflow. Do not describe linked requests as attendance.
 
 The advanced execute-only stored-procedure writer remains a separate
-unapproved feature; this local classroom mode uses the existing connection's
+unapproved feature; its old 10:00–18:00 proposal and any unapproved migration
+are **not** part of this 08:00–22:00 classroom-mode update and must not be
+executed. This local classroom mode uses the existing connection's
 table permissions. Keep SQL Server access limited to trusted local project
 operators and never expose the database or Node process to the internet.
 
