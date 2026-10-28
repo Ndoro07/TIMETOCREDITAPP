@@ -4409,3 +4409,545 @@ body.librarian-workspace-page {
   #record-dialog.request-details-dialog .request-details-item--wide { grid-column: auto; }
   #record-dialog.request-details-dialog .request-details { gap: 1.1rem; }
 }
+
+
+/* Librarian Process Credits: accessible four-stage attendance and settlement wizard. */
+body.librarian-processing-page {
+  background: #f3f7f9;
+  color: #193b54;
+}
+.librarian-processing-page .breadcrumb { color: #6e8492; }
+.librarian-processing-page .page-heading {
+  align-items: center;
+  gap: 1.25rem;
+  margin: 1.05rem 0 1.6rem;
+}
+.librarian-processing-page .page-heading .scope {
+  color: #087e75;
+  font-weight: 800;
+}
+.librarian-processing-page .page-heading h1 {
+  color: #153b55;
+  font-size: clamp(2rem,3vw,2.5rem);
+  letter-spacing: -.035em;
+}
+.librarian-processing-page .page-heading .muted {
+  color: #627a8b;
+  max-width: 50rem;
+}
+.librarian-processing-page .credit-wizard-hero {
+  background: linear-gradient(110deg,#112b43 0%,#164562 65%,#116b72 100%);
+  color: #fff;
+  border: 1px solid #2d6975;
+  border-radius: 17px;
+  box-shadow: 0 13px 30px rgba(15,58,72,.12);
+  padding: clamp(1.4rem,2.5vw,2.15rem);
+  margin: 0 0 1.25rem;
+}
+.librarian-processing-page .credit-wizard-overline {
+  color: #8fe1d3;
+  font-size: .71rem;
+  letter-spacing: .12em;
+  font-weight: 850;
+  margin: 0 0 .45rem;
+}
+.librarian-processing-page .credit-wizard-hero h2 {
+  font-size: clamp(1.4rem,2.7vw,1.9rem);
+  letter-spacing: -.03em;
+  line-height: 1.2;
+  color: #fff;
+  margin: 0 0 .45rem;
+}
+.librarian-processing-page .credit-wizard-hero p:last-child {
+  margin: 0;
+  color: #deedf1;
+  font-size: .9rem;
+  max-width: 55rem;
+}
+.librarian-processing-page .credit-wizard-steps {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: .7rem;
+  margin: 0 0 1.3rem;
+  padding: 0;
+}
+.librarian-processing-page .credit-wizard-step {
+  display: flex;
+  gap: .75rem;
+  align-items: center;
+  padding: .85rem .95rem;
+  min-width: 0;
+  background: #fff;
+  color: #748995;
+  border: 1px solid #dfe7ec;
+  border-radius: 11px;
+  font-size: .82rem;
+  font-weight: 700;
+}
+.librarian-processing-page .credit-wizard-step-number {
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  height: 30px;
+  border: 1px solid #dce6ed;
+  background: #f3f6f9;
+  color: #607a8e;
+  border-radius: 9px;
+  font-size: .83rem;
+  font-weight: 850;
+}
+.librarian-processing-page .credit-wizard-step[data-state="current"] {
+  border-color: #8ccfc3;
+  background: #eff9f5;
+  color: #096d66;
+  box-shadow: 0 4px 12px rgba(10,109,102,.045);
+}
+.librarian-processing-page .credit-wizard-step[data-state="current"] .credit-wizard-step-number {
+  border-color: #0a8175;
+  color: #fff;
+  background: #087e75;
+}
+.librarian-processing-page .credit-wizard-step[data-state="complete"] .credit-wizard-step-number {
+  border-color: #c6e9df;
+  color: #08796f;
+  background: #dff5ee;
+}
+.librarian-processing-page .credit-wizard-session,
+.librarian-processing-page .credit-wizard-card {
+  background: #fff;
+  border: 1px solid #dce7ed;
+  border-radius: 16px;
+  padding: clamp(1.2rem,2.3vw,1.8rem);
+  box-shadow: 0 5px 24px rgba(21,53,78,.045);
+  margin: 0 0 1.15rem;
+}
+.librarian-processing-page .credit-wizard-card h2 {
+  color: #173b53;
+  font-size: 1.16rem;
+  margin: 0 0 1rem;
+  font-weight: 800;
+}
+.librarian-processing-page .credit-wizard-card h3 {
+  color: #173b53;
+  font-size: 1.03rem;
+  margin: 0 0 .75rem;
+  font-weight: 800;
+}
+.librarian-processing-page .credit-wizard-session {
+  background: linear-gradient(110deg,#f0f8f7,#fff);
+  border-color: #d6eae5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.librarian-processing-page .credit-wizard-session .credit-wizard-overline { color: #0b8074; }
+.librarian-processing-page .credit-wizard-session-title {
+  color: #183c55;
+  font-size: clamp(1.1rem,2vw,1.35rem);
+  line-height: 1.3;
+  margin: 0 0 .4rem;
+}
+.librarian-processing-page .credit-wizard-session-meta {
+  font-size: .8rem;
+  color: #647d8b;
+  margin: 0;
+}
+.librarian-processing-page .credit-wizard-session-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.librarian-processing-page .credit-wizard-chip {
+  display: inline-flex;
+  padding: .48rem .7rem;
+  border-radius: 999px;
+  font-size: .74rem;
+  font-weight: 750;
+  color: #31596e;
+  border: 1px solid #d5e4e8;
+  background: #eef5f7;
+}
+.librarian-processing-page .credit-wizard-chip--complete {
+  background: #e5f5ef;
+  border-color: #bfe7d7;
+  color: #0a776c;
+}
+.librarian-processing-page .credit-wizard-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .85rem;
+  flex-wrap: wrap;
+  margin: 0 0 .95rem;
+}
+.librarian-processing-page .credit-wizard-card-intro {
+  color: #617b8b;
+  font-size: .85rem;
+  margin: 0;
+}
+.librarian-processing-page .credit-wizard-count {
+  padding: .42rem .7rem;
+  border-radius: 999px;
+  color: #0a736b;
+  background: #e8f6f1;
+  border: 1px solid #d0ebe3;
+  font-size: .74rem;
+  font-weight: 800;
+}
+.librarian-processing-page .credit-wizard-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem;
+  padding: .95rem;
+  border: 1px solid #e2ecef;
+  background: #f5f9fa;
+  border-radius: 12px;
+  margin: 0 0 1.3rem;
+}
+.librarian-processing-page .credit-wizard-search input {
+  flex: 1 1 300px;
+  min-width: 0;
+  border-radius: 9px;
+  border-color: #cbdde6;
+  background: #fff;
+  min-height: 43px;
+}
+.librarian-processing-page .credit-wizard-search button,
+.librarian-processing-page .credit-wizard-actions button,
+.librarian-processing-page .credit-wizard-actions a {
+  min-height: 43px;
+  border-radius: 9px;
+  font-size: .84rem;
+  font-weight: 750;
+  padding: .7rem 1rem;
+}
+.librarian-processing-page .credit-wizard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .7rem;
+  margin-top: 1.35rem;
+  padding-top: 1rem;
+  border-top: 1px solid #e4edf0;
+}
+.librarian-processing-page .credit-wizard-actions .button,
+.librarian-processing-page .credit-wizard-search .button,
+.librarian-processing-page .credit-wizard-session-row .button {
+  background: #087e75;
+  border-color: #087e75;
+  color: #fff;
+}
+.librarian-processing-page .credit-wizard-actions .button:hover:not(:disabled),
+.librarian-processing-page .credit-wizard-search .button:hover:not(:disabled),
+.librarian-processing-page .credit-wizard-session-row .button:hover:not(:disabled) {
+  background: #066d64;
+  border-color: #066d64;
+}
+.librarian-processing-page .credit-wizard-actions .secondary,
+.librarian-processing-page .credit-wizard-search .secondary {
+  border: 1px solid #d4e4ea;
+  color: #34546c;
+  background: #fff;
+}
+.librarian-processing-page .credit-wizard-actions .secondary:hover:not(:disabled),
+.librarian-processing-page .credit-wizard-search .secondary:hover:not(:disabled) {
+  background: #f1f7f9;
+}
+.librarian-processing-page .credit-wizard-session-list { display: grid; gap: .7rem; }
+.librarian-processing-page .credit-wizard-session-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  background: #fbfdfd;
+  border: 1px solid #e2eaee;
+  border-radius: 11px;
+  padding: 1rem;
+}
+.librarian-processing-page .credit-wizard-session-row:hover {
+  border-color: #aed9d3;
+  background: #f4faf8;
+}
+.librarian-processing-page .credit-wizard-session-row-info { min-width: 0; }
+.librarian-processing-page .credit-wizard-row-title {
+  display: block;
+  color: #193c54;
+  font-size: .95rem;
+  margin-bottom: .35rem;
+}
+.librarian-processing-page .credit-wizard-row-meta {
+  color: #69808e;
+  font-size: .79rem;
+  margin: 0 0 .4rem;
+  overflow-wrap: anywhere;
+}
+.librarian-processing-page .credit-wizard-row-request-count {
+  font-size: .74rem;
+  font-weight: 700;
+  color: #0b796e;
+}
+.librarian-processing-page .credit-wizard-pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+  padding-top: 1.1rem;
+  margin-top: 1.25rem;
+  border-top: 1px solid #e5eef0;
+  font-size: .8rem;
+  color: #69808e;
+}
+.librarian-processing-page .credit-wizard-paging-actions { display: flex; gap: .55rem; }
+.librarian-processing-page .credit-wizard-paging-actions button {
+  min-height: 39px;
+  border: 1px solid #d3e3e9;
+  color: #31566e;
+  background: #fff;
+  padding: .55rem .75rem;
+  border-radius: 8px;
+}
+.librarian-processing-page .credit-wizard-explanation,
+.librarian-processing-page .credit-wizard-loading {
+  color: #68808d;
+  font-size: .83rem;
+  line-height: 1.6;
+  margin: .4rem 0 1rem;
+}
+.librarian-processing-page .credit-wizard-message {
+  background: #ecf8f5;
+  color: #205f5c;
+  border: 1px solid #d0e9e1;
+  border-radius: 10px;
+  padding: .8rem 1rem;
+  font-size: .83rem;
+  line-height: 1.6;
+  margin: .7rem 0 1rem;
+}
+.librarian-processing-page .credit-wizard-message--warning {
+  background: #fff8eb;
+  color: #795b2c;
+  border-color: #f1e1c4;
+}
+.librarian-processing-page .credit-wizard-attendance-form { display: grid; gap: .8rem; }
+.librarian-processing-page .credit-wizard-learner {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(170px,.55fr);
+  gap: 1rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid #e2ebef;
+  border-radius: 11px;
+  align-items: center;
+}
+.librarian-processing-page .credit-wizard-learner:nth-child(even) {
+  background: #fafcfd;
+}
+.librarian-processing-page .credit-wizard-learner-name {
+  display: block;
+  font-size: .9rem;
+  color: #20425a;
+  font-weight: 780;
+}
+.librarian-processing-page .credit-wizard-learner-meta {
+  display: block;
+  margin-top: .3rem;
+  color: #788d9a;
+  font-size: .75rem;
+}
+.librarian-processing-page .credit-wizard-attendance-field label {
+  font-size: .76rem;
+  margin-bottom: .4rem;
+  color: #46667b;
+}
+.librarian-processing-page .credit-wizard-attendance-field select {
+  background: #fff;
+  border-radius: 9px;
+  border-color: #cedee6;
+  min-height: 45px;
+}
+.librarian-processing-page .credit-wizard-acknowledge {
+  display: flex;
+  align-items: flex-start;
+  gap: .7rem;
+  font-size: .84rem;
+  color: #315267;
+  line-height: 1.55;
+  padding: .9rem 1rem;
+  border: 1px solid #dce8eb;
+  background: #f5faf9;
+  border-radius: 10px;
+  margin: .5rem 0 0;
+}
+.librarian-processing-page .credit-wizard-acknowledge input {
+  width: 20px;
+  min-height: 20px;
+  flex: 0 0 20px;
+  margin: .12rem 0 0;
+  accent-color: #087e75;
+}
+.librarian-processing-page .credit-wizard-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: .7rem;
+  margin: 1rem 0 1.25rem;
+}
+.librarian-processing-page .credit-wizard-summary-tile {
+  border: 1px solid #deebed;
+  border-radius: 11px;
+  background: #f7fbfb;
+  padding: 1rem;
+}
+.librarian-processing-page .credit-wizard-summary-tile > span {
+  display: block;
+  color: #637d8e;
+  font-size: .76rem;
+  font-weight: 680;
+  margin-bottom: .45rem;
+}
+.librarian-processing-page .credit-wizard-summary-tile > strong {
+  display: block;
+  color: #153d55;
+  font-weight: 850;
+  font-size: clamp(1.35rem,2.4vw,1.85rem);
+  line-height: 1.2;
+}
+.librarian-processing-page .credit-wizard-review-learners {
+  border: 1px solid #e1eaef;
+  border-radius: 11px;
+  overflow: hidden;
+  margin: .75rem 0 1.1rem;
+}
+.librarian-processing-page .credit-wizard-review-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .7rem;
+  padding: .85rem 1rem;
+  border-bottom: 1px solid #e7eef1;
+  background: #fff;
+}
+.librarian-processing-page .credit-wizard-review-row:nth-child(even) { background: #fafcfd; }
+.librarian-processing-page .credit-wizard-review-row:last-child { border-bottom: 0; }
+.librarian-processing-page .credit-wizard-review-person strong {
+  display: block;
+  font-size: .86rem;
+  color: #204259;
+}
+.librarian-processing-page .credit-wizard-review-person span {
+  display: block;
+  font-size: .76rem;
+  color: #6c8593;
+  margin-top: .24rem;
+}
+.librarian-processing-page .credit-wizard-attendance-status {
+  display: inline-flex;
+  padding: .36rem .65rem;
+  border-radius: 999px;
+  font-size: .74rem;
+  font-weight: 800;
+  color: #5c6f7d;
+  background: #edf2f5;
+  border: 1px solid #dde6eb;
+}
+.librarian-processing-page .credit-wizard-attendance-status[data-attendance="present"] {
+  background: #e5f7ef;
+  border-color: #c4ebd7;
+  color: #0b7a59;
+}
+.librarian-processing-page .credit-wizard-attendance-status[data-attendance="absent"] {
+  background: #f3f5f7;
+  border-color: #e0e5ea;
+  color: #5c6e7b;
+}
+.librarian-processing-page .credit-wizard-transfer {
+  border-top: 1px solid #e3ecef;
+  margin-top: 1.2rem;
+  padding-top: 1.2rem;
+}
+.librarian-processing-page .credit-wizard-transfer p {
+  color: #5a7486;
+  font-size: .83rem;
+}
+.librarian-processing-page .credit-wizard-result-heading {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  margin: 0 0 1.2rem;
+}
+.librarian-processing-page .credit-wizard-result-heading h3 { margin: 0; }
+.librarian-processing-page .credit-wizard-result-check {
+  display: grid;
+  place-items: center;
+  background: #dff4eb;
+  color: #097e68;
+  font-weight: 900;
+  font-size: 1.25rem;
+  border-radius: 50%;
+  width: 43px;
+  height: 43px;
+}
+.librarian-processing-page .credit-wizard-result .credit-wizard-summary-grid {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+}
+.librarian-processing-page .credit-wizard-card :focus-visible {
+  outline: 3px solid #70d0c1;
+  outline-offset: 2px;
+}
+@media (max-width: 1050px) {
+  .librarian-processing-page .credit-wizard-summary-grid {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}
+@media (max-width: 750px) {
+  .librarian-processing-page .credit-wizard-steps {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  .librarian-processing-page .credit-wizard-session-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .librarian-processing-page .credit-wizard-session-row > button {
+    align-self: flex-start;
+  }
+  .librarian-processing-page .credit-wizard-learner {
+    grid-template-columns: 1fr;
+    gap: .55rem;
+  }
+}
+@media (max-width: 520px) {
+  .librarian-processing-page .credit-wizard-steps {
+    gap: .45rem;
+  }
+  .librarian-processing-page .credit-wizard-step {
+    padding: .65rem;
+    gap: .45rem;
+    font-size: .75rem;
+  }
+  .librarian-processing-page .credit-wizard-step-number {
+    flex-basis: 25px;
+    height: 25px;
+  }
+  .librarian-processing-page .credit-wizard-summary-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .librarian-processing-page .credit-wizard-actions {
+    justify-content: stretch;
+  }
+  .librarian-processing-page .credit-wizard-actions > * {
+    flex: 1 1 160px;
+  }
+  .librarian-processing-page .credit-wizard-search > input {
+    flex-basis: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .librarian-processing-page .credit-wizard-session-row,
+  .librarian-processing-page .credit-wizard-actions button {
+    transition: none;
+  }
+}
