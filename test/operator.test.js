@@ -45,6 +45,20 @@ test('library authority derives from session; invalid IDs, filters, CSRF and oth
   assert.deepEqual(f.store.state,before);
   f.store.state.Operators[0].library_id=null;assert.equal((await a.request('/api/operator/members')).status,403);
 });
+test('Librarians can review only their library transaction history without credit mutation',async(t)=>{
+  const f=await setup(t),local=f.client(),remote=f.client();
+  f.store.state.Transactions.push({transaction_id:2,request_id:2,operator_id:15,credit_amount:7,ttid:1,status_id:4});
+  await local.login();await remote.login('remote');
+  const visible=await(await local.request('/api/operator/transactions')).json();
+  assert.equal(visible.total,1);assert.deepEqual(visible.rows.map((row)=>row.id),[1]);
+  assert.equal((await local.request('/api/operator/transactions/2')).status,404);
+  const other=await(await remote.request('/api/operator/transactions')).json();
+  assert.equal(other.total,1);assert.deepEqual(other.rows.map((row)=>row.id),[2]);
+  assert.equal((await remote.request('/api/operator/transactions/1')).status,404);
+  assert.equal((await local.request('/api/operator/transactions?libraryId=2')).status,403);
+  assert.equal((await local.request('/api/operator/transactions','POST',{credit_amount:100})).status,405);
+  assert.equal(f.store.state.Transactions.length,2);
+});
 test('individual records are scoped and read-only features have no mutation endpoints',async(t)=>{
   const f=await setup(t),a=f.client();await a.login();const before=structuredClone(f.store.state);
   for(const path of ['services/3','requests/2','volunteers/2','members/2'])assert.equal((await a.request('/api/operator/'+path)).status,404);
