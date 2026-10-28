@@ -60,6 +60,17 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
         await navigate('Services','Browse Services','services');
         assert.equal(await page.locator('.library-user-service-card').count(),20);
         assert.equal(await page.locator('.library-user-service-photo').count(),20);
+        assert.equal(await page.locator('.library-user-service-overline').count(),20);
+        assert.equal(await page.locator('.library-user-service-meta').count(),20);
+        assert.equal(await page.locator('.library-user-service-overline').first().innerText(),'LEARNING SUPPORT SERVICE');
+        const palette=await page.locator('.library-user-service-overline').first().evaluate(el=>({
+          color:getComputedStyle(el).color,
+          cardBorder:getComputedStyle(el.closest('.library-user-service-card')).borderTopColor,
+          panel:getComputedStyle(el.closest('.library-user-service-card').querySelector('.library-user-service-meta')).backgroundColor
+        }));
+        assert.equal(palette.color,'rgb(13, 129, 119)');
+        assert.equal(palette.cardBorder,'rgb(10, 136, 124)');
+        assert.equal(palette.panel,'rgb(248, 251, 252)');
         const photo=await page.request.get(base+'/service-images/library-learning-photo-sprite.jpg');
         assert.equal(photo.status(),200);
         assert.match(photo.headers()['content-type']||'',/image\/jpeg/);
@@ -89,7 +100,17 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
         assert(!(await page.locator('#content').innerText()).includes('Rejected proposal'));assert(!(await page.locator('#content').innerText()).includes('Private Volunteer note'));
         await page.getByRole('button',{name:'Next',exact:true}).click();await page.getByText('27 records · page 2 of 2',{exact:true}).waitFor();
         await page.selectOption('#filter-categoryId','2');await page.getByRole('button',{name:'Search',exact:true}).click();await page.getByText('2 records · page 1 of 1',{exact:true}).waitFor();await scope('2');await page.getByText('1 record · page 1 of 1',{exact:true}).waitFor();await page.locator('.library-user-service-card').getByText('Library Two Computing',{exact:true}).waitFor();await scope('');
-        await page.fill('#search','Digital');await page.getByRole('button',{name:'Search',exact:true}).click();await page.getByText('1 record · page 1 of 1',{exact:true}).waitFor();await page.getByRole('button',{name:'View Details',exact:true}).click();await page.locator('#record-dialog[open]').getByText('Learn safe digital skills',{exact:true}).waitFor();assert(!(await page.locator('#record-dialog').innerText()).includes('Internal service note'));await page.getByRole('button',{name:'Close',exact:true}).click();
+        await page.fill('#search','Digital');await page.getByRole('button',{name:'Search',exact:true}).click();await page.getByText('1 record · page 1 of 1',{exact:true}).waitFor();
+        await page.getByRole('button',{name:'View Details',exact:true}).click();
+        await page.locator('#record-dialog[open].request-details-dialog.library-user-service-dialog').waitFor();
+        await page.locator('#record-dialog[open]').getByText('Learn safe digital skills',{exact:true}).waitFor();
+        await page.locator('#record-dialog[open] .request-details-overline').getByText('LEARNING SUPPORT SERVICE',{exact:true}).waitFor();
+        assert.equal(await page.locator('#record-dialog .library-user-service-detail-photo').count(),1);
+        assert.equal(await page.locator('#record-dialog .request-details-item').count(),3);
+        assert.equal(await page.locator('#record-dialog .request-details-person').count(),2);
+        assert(!(await page.locator('#record-dialog').innerText()).includes('Internal service note'));
+        await page.getByRole('button',{name:'Close',exact:true}).click();
+        await page.waitForFunction(()=>!document.querySelector('#record-dialog').classList.contains('library-user-service-dialog'));
         await page.getByRole('button',{name:'Request Service',exact:true}).click();await page.locator('#record-dialog[open]').getByText('Library One',{exact:true}).waitFor();await page.locator('#record-dialog').getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(data.store.state.Service_requests.length,requestCount);
         await page.getByRole('button',{name:'Request Service',exact:true}).click();await page.locator('#record-dialog').getByRole('button',{name:'Submit',exact:true}).click();assert.equal(await page.locator('#edit-request_reason').evaluate((node)=>node.validity.valid),false);assert.equal(data.store.state.Service_requests.length,requestCount);
         const reason='Browser digital learning request';await page.fill('#edit-request_reason',reason);
