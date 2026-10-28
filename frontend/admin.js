@@ -1094,16 +1094,6 @@ function managementActions(cell,resource,row) {
   cell.append(adminUser?decorateAdminUserAction(remove,'remove',row):remove);
 }
 
-function librarianStats(counts) {
-  const stats=element('div',undefined,'stats');
-  const cards=[['total_services','Total Services','services'],['pending_services','Pending Services','services','Pending'],['approved_services','Approved Services','services','Approved'],['rejected_services','Rejected Services','services','Rejected'],['total_volunteers','Total Volunteers','volunteers'],['total_members','Total Library Members','members']];
-  for(const [key,caption,page,status] of cards){
-    const card=element('a',undefined,'stat stat-link');card.href='#'+page;
-    card.append(element('span',caption,'stat-label'),element('strong',new Intl.NumberFormat().format(counts[key] ?? 0),'stat-value'));
-    card.addEventListener('click',()=>{if(status)state.set(page,{page:1,status});else state.delete(page);if(currentPage()===page)render();});stats.append(card);
-  }
-  return stats;
-}
 function decisionActions(cell,row) {
   if(row.status_id!==3 && !['pending','awaiting response'].includes(String(row.status_name).trim().toLowerCase()))return;
   for(const decision of ['approve','reject']) cell.append(action(decision === 'approve' ? 'Approve' : 'Reject',()=>confirmDecision(row,decision),'text-button'));
