@@ -26,8 +26,50 @@ function configureVolunteerWorkspace() {
     ['sessions','Sessions',[['Schedule Session','schedule-session'],['Manage My Sessions','sessions']]],
     ['credits','Time-Credits',[['My Credits','credits'],['Transaction History','transactions']]],
     ['library','My Libraries',[['View','libraries']]],
-    ['profile','My Profile',[['View Profile','profile']]],
+    ['profile','My Profile',[['View Profile','profile'],['Edit Profile','edit-profile'],['Change Password','change-password']]],
   ]);
+}
+// Consistent record headings and counts on each Volunteer directory page.
+function volunteerListIntro(box,page,data) {
+  const descriptions={
+    services:'Your own services, their libraries and approval decisions.',
+    requests:'Requests for your approved services. Approve or reject eligible pending requests.',
+    sessions:'Scheduled sessions and meeting details associated with your services.',
+    credits:'Time-credit balances are shown separately for each registered library.',
+    transactions:'Verified credit history after a Librarian processes confirmed attendance.',
+  };
+  const heading=box.querySelector('h2');
+  const header=element('div',undefined,'volunteer-list-header');
+  heading.replaceWith(header);
+  const amount=Number(data.total);
+  const count=Number.isFinite(amount)?new Intl.NumberFormat().format(amount):'—';
+  header.append(heading,element('span',count+' '+(amount===1?'record':'records'),'volunteer-list-count'));
+  box.classList.add('volunteer-directory-panel');
+  box.append(element('p',descriptions[page]||'Review your registered-library records.','volunteer-list-description'));
+}
+
+// Volunteer profile styling is presentation-only and uses the protected /profile response.
+function renderVolunteerProfileOverview(data) {
+  const box=panel('Volunteer Profile');
+  box.classList.add('volunteer-profile-panel');
+  const first=String(data.first_name||identity.first_name||'').trim();
+  const last=String(data.last_name||identity.last_name||'').trim();
+  const fullName=[first,last].filter(Boolean).join(' ')||'Volunteer';
+  const initials=[first,last].filter(Boolean).slice(0,2).map(name=>name[0].toUpperCase()).join('')||'V';
+  const banner=element('div',undefined,'volunteer-profile-overview');
+  const avatar=element('span',initials,'volunteer-profile-avatar');
+  avatar.setAttribute('aria-hidden','true');
+  const details=element('div');
+  details.append(
+    element('p','MY ACCOUNT','volunteer-profile-overline'),
+    element('h3',fullName,'volunteer-profile-name'),
+    element('p',data.username?'@'+data.username:'Volunteer account','volunteer-profile-username')
+  );
+  banner.append(avatar,details);
+  box.append(banner,detailGrid(data),element('p',
+    'Your volunteer role, registered libraries and time-credit balances cannot be changed from this profile.',
+    'volunteer-profile-note'));
+  return box;
 }
 // Read-only library membership list from the authenticated Volunteer identity.
 // Do not fetch or expose data for libraries outside the signed-in user's memberships.
@@ -182,7 +224,9 @@ async function renderOfferingForm(run) {
     const result=await api('services','POST',data);memberLibraryId=String(data.library_id);state.set('services',{page:1});await saved(result.message,'services');
   },()=>{location.hash='services';},{warning:'Your new service will be Pending until a Librarian reviews it.'});
   if(run!==generation)return;
-  const box=panel('Offer Service');box.append(form);content.replaceChildren(box);
+  const box=panel('Offer Service');box.classList.add('volunteer-form-panel');
+  box.append(element('p','Enter the learning service you can provide. Only your registered libraries are available, and a Librarian must approve your offer before it becomes visible.','volunteer-form-intro'));
+  box.append(form);content.replaceChildren(box);
 }
 function requestDecisionActions(cell,row) {
   if(row.can_decide!==true && row.can_decide!==1)return;
