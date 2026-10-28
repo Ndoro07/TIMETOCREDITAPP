@@ -6,7 +6,7 @@ const {renewPasswordSession}=require('../auth/renew-password-session');
 const {listOptions,reportCsv}=require('../admin/routes');
 const {createOperatorRepository}=require('./repository');
 const {createOperatorService}=require('./service');
-const RESOURCES=new Set(['services','requests','members','volunteers','sessions','locations']);
+const RESOURCES=new Set(['services','requests','members','volunteers','sessions','locations','transactions']);
 function createOperatorRouter(repository=createOperatorRepository(),service=createOperatorService(),sessionSecret) {
   const router=express.Router();
   router.use(requireRole('Operator'));

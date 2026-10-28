@@ -6,7 +6,7 @@ const metadata={columns:contract.columns,foreignKeys:contract.foreignKeys,contex
 test('all Librarian list and detail queries enforce SQL library scope and parameterize all user values',async()=>{
   const calls=[];
   const repo=createOperatorRepository({inspect:async()=>metadata,query:async(text,params)=>{calls.push({text,params});return[[{total:0}],[]];}});
-  for(const resource of ['members','services','requests','volunteers']){
+  for(const resource of ['members','services','requests','volunteers','transactions']){
     const search="'; DELETE FROM Persons; --";
     await repo.list(resource,7,{page:2,pageSize:20,id:99,search,status:resource==='services'||resource==='requests'?'Pending':undefined});
     const {text,params}=calls.at(-1);

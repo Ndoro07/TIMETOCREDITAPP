@@ -36,7 +36,7 @@ function createOperatorRepository({ query=runQuery, inspect=inspectSchema }={}) 
   }
   async function list(resource,libraryId,options) {
     if (resource === 'sessions') return {...await sessionAvailability(),rows:[],total:null,scope:'library'};
-    if (resource === 'services' || resource === 'locations') return shared.list(resource,libraryId,options,resource==='services');
+    if (resource === 'services' || resource === 'locations' || resource === 'transactions') return shared.list(resource,libraryId,options,resource==='services');
     const source = {members:MEMBERS,volunteers:VOLUNTEERS,requests:REQUESTS}[resource];
     if (!source) throw new Error('Unknown Librarian resource');
     const columns = {members:['membership_no','first_name','last_name','username','email','phone','library_name'],volunteers:['first_name','last_name','username','membership_no','library_name'],requests:['service_name','requester','volunteer','request_reason']}[resource];

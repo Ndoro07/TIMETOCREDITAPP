@@ -30,7 +30,7 @@ test('Operators login mapping is preserved and members expose only the local mem
 });
 test('library authority derives from session; invalid IDs, filters, CSRF and other roles fail closed',async(t)=>{
   const f=await setup(t),a=f.client(),admin=f.client(),anon=f.client();await a.login();await admin.login('alex');
-  for(const resource of ['services','requests','members','volunteers','sessions','dashboard','reports','reports.csv','profile']){
+  for(const resource of ['services','requests','members','volunteers','sessions','transactions','dashboard','reports','reports.csv','profile']){
     assert.equal((await a.request('/api/operator/'+resource+'?libraryId=2')).status,403);
     assert.equal((await admin.request('/api/operator/'+resource)).status,403);
     assert.equal((await anon.request('/api/operator/'+resource)).status,401);
@@ -44,6 +44,20 @@ test('library authority derives from session; invalid IDs, filters, CSRF and oth
   assert.equal((await a.request('/api/operator/services/2/approve','POST',false)).status,400);
   assert.deepEqual(f.store.state,before);
   f.store.state.Operators[0].library_id=null;assert.equal((await a.request('/api/operator/members')).status,403);
+});
+test('Librarians can review only their library transaction history without credit mutation',async(t)=>{
+  const f=await setup(t),local=f.client(),remote=f.client();
+  f.store.state.Transactions.push({transaction_id:2,request_id:2,operator_id:15,credit_amount:7,ttid:1,status_id:4});
+  await local.login();await remote.login('remote');
+  const visible=await(await local.request('/api/operator/transactions')).json();
+  assert.equal(visible.total,1);assert.deepEqual(visible.rows.map((row)=>row.id),[1]);
+  assert.equal((await local.request('/api/operator/transactions/2')).status,404);
+  const other=await(await remote.request('/api/operator/transactions')).json();
+  assert.equal(other.total,1);assert.deepEqual(other.rows.map((row)=>row.id),[2]);
+  assert.equal((await remote.request('/api/operator/transactions/1')).status,404);
+  assert.equal((await local.request('/api/operator/transactions?libraryId=2')).status,403);
+  assert.equal((await local.request('/api/operator/transactions','POST',{credit_amount:100})).status,405);
+  assert.equal(f.store.state.Transactions.length,2);
 });
 test('individual records are scoped and read-only features have no mutation endpoints',async(t)=>{
   const f=await setup(t),a=f.client();await a.login();const before=structuredClone(f.store.state);
