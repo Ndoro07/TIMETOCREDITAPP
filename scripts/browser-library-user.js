@@ -18,10 +18,18 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
       try{
         await page.goto(base+'/login');await page.locator('#submit:not([disabled])').waitFor();await page.fill('#username','shared');await page.fill('#password',PASSWORD);await page.click('#submit');await page.waitForURL('**/dashboard/library-user');await page.locator('#content[aria-busy=false]').waitFor();
         assert.match(await page.title(),/Library User Dashboard/);await page.getByRole('heading',{name:'Welcome back, Shared',exact:true}).waitFor();assert.equal(await page.locator('#sidebar-library').textContent(),'Library One · Library Two');assert.equal(await page.locator('#scope').textContent(),'All registered libraries');
-        assert.equal(await page.locator('.stat').filter({hasText:'Available Approved Services'}).locator('strong').textContent(),'27');assert.equal(await page.locator('.stat').filter({has:page.locator('.stat-label').getByText('Available Sessions',{exact:true})}).locator('strong').textContent(),'Unavailable');
-        async function scope(value){await page.selectOption('#workspace-library',value);await page.locator('#content[aria-busy=false]').waitFor();assert.equal(await page.locator('#workspace-library').inputValue(),value);}
-        assert.deepEqual(await page.locator('#workspace-library option').allTextContents(),['All registered libraries','Library One','Library Two']);
-        await scope('2');assert.equal(await page.locator('#scope').textContent(),'Library Two');assert.equal(await page.locator('.stat').filter({hasText:'Available Approved Services'}).locator('strong').textContent(),'2');await scope('');
+        assert.equal(await page.locator('.stat').filter({hasText:'Approved Services'}).locator('strong').textContent(),'27');assert.equal(await page.locator('.stat').filter({has:page.locator('.stat-label').getByText('Available Sessions',{exact:true})}).locator('strong').textContent(),'Unavailable');
+        async function scope(value){
+          await page.locator('.stat').filter({hasText:'Approved Services'}).click();
+          await page.waitForURL('**#services');await page.locator('#content[aria-busy=false]').waitFor();
+          await page.selectOption('#workspace-library',value);
+          await page.locator('#content[aria-busy=false]').waitFor();
+          assert.equal(await page.locator('#workspace-library').inputValue(),value);
+          await page.locator('#nav-toggle').click();await page.locator('nav > a').click();
+          await page.waitForURL('**#dashboard');await page.locator('#content[aria-busy=false]').waitFor();
+        }
+        assert.equal(await page.locator('.library-user-metrics .role-dashboard-metric').count(),6);assert.equal(await page.locator('.library-user-dashboard-details .panel').count(),2);assert.equal(await page.locator('#page-actions').locator('*').count(),0);
+        await scope('2');assert.equal(await page.locator('#scope').textContent(),'Library Two');assert.equal(await page.locator('.stat').filter({hasText:'Approved Services'}).locator('strong').textContent(),'2');await scope('');
         const sidebar=page.locator('#sidebar'),toggle=page.locator('#nav-toggle');await toggle.click();await toggle.click();assert.equal(await sidebar.isVisible(),false);await toggle.click();
         assert.deepEqual(await page.locator('nav > *').evaluateAll((items)=>items.map((item)=>item.tagName==='A'?{menu:item.textContent,links:[]}:{menu:item.querySelector('summary').textContent,links:[...item.querySelectorAll('a')].map((link)=>[link.textContent,link.dataset.page])})),[
           {menu:'Dashboard',links:[]},{menu:'Services',links:[['Browse Services','services'],['My Service Requests','requests']]},
