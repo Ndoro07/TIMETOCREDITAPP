@@ -4,6 +4,7 @@ function configureVolunteerWorkspace() {
   for(const key of Object.keys(pages))delete pages[key];
   Object.assign(pages,{
     dashboard:{title:'Volunteer Dashboard',description:'A clear overview of your services, requests and credits.'},
+    libraries:{title:'My Libraries',description:'View the libraries where you are registered as a Volunteer.'},
     'offer-service':{title:'Offer Service',description:'Offer a service at one of your registered libraries for Librarian review.',form:'offering'},
     services:{title:'Manage My Services',description:'Your offered services across registered memberships. Existing offerings are read-only to preserve Librarian approval.',columns:['service_name','category_name','library_name','time_credit','created_at','status_name'],detail:true},
     requests:{title:'Manage Requests',description:'Review eligible pending requests for your approved services. Decisions do not transfer time credits.',columns:['service_name','requester','request_reason','request_date','status_name','library_name'],detail:true},
@@ -24,8 +25,48 @@ function configureVolunteerWorkspace() {
     ['users','Service Requests',[['Manage Requests','requests']]],
     ['sessions','Sessions',[['Schedule Session','schedule-session'],['Manage My Sessions','sessions']]],
     ['credits','Time-Credits',[['My Credits','credits'],['Transaction History','transactions']]],
+    ['library','My Libraries',[['View','libraries']]],
     ['profile','My Profile',[['View Profile','profile']]],
   ]);
+}
+// Read-only library membership list from the authenticated Volunteer identity.
+// Do not fetch or expose data for libraries outside the signed-in user's memberships.
+async function renderVolunteerLibraries(run) {
+  if(run!==generation)return;
+  const libraries=Array.isArray(identity.libraries)?identity.libraries:[];
+  const container=panel('Registered Libraries');
+  container.classList.add('volunteer-libraries-panel');
+  const heading=container.querySelector('h2');
+  const header=element('div',undefined,'volunteer-libraries-header');
+  heading.replaceWith(header);
+  header.append(heading,element('span',libraries.length+' '+(libraries.length===1?'library':'libraries'),'volunteer-libraries-count'));
+  container.append(element('p','These are the libraries where your Volunteer account is registered. You can offer services only at your registered libraries.','volunteer-libraries-intro'));
+  if(!libraries.length) {
+    container.append(element('p','No registered library memberships are available for this account.','empty'));
+    content.replaceChildren(container);
+    return;
+  }
+  const grid=element('div',undefined,'volunteer-libraries-grid');
+  for(const library of libraries) {
+    const card=element('article',undefined,'volunteer-library-card');
+    const top=element('div',undefined,'volunteer-library-card-top');
+    const emblem=element('span',undefined,'volunteer-library-card-icon');
+    emblem.append(volunteerDashboardIcon('library'));
+    const status=element('span','Registered','volunteer-library-status');
+    top.append(emblem,status);
+    const name=element('h3',display(library.library_name),'volunteer-library-card-name');
+    card.append(top,name);
+    const actions=element('div',undefined,'volunteer-library-card-actions');
+    const services=element('a','My Services','volunteer-library-link');
+    services.href='#services';
+    const credits=element('a','My Credits','volunteer-library-link volunteer-library-link--secondary');
+    credits.href='#credits';
+    actions.append(services,credits);
+    card.append(actions);
+    grid.append(card);
+  }
+  container.append(grid);
+  content.replaceChildren(container);
 }
 // The Volunteer dashboard uses the existing verified counts and balances; no new API calls.
 function volunteerDashboardIcon(name) {
