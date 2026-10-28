@@ -9,7 +9,7 @@ const {createOperatorService}=require('./service');
 const {createSessionCompletionService,canCompleteSession}=require('../sessions/completion-service');
 const {createCreditPreviewService}=require('../sessions/credit-preview');
 const {createSessionAccountingService}=require('../sessions/accounting-service');
-const RESOURCES=new Set(['services','requests','members','volunteers','sessions','locations']);
+const RESOURCES=new Set(['services','requests','members','volunteers','sessions','locations','transactions']);
 function createOperatorRouter(repository=createOperatorRepository(),service=createOperatorService(),sessionSecret,sessionCompletion=createSessionCompletionService(),creditPreview=createCreditPreviewService(),accounting=createSessionAccountingService()) {
   const router=express.Router();
   router.use(requireRole('Operator'));
