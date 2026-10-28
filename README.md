@@ -1,5 +1,9 @@
 # Library Learning Services and Credits System
 
+## Design methods and user guide
+
+The project uses user-centered, iterative, modular, database, process and role-based design. Read [Design Methods Implementation](docs/DESIGN_METHODS_IMPLEMENTATION.md) for the mapping to real modules, the verified Crow's Foot relationships, workflow and test checklist. The responsive [How It Works page](/guide.html) is available at `http://127.0.0.1:3000/guide.html` and from both the homepage and workspace header. The guide does not enable unavailable session or credit features.
+
 INF3 university project with session-based authentication, mandatory library membership, the Phase 3 Admin management module, the Phase 4 Librarian workspace, the Phase 5 Volunteer workspace and the Phase 6 Library User workspace. Includes authorized user/membership management, assigned-library editing, shared-reference CRUD, own-profile/password changes, scoped oversight and CSV reports. No database migrations are run. See [Admin functionality, policies and limitations](docs/ADMIN.md).
 
 ## Windows setup (VS Code / PowerShell)
