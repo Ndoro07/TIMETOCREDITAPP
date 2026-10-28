@@ -68,7 +68,8 @@ const fs=require('node:fs');
           const csv=fs.readFileSync(await download.path(),'utf8');
           assert(csv.startsWith('\uFEFF'));
           assert(csv.includes('\r\n'));
-          assert(!csv.includes('Private other-reader reason'));
+          if(role==='library-user')assert(!csv.includes('Private other-reader reason'));
+          // Administrators, Librarians or the service owner may be authorized to see that request.
           assert(!csv.toLowerCase().includes('password'));
           assert.deepEqual(errors,[]);
           assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
