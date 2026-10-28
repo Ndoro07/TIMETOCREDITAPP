@@ -30,7 +30,7 @@ test('Operators login mapping is preserved and members expose only the local mem
 });
 test('library authority derives from session; invalid IDs, filters, CSRF and other roles fail closed',async(t)=>{
   const f=await setup(t),a=f.client(),admin=f.client(),anon=f.client();await a.login();await admin.login('alex');
-  for(const resource of ['services','requests','members','volunteers','sessions','dashboard','reports','reports.csv','profile']){
+  for(const resource of ['services','requests','members','volunteers','sessions','transactions','dashboard','reports','reports.csv','profile']){
     assert.equal((await a.request('/api/operator/'+resource+'?libraryId=2')).status,403);
     assert.equal((await admin.request('/api/operator/'+resource)).status,403);
     assert.equal((await anon.request('/api/operator/'+resource)).status,401);
