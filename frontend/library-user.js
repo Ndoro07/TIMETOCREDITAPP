@@ -67,7 +67,7 @@ async function openServiceRequest(row){
     const {record}=await api(`services/${row.id}`);
     const form=await buildForm([{name:'request_reason',label:'Request Reason',type:'textarea',max:155}],{},async(data)=>{
       const result=await api('requests','POST',{service_id:record.id,...data});
-      memberLibraryId=String(result.library_id);state.set('requests',{page:1});await saved(result.message,'requests');
+      memberLibraryId=String(result.library_id);state.set('requests',{page:1});await saved(result.message.replace(/\s*\(status\s+\d+\)/gi,''),'requests');
     },()=>dialog.close(),{submitLabel:'Submit',warning:'Your request will be Awaiting Response from Volunteer. Submitting does not deduct time credits. Existing Pending or Approved requests prevent a duplicate.'});
     if(request!==editorRequest || requestedPage!==currentPage())return;
     document.querySelector('#dialog-title').textContent='Request Service';
