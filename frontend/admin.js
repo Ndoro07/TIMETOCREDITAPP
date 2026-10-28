@@ -344,9 +344,14 @@ function table(rows, columns, onView, rowActions) {
   const librarianServices=isLibrarian && currentPage()==='services';
   // Match only the actual Librarian directory table, not tables shown inside review dialogs.
   const librarianDirectory=isLibrarian && !librarianServices && pages[currentPage()]?.columns===columns;
+  const volunteerDirectory=isVolunteer && pages[currentPage()]?.columns===columns;
   if(librarianServices){scroll.classList.add('librarian-services-scroll');scroll.setAttribute('aria-label','Services at your assigned library');}
   if(librarianDirectory){
     scroll.classList.add('librarian-records-scroll');
+    scroll.setAttribute('aria-label',pages[currentPage()].title+' records');
+  }
+  if(volunteerDirectory){
+    scroll.classList.add('volunteer-records-scroll');
     scroll.setAttribute('aria-label',pages[currentPage()].title+' records');
   }
   if(adminDirectory) {
@@ -357,6 +362,7 @@ function table(rows, columns, onView, rowActions) {
   if(adminDirectory)grid.classList.add('admin-members-table');
   if(librarianServices)grid.classList.add('librarian-services-table');
   if(librarianDirectory)grid.classList.add('librarian-records-table');
+  if(volunteerDirectory)grid.classList.add('volunteer-records-table');
   const head = element('thead'); const heading = element('tr');
   for (const column of visibleColumns) { const cell = element('th', label(column)); cell.scope = 'col'; heading.append(cell); }
   if (onView || rowActions) { const cell = element('th', 'Actions'); cell.scope = 'col'; heading.append(cell); }
@@ -378,6 +384,12 @@ function table(rows, columns, onView, rowActions) {
         td.append(element('span',display(row[column]),'librarian-record-membership'));
       } else if(librarianDirectory && ['credit_balance','credit_amount','time_credit'].includes(column)){
         td.append(element('strong',display(row[column]),'librarian-record-credit'));
+      } else if(volunteerDirectory && ['service_name','session_title','requester','library_name'].includes(column)){
+        td.append(element('strong',display(row[column]),'volunteer-record-primary'));
+      } else if(volunteerDirectory && column==='membership_no'){
+        td.append(element('span',display(row[column]),'volunteer-record-membership'));
+      } else if(volunteerDirectory && ['credit_balance','credit_amount','time_credit'].includes(column)){
+        td.append(element('strong',display(row[column]),'volunteer-record-credit'));
       } else if(adminDirectory && column==='member'){
         const member=element('div',undefined,'admin-member-info');
         const text=element('div',undefined,'admin-member-details');
@@ -415,11 +427,17 @@ function table(rows, columns, onView, rowActions) {
       const td = element('td'); td.className='row-actions';
       const actions=adminDirectory?element('div',undefined,'admin-member-actions')
         :librarianServices?element('div',undefined,'librarian-service-actions')
-        :librarianDirectory?element('div',undefined,'librarian-record-actions'):td;
+        :librarianDirectory?element('div',undefined,'librarian-record-actions')
+        :volunteerDirectory?element('div',undefined,'volunteer-record-actions'):td;
       if(librarianDirectory){
         td.classList.add('librarian-record-actions-cell');
         actions.setAttribute('role','group');
         actions.setAttribute('aria-label','Actions for '+display(row.service_name||row.session_title||row.requester||row.volunteer||row.first_name||'selected record'));
+      }
+      if(volunteerDirectory){
+        td.classList.add('volunteer-record-actions-cell');
+        actions.setAttribute('role','group');
+        actions.setAttribute('aria-label','Actions for '+display(row.service_name||row.session_title||row.requester||row.library_name||'selected record'));
       }
       if(librarianServices){
         td.classList.add('librarian-service-actions-cell');
@@ -445,6 +463,10 @@ function table(rows, columns, onView, rowActions) {
           button.setAttribute('aria-label','View details for '+display(row.service_name||row.session_title||row.requester||row.volunteer||row.first_name||'selected record'));
           button.prepend(adminUserActionIcon('view'));
         }
+        if(volunteerDirectory){
+          button.classList.add('volunteer-record-action');
+          button.prepend(adminUserActionIcon('view'));
+        }
         if(librarianServices){
           button.classList.add('librarian-service-action','librarian-service-view');
           button.setAttribute('aria-label','View details for '+display(row.service_name));
@@ -463,7 +485,15 @@ function table(rows, columns, onView, rowActions) {
           else if(caption.includes('meeting') || caption.includes('join'))control.classList.add('librarian-record-action--meeting');
         }
       }
-      if(adminDirectory||librarianServices||librarianDirectory)td.append(actions);
+      if(volunteerDirectory){
+        for(const button of actions.querySelectorAll('button,a')){
+          button.classList.add('volunteer-record-action');
+          const caption=(button.textContent||'').trim().toLowerCase();
+          if(caption==='approve')button.classList.add('volunteer-record-action--approve');
+          if(caption==='reject')button.classList.add('volunteer-record-action--reject');
+        }
+      }
+      if(adminDirectory||librarianServices||librarianDirectory||volunteerDirectory)td.append(actions);
       if(identity?.role==='Admin' && adminPolishedPages.has(currentPage())) {
         td.classList.add('admin-polished-actions');
         for(const view of td.querySelectorAll('button')) {
@@ -727,6 +757,7 @@ async function renderList(page, run) {
   if(isLibraryUser && page==='services')box.classList.add('library-user-services-panel');
   librarianListIntro(box,page,data);
   if(identity?.role==='Admin' && adminDirectoryTitles[page])decorateAdminDirectoryPanel(box,page,data);
+  if(isVolunteer)volunteerListIntro(box,page,data);
   if(identity?.role==='Admin' && ['manage-locations','manage-cities'].includes(page)){
     box.classList.add('admin-locations-panel');
     const heading=box.querySelector('h2');
@@ -968,6 +999,7 @@ async function render() {
   document.body.classList.toggle('librarian-workspace-page', isLibrarian && page !== 'dashboard');
   document.body.classList.toggle('librarian-processing-page', isLibrarian && page === 'process-transactions');
   document.body.classList.toggle('volunteer-dashboard', isVolunteer && page === 'dashboard');
+  document.body.classList.toggle('volunteer-workspace-page', isVolunteer && page !== 'dashboard');
   document.body.classList.toggle('volunteer-libraries-page', isVolunteer && page === 'libraries');
   document.body.classList.toggle('admin-dashboard', !isLibrarian && !isVolunteer && !isLibraryUser && page === 'dashboard');
   document.body.classList.toggle('library-user-dashboard', isLibraryUser && page === 'dashboard');
@@ -1029,6 +1061,7 @@ async function render() {
       if(page==='library' && identity.role==='Admin')content.replaceChildren(renderAdminLibraryDetails(data));
       else if(page==='profile' && identity.role==='Admin')content.replaceChildren(adminProfileOverview(data));
       else if(page==='profile' && isLibrarian)content.replaceChildren(librarianProfileOverview(data));
+      else if(page==='profile' && isVolunteer)content.replaceChildren(renderVolunteerProfileOverview(data));
       else { const box = panel(definition.title); box.append(detailGrid(data)); content.replaceChildren(box); }
     } else await renderList(page, run);
     if (run === generation) pageActions(page);
@@ -1182,6 +1215,12 @@ async function renderFormPage(page,run) {
         ? 'Update your contact details. Your Librarian role and assigned library remain protected.'
         : 'Use your current password to set a secure new password.',
       'librarian-form-intro'));
+  }
+  if(isVolunteer && ['edit-profile','change-password'].includes(page)) {
+    box.classList.add('volunteer-form-panel');
+    box.querySelector('h2').after(element('p',page==='edit-profile'
+      ? 'Keep your personal details up to date. Your library memberships, role and balances remain protected.'
+      : 'For your security, verify your current password before choosing a new one.','volunteer-form-intro'));
   }
   if(identity?.role==='Admin' && adminPolishedPages.has(page)) {
     box.classList.add('admin-form-panel');

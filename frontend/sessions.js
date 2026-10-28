@@ -20,7 +20,10 @@ function appendSessionLinks(container,row) {
 async function renderSessionPlanner(run) {
   const options=await api('session-scheduling');if(run!==generation)return;
   if(!options.available){content.replaceChildren(info(options.reason));return;}
-  const box=panel('Create Group Session');box.append(info(options.reason));content.replaceChildren(box);
+  const box=panel('Create Group Session');
+  box.classList.add('volunteer-form-panel','volunteer-session-panel');
+  box.append(element('p','Plan one online learning session for one or more approved requests at the same registered library.','volunteer-form-intro'));
+  box.append(info(options.reason));content.replaceChildren(box);
   if(!options.services.length||options.timeslots.length<2){
     box.append(element('p','No eligible approved requests or usable Timeslots are available in this scope. Existing session assignments are excluded.','empty'));return;
   }
