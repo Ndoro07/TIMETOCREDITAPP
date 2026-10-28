@@ -3802,3 +3802,390 @@ body.librarian-workspace-page {
     transition: none;
   }
 }
+
+
+/* Librarian workspace finishing pass: match Administrator directories, reports and forms. */
+body.librarian-workspace-page {
+  background: #f4f8fa;
+}
+.librarian-workspace-page .page-heading {
+  margin-bottom: 1.5rem;
+  gap: 1.3rem;
+}
+.librarian-workspace-page .page-heading .scope {
+  color: #087f76;
+  font-weight: 800;
+}
+.librarian-workspace-page .page-heading h1 {
+  color: #153b55;
+  font-size: clamp(1.9rem,2.7vw,2.35rem);
+  letter-spacing: -.032em;
+}
+.librarian-workspace-page .page-heading .muted {
+  color: #637d8d;
+  max-width: 55rem;
+  line-height: 1.55;
+}
+.librarian-workspace-page .librarian-directory-panel {
+  margin: 0 0 2rem;
+  padding: clamp(1.1rem,2vw,1.75rem);
+  background: #fff;
+  border: 1px solid #dce7ec;
+  border-radius: 17px;
+  box-shadow: 0 7px 28px rgba(25,57,76,.055);
+  min-width: 0;
+}
+.librarian-workspace-page .librarian-directory-header {
+  margin-bottom: .4rem;
+}
+.librarian-workspace-page .librarian-directory-header h2 {
+  font-size: 1.17rem;
+  color: #153b55;
+}
+.librarian-workspace-page .librarian-directory-description {
+  margin: 0 0 1.35rem;
+  color: #667f8e;
+  font-size: .85rem;
+}
+.librarian-workspace-page .librarian-directory-panel .filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: .75rem;
+  margin: 0 0 1.45rem;
+  padding: 1.05rem;
+  background: #f5f9fa;
+  border: 1px solid #e3ebef;
+  border-radius: 12px;
+}
+.librarian-workspace-page .librarian-directory-panel .filters .search-field {
+  flex: 2 1 300px;
+  min-width: 0;
+}
+.librarian-workspace-page .librarian-directory-panel .filters > div:not(.search-field) {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.librarian-workspace-page .librarian-directory-panel .filters label {
+  display: block;
+  margin-bottom: .42rem;
+  font-size: .76rem;
+  font-weight: 750;
+  color: #48677a;
+}
+.librarian-workspace-page .librarian-directory-panel .filters input,
+.librarian-workspace-page .librarian-directory-panel .filters select {
+  min-height: 44px;
+  border: 1px solid #cadfe6;
+  background: #fff;
+  color: #183e56;
+  border-radius: 9px;
+  padding: .7rem .85rem;
+}
+.librarian-workspace-page .librarian-directory-panel .filters input:focus-visible,
+.librarian-workspace-page .librarian-directory-panel .filters select:focus-visible {
+  border-color: #0c8c80;
+  outline: 3px solid rgba(10,153,138,.16);
+  outline-offset: 1px;
+}
+.librarian-workspace-page .librarian-directory-panel .filters button {
+  min-height: 44px;
+  border-radius: 9px;
+  font-size: .81rem;
+  font-weight: 760;
+  padding: .7rem 1.05rem;
+}
+.librarian-workspace-page .librarian-directory-panel .filters button:not(.secondary) {
+  background: #173f5c;
+  color: #fff;
+  border-color: #173f5c;
+}
+.librarian-workspace-page .librarian-directory-panel .filters button.secondary {
+  background: #fff;
+  border: 1px solid #cadde5;
+  color: #335b73;
+}
+.librarian-workspace-page .librarian-directory-panel .table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid #dce8ed;
+  border-radius: 13px;
+  background: #fff;
+  scrollbar-width: thin;
+  scrollbar-color: #a5c6d0 #f1f6f8;
+}
+.librarian-workspace-page .librarian-directory-panel table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.librarian-workspace-page .librarian-directory-panel table thead th {
+  color: #3b6075;
+  background: #edf5f7;
+  font-size: .75rem;
+  font-weight: 800;
+  padding: 1rem .85rem;
+  border-bottom: 1px solid #dce9ee;
+  white-space: nowrap;
+}
+.librarian-workspace-page .librarian-directory-panel table tbody td {
+  color: #274960;
+  font-size: .82rem;
+  vertical-align: middle;
+  line-height: 1.5;
+  padding: .95rem .85rem;
+  border-bottom: 1px solid #e8eff2;
+}
+.librarian-workspace-page .librarian-directory-panel table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.librarian-workspace-page .librarian-directory-panel table tbody tr:nth-child(even) {
+  background: #fbfdfd;
+}
+.librarian-workspace-page .librarian-directory-panel table tbody tr:hover {
+  background: #f1f9f7;
+}
+.librarian-workspace-page .librarian-directory-panel .librarian-records-table {
+  min-width: 850px;
+}
+.librarian-workspace-page .librarian-record-primary {
+  display: inline-block;
+  color: #173e58;
+  font-weight: 770;
+  font-size: .84rem;
+  max-width: 20rem;
+  overflow-wrap: anywhere;
+}
+.librarian-workspace-page .librarian-record-membership {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  background: #edf5f9;
+  color: #325f78;
+  border: 1px solid #d8e6ed;
+  border-radius: 7px;
+  padding: .33rem .55rem;
+  font-size: .76rem;
+  font-weight: 720;
+}
+.librarian-workspace-page .librarian-record-credit {
+  display: inline-block;
+  color: #0b7b71;
+  font-size: .92rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.librarian-workspace-page .librarian-record-actions-cell {
+  min-width: 170px;
+  text-align: center;
+}
+.librarian-workspace-page .librarian-record-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  min-width: 148px;
+}
+.librarian-workspace-page .librarian-directory-panel .librarian-record-actions .librarian-record-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  margin: 0;
+  padding: .48rem .66rem;
+  border: 1px solid #d2e5ed;
+  border-radius: 9px;
+  background: #eef6fa;
+  color: #205975;
+  min-height: 37px;
+  font-size: .76rem;
+  line-height: 1.25;
+  font-weight: 750;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: none;
+  transition: background .15s ease,border-color .15s ease,color .15s ease;
+}
+.librarian-workspace-page .librarian-directory-panel .librarian-record-action--complete {
+  border-color: #c8e6db;
+  background: #e9f7f1;
+  color: #08755d;
+}
+.librarian-workspace-page .librarian-directory-panel .librarian-record-action--credit {
+  border-color: #a7dbd1;
+  background: #e3f5f1;
+  color: #077568;
+}
+.librarian-workspace-page .librarian-directory-panel .librarian-record-action--meeting {
+  border-color: #d5e2ee;
+  background: #f0f5fb;
+  color: #285a8c;
+}
+.librarian-workspace-page .librarian-directory-panel .librarian-record-action:hover:not(:disabled) {
+  background: #dcefeb;
+  border-color: #9acfc5;
+  color: #076d63;
+}
+.librarian-workspace-page .librarian-directory-panel .librarian-record-action:focus-visible {
+  outline: 3px solid #72d6c8;
+  outline-offset: 2px;
+}
+.librarian-workspace-page .librarian-record-action .admin-member-action-icon {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+}
+.librarian-workspace-page .librarian-directory-panel .pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-top: 1rem;
+  color: #60798c;
+  font-size: .79rem;
+}
+.librarian-workspace-page .librarian-directory-panel .pagination button {
+  border: 1px solid #d9e7ed;
+  border-radius: 9px;
+  color: #2d526c;
+  background: #f6fafb;
+}
+.librarian-workspace-page .librarian-processing-panel .notice.info {
+  background: #edf7f4;
+  border-left: 3px solid #0b9083;
+  color: #32645f;
+  border-radius: 9px;
+  font-size: .83rem;
+  line-height: 1.6;
+  margin: .2rem 0 1.15rem;
+}
+.librarian-workspace-page .librarian-report-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .6rem;
+  margin-bottom: 1.05rem;
+}
+.librarian-workspace-page .librarian-report-panel-heading h2 {
+  color: #163c56;
+  margin: 0;
+  font-weight: 800;
+}
+.librarian-workspace-page .librarian-report-group-count {
+  background: #e8f6f2;
+  border: 1px solid #cfeae3;
+  color: #0b776c;
+  border-radius: 999px;
+  padding: .37rem .65rem;
+  font-size: .75rem;
+  font-weight: 750;
+}
+.librarian-workspace-page .librarian-report-panel .table-scroll {
+  max-width: 100%;
+  border: 1px solid #e3edf0;
+  border-radius: 10px;
+  overflow-x: auto;
+}
+.librarian-workspace-page .librarian-report-panel th {
+  background: #eef5f7;
+  color: #41677b;
+  font-size: .76rem;
+  padding: .85rem .65rem;
+}
+.librarian-workspace-page .librarian-report-panel td {
+  padding: .85rem .65rem;
+  font-size: .8rem;
+  color: #315066;
+}
+.librarian-workspace-page .librarian-form-panel {
+  background: #fff;
+  padding: clamp(1.2rem,2.5vw,2rem);
+  max-width: 1100px;
+  border: 1px solid #dbe7ed;
+  border-radius: 16px;
+  box-shadow: 0 5px 24px rgba(20,56,78,.05);
+}
+.librarian-workspace-page .librarian-form-panel h2 {
+  margin: 0 0 .45rem;
+  color: #163c54;
+  font-size: 1.18rem;
+  font-weight: 820;
+}
+.librarian-workspace-page .librarian-form-intro {
+  color: #607d8d;
+  font-size: .85rem;
+  line-height: 1.55;
+  margin: 0 0 1.4rem;
+}
+.librarian-workspace-page .librarian-form-panel .form-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 1.1rem;
+}
+.librarian-workspace-page .librarian-form-panel .form-grid label {
+  display: block;
+  font-size: .8rem;
+  color: #39566b;
+  font-weight: 750;
+  margin-bottom: .4rem;
+}
+.librarian-workspace-page .librarian-form-panel .form-grid input,
+.librarian-workspace-page .librarian-form-panel .form-grid select {
+  min-height: 47px;
+  background: #fff;
+  color: #21475c;
+  border: 1px solid #cfdee5;
+  border-radius: 9px;
+}
+.librarian-workspace-page .librarian-form-panel .form-grid input:focus-visible,
+.librarian-workspace-page .librarian-form-panel .form-grid select:focus-visible {
+  outline: 3px solid rgba(13,143,128,.20);
+  outline-offset: 1px;
+  border-color: #0b9083;
+}
+.librarian-workspace-page .librarian-form-panel .form-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .75rem;
+  padding-top: 1.15rem;
+  border-top: 1px solid #e0eaee;
+}
+.librarian-workspace-page .librarian-form-panel .form-actions button {
+  min-height: 44px;
+  border-radius: 9px;
+  font-weight: 750;
+  font-size: .84rem;
+}
+.librarian-workspace-page .librarian-form-panel .form-actions button:last-child {
+  background: #087f76;
+  color: #fff;
+  border-color: #087f76;
+}
+@media(max-width:900px){
+  .librarian-workspace-page .librarian-directory-panel .filters .search-field {
+    flex-basis: 100%;
+  }
+  .librarian-workspace-page .librarian-records-table {
+    min-width: 850px;
+  }
+}
+@media(max-width:700px){
+  .librarian-workspace-page .librarian-form-panel .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .librarian-workspace-page .librarian-directory-panel .filters button {
+    flex: 1 1 90px;
+  }
+  .librarian-workspace-page .librarian-directory-panel {
+    padding: 1rem;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .librarian-workspace-page .librarian-directory-panel .librarian-record-action {
+    transition: none;
+  }
+}
