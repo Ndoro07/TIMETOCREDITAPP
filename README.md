@@ -1,11 +1,21 @@
 # Library Learning Services and Credits System
 
+> **Current development review (28 October 2026):** This repository includes
+> protected attendance and time-credit code, but native SQL Server deployment
+> must still be verified against a disposable copy. Do not change the original
+> database to enable test-only features. See [systemwide code review and UX
+> improvements](docs/SYSTEMWIDE_REVIEW_2026-10-28.md).
+>
+> The latest UX review adds a role-aware Help button, optional status explanations,
+> and CSV export of only the current authorized list page. Existing Librarian
+> report exports and all original authorization/credit rules remain unchanged.
+
 INF3 university project with session-based authentication, mandatory library membership, the Phase 3 Admin management module, the Phase 4 Librarian workspace, the Phase 5 Volunteer workspace and the Phase 6 Library User workspace. Includes authorized user/membership management, assigned-library editing, shared-reference CRUD, own-profile/password changes, scoped oversight and CSV reports. No database migrations are run. See [Admin functionality, policies and limitations](docs/ADMIN.md).
 
 ## Windows setup (VS Code / PowerShell)
 
 1. Install Node.js 24 LTS (Node 22.13 or later supported), Git, and Microsoft ODBC Driver 18 for SQL Server. Use matching 64-bit Node and ODBC installations. The native msnodesqlv8 dependency may require Visual Studio C++ Build Tools if a prebuilt binary is unavailable.
-2. Clone the repository, check out `phase-7-milestone-2` for this review, and open its folder in VS Code.
+2. Clone the repository, check out `phase-8-attendance-and-credit-implementation` for the current development review, and open its folder in VS Code. Verify your local changes are clean before switching or pulling; do not run proposed SQL migrations against the original database.
 3. Run `npm ci`. If you do not already have `.env`, run `Copy-Item .env.example .env`. Preserve any existing settings.
 4. Configure `.env`:
 
@@ -99,6 +109,7 @@ npm run test:browser:sidebar
 npm run test:browser:librarian
 npm run test:browser:volunteer
 npm run test:browser:library-user
+npm run test:browser:workspace-ux
 ```
 
 By default, checks use isolated in-memory repository fixtures, real bcrypt comparisons, real Express routes and real server-side sessions. Native restored-copy tests are skipped unless explicitly opted in as described below; default checks never connect to SQL Server or modify the real database. They cover login for every role, invalid credentials/hashes, inconsistent roles, missing and multiple memberships, cross-library and wrong-role denial, session regeneration, CSRF, rate limiting, logout, membership revocation and record-level authorization helpers. Admin tests additionally cover user/reference CRUD, exact-identity registration, shared-profile policy, safe removal, concurrency, number exhaustion, rollback, SQL adapter guards and credential-session revocation. Librarian tests cover local membership slices/counts, scoped list/detail SQL, service status resolution/concurrent decisions/rollback, read-only boundaries, metadata failure and unlinked-session non-disclosure. Volunteer tests cover multi-library ownership, exact-duplicate offerings, request eligibility/mismatches/concurrency/rollback, separate balances and no settlement side effects, safe session/history limits and profile/password flows. Library User tests cover Approved-only browsing/category filters, exact account isolation, request creation/duplicates/concurrency, membership revocation, private request ownership, Volunteer responses, safe session/attendance/history limits and own-profile/password flows. Phase 1 HTTP tests remain included. Syntax checks include backend, frontend, scripts and tests.
