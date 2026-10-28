@@ -4951,3 +4951,149 @@ body.librarian-processing-page {
     transition: none;
   }
 }
+
+
+/* Volunteer My Libraries: read-only registered memberships, simple navy/teal cards. */
+body.volunteer-libraries-page { background: #f3f7f9; }
+.volunteer-libraries-page .page-heading {
+  margin: 1rem 0 1.5rem;
+  align-items: center;
+}
+.volunteer-libraries-page .page-heading .scope { color: #0a796f; font-weight: 800; }
+.volunteer-libraries-page .page-heading h1 { color: #153b55; font-size: clamp(1.9rem,2.7vw,2.35rem); }
+.volunteer-libraries-page .page-heading .muted { color: #627b8c; }
+.volunteer-libraries-page .volunteer-libraries-panel {
+  background: #fff;
+  border: 1px solid #dce7ec;
+  border-radius: 17px;
+  padding: clamp(1.2rem,2.4vw,1.9rem);
+  box-shadow: 0 7px 28px rgba(25,57,76,.055);
+  margin: 0 0 2rem;
+}
+.volunteer-libraries-page .volunteer-libraries-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .6rem;
+  margin-bottom: .4rem;
+}
+.volunteer-libraries-page .volunteer-libraries-header h2 {
+  margin: 0;
+  color: #153950;
+  font-size: 1.12rem;
+  font-weight: 800;
+}
+.volunteer-libraries-page .volunteer-libraries-count {
+  padding: .44rem .8rem;
+  border: 1px solid #cfede5;
+  border-radius: 999px;
+  background: #e7f5f2;
+  color: #0b766e;
+  font-size: .78rem;
+  font-weight: 770;
+}
+.volunteer-libraries-page .volunteer-libraries-intro {
+  color: #637b8c;
+  font-size: .85rem;
+  line-height: 1.6;
+  margin: 0 0 1.35rem;
+}
+.volunteer-libraries-page .volunteer-libraries-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 1rem;
+}
+.volunteer-libraries-page .volunteer-library-card {
+  display: flex;
+  flex-direction: column;
+  gap: .85rem;
+  border: 1px solid #dfeae9;
+  border-top: 3px solid #12968a;
+  border-radius: 14px;
+  background: #fbfdfd;
+  padding: 1.2rem 1.25rem;
+  min-height: 185px;
+}
+.volunteer-libraries-page .volunteer-library-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8rem;
+}
+.volunteer-libraries-page .volunteer-library-card-icon {
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  background: #e3f4ef;
+  border-radius: 11px;
+  color: #0b8178;
+}
+.volunteer-libraries-page .volunteer-library-card-icon svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.volunteer-libraries-page .volunteer-library-status {
+  border-radius: 999px;
+  background: #e5f5ed;
+  color: #08766b;
+  padding: .33rem .65rem;
+  font-size: .75rem;
+  font-weight: 750;
+}
+.volunteer-libraries-page .volunteer-library-card-name {
+  color: #173a53;
+  font-size: 1.05rem;
+  line-height: 1.4;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.volunteer-libraries-page .volunteer-library-card-actions {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  flex-wrap: wrap;
+  margin-top: auto;
+}
+.volunteer-libraries-page .volunteer-library-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 37px;
+  border: 1px solid #0b867c;
+  border-radius: 8px;
+  background: #0b867c;
+  padding: .55rem .85rem;
+  color: #fff;
+  text-decoration: none;
+  font-size: .79rem;
+  font-weight: 750;
+}
+.volunteer-libraries-page .volunteer-library-link:hover {
+  background: #076c63;
+  border-color: #076c63;
+}
+.volunteer-libraries-page .volunteer-library-link--secondary {
+  color: #24556a;
+  background: #edf6f8;
+  border-color: #d6e6ec;
+}
+.volunteer-libraries-page .volunteer-library-link--secondary:hover {
+  color: #0a766e;
+  background: #e1f2ee;
+  border-color: #acd8d0;
+}
+.volunteer-libraries-page .volunteer-library-link:focus-visible {
+  outline: 3px solid #6bcdbd;
+  outline-offset: 3px;
+}
+@media (max-width: 750px) {
+  .volunteer-libraries-page .volunteer-libraries-grid {
+    grid-template-columns: 1fr;
+  }
+}
