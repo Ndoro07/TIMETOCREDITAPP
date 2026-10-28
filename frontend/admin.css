@@ -6052,3 +6052,88 @@ body.library-user-workspace-page dialog button:not(.secondary):not(.text-button)
 /* Keep the existing photographic Browse Services layout intact. */
 .library-user-workspace-page .library-user-services-panel { background:transparent; border:0; box-shadow:none; padding:0; }
 .library-user-workspace-page .library-user-services-panel > h2 { display:none; }
+
+
+/* Browse Services image clarity and card alignment — high-resolution local sprite. */
+.library-user-services-page .library-user-service-grid {
+  align-items: stretch;
+  grid-auto-flow: row;
+  gap: 1.1rem;
+}
+.library-user-services-page .library-user-service-card {
+  height: 100%;
+  min-width: 0;
+  border-radius: 14px;
+  border-color: #dce7ed;
+  box-shadow: 0 5px 20px rgba(22,57,83,.07);
+}
+.library-user-services-page .library-user-service-photo {
+  min-height: 0;
+  aspect-ratio: 2.35 / 1;
+  flex: 0 0 auto;
+  background-size: 400% 200%;
+  background-color: #d7e7ef;
+}
+.library-user-services-page .library-user-service-body {
+  flex: 1 1 auto;
+  gap: .65rem;
+  padding: 1.05rem 1.1rem 1.15rem;
+}
+.library-user-services-page .library-user-service-title {
+  min-height: 2.55em;
+  line-height: 1.28;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.library-user-services-page .library-user-service-description {
+  min-height: 3.7em;
+  max-height: 3.7em;
+  line-height: 1.5;
+  -webkit-line-clamp: 3;
+}
+.library-user-services-page .library-user-service-category {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+.library-user-services-page .library-user-service-meta {
+  display: grid;
+  grid-template-rows: repeat(3, auto);
+  gap: .4rem;
+  margin-top: .2rem;
+}
+.library-user-services-page .library-user-service-meta-row {
+  min-width: 0;
+  grid-template-columns: 87px minmax(0, 1fr);
+  gap: .5rem;
+}
+.library-user-services-page .library-user-service-actions {
+  margin-top: auto;
+  gap: .65rem;
+}
+.library-user-services-page .library-user-service-actions button {
+  min-height: 43px;
+  border-radius: 9px;
+  font-weight: 750;
+}
+.library-user-services-page .library-user-service-view {
+  color: #0a61b8;
+  border: 1px solid #a9c8e2;
+  background: #fff;
+}
+.library-user-services-page .library-user-service-request {
+  color: #fff;
+  background: #0865c1;
+  border: 1px solid #0865c1;
+}
+.library-user-services-page .library-user-services-panel .pagination {
+  margin-top: 1.25rem;
+}
+@media (max-width: 650px) {
+  .library-user-services-page .library-user-service-photo {
+    aspect-ratio: 2.35 / 1;
+    min-height: 0;
+  }
+  .library-user-services-page .library-user-service-title { min-height: 0; }
+}
