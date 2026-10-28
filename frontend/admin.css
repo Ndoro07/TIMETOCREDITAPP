@@ -3289,3 +3289,157 @@ body.librarian-workspace-page {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Librarian role pages: professional directory, reports and profile finishing styles. */
+.librarian-workspace-page .librarian-directory-header {
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.8rem;
+  margin-bottom:.35rem;
+}
+.librarian-workspace-page .librarian-directory-header h2 {
+  margin:0;color:#163b53;font-size:1.14rem;font-weight:800;
+}
+.librarian-workspace-page .librarian-record-count {
+  display:inline-flex;align-items:center;padding:.42rem .8rem;
+  border:1px solid #ccebe3;border-radius:999px;background:#e8f6f2;
+  color:#08796f;font-size:.77rem;font-weight:780;white-space:nowrap;
+}
+.librarian-workspace-page .librarian-directory-description {
+  margin:0 0 1.3rem;color:#617b8d;font-size:.84rem;line-height:1.55;
+}
+.librarian-workspace-page .librarian-directory-panel .filters .search-field {
+  flex:2 1 290px;
+}
+.librarian-workspace-page .librarian-directory-panel .filters button:not(.secondary) {
+  background:#173f58;color:#fff;border-color:#173f58;
+}
+.librarian-workspace-page .librarian-directory-panel .filters button.secondary {
+  background:#fff;color:#355974;border-color:#d3e2e9;
+}
+.librarian-workspace-page .librarian-directory-panel .table-scroll {
+  border:1px solid #dce9ee;border-radius:12px;
+  box-shadow:0 2px 10px rgba(24,58,78,.03);
+}
+.librarian-workspace-page .librarian-directory-panel th {
+  background:#eef6f8;color:#345b72;font-weight:800;
+  padding:.98rem .9rem;
+}
+.librarian-workspace-page .librarian-directory-panel td {
+  padding:1rem .9rem;border-bottom:1px solid #e9f0f2;
+  font-size:.83rem;
+}
+.librarian-workspace-page .librarian-directory-panel tbody tr:nth-child(even){background:#fcfefe;}
+.librarian-workspace-page .librarian-directory-panel tbody tr:hover{background:#f1faf8;}
+.librarian-workspace-page .librarian-directory-panel .badge {
+  border:1px solid #d4e6f1;background:#edf5fb;color:#285f7c;
+  padding:.32rem .65rem;font-size:.74rem;font-weight:750;
+}
+.librarian-workspace-page .librarian-directory-panel .badge[data-status="approved"],
+.librarian-workspace-page .librarian-directory-panel .badge[data-status="completed"],
+.librarian-workspace-page .librarian-directory-panel .badge[data-status="credits processed"] {
+  background:#e5f5ee;border-color:#c5e7d6;color:#0e7955;
+}
+.librarian-workspace-page .librarian-directory-panel .badge[data-status="pending"],
+.librarian-workspace-page .librarian-directory-panel .badge[data-status="scheduled"]{
+  background:#fff5e2;border-color:#f1e3c1;color:#936a1d;
+}
+.librarian-workspace-page .librarian-directory-panel .badge[data-status="rejected"],
+.librarian-workspace-page .librarian-directory-panel .badge[data-status="cancelled"]{
+  background:#fff0f2;border-color:#f2d8de;color:#a44353;
+}
+.librarian-workspace-page .librarian-directory-panel .row-actions{
+  white-space:normal;min-width:175px;
+}
+.librarian-workspace-page .librarian-directory-panel .row-actions button{
+  margin:.15rem;min-height:36px;padding:.48rem .7rem;
+  border:1px solid #d5e6ed;background:#edf5fa;
+  color:#205978;font-size:.78rem;font-weight:750;
+}
+.librarian-workspace-page .librarian-directory-panel .row-actions button:hover:not(:disabled){
+  background:#e4f5f0;border-color:#9bd4c8;color:#087568;
+}
+.librarian-workspace-page .librarian-report-intro{
+  border:1px solid #d8ede7;border-radius:15px;
+  background:linear-gradient(110deg,#ebf8f4,#f9fbfc);
+  padding:1.4rem 1.6rem;margin:0 0 1rem;
+}
+.librarian-workspace-page .librarian-report-kicker {
+  color:#087d73;font-size:.71rem;font-weight:850;letter-spacing:.1em;margin:0 0 .3rem;
+}
+.librarian-workspace-page .librarian-report-intro h2 {
+  color:#173b54;font-weight:850;letter-spacing:-.02em;font-size:1.28rem;margin:0 0 .35rem;
+}
+.librarian-workspace-page .librarian-report-intro p:last-child {
+  color:#607c8d;font-size:.86rem;margin:0;
+}
+.librarian-workspace-page .librarian-report-filter {
+  background:#fff;border:1px solid #dce8ec;border-radius:12px;
+  padding:1rem 1.15rem;max-width:420px;margin-bottom:1rem;
+}
+.librarian-workspace-page .librarian-report-filter label {
+  color:#416277;font-weight:750;
+}
+.librarian-workspace-page .librarian-report-grid {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.1rem;
+}
+.librarian-workspace-page .librarian-report-panel {
+  margin:0;padding:1.3rem;border:1px solid #dce8ec;
+  background:#fff;border-radius:14px;box-shadow:0 3px 14px rgba(24,60,82,.04);
+}
+.librarian-workspace-page .librarian-report-panel h2 {
+  color:#153c55;font-weight:800;font-size:1rem;
+}
+.librarian-workspace-page .librarian-profile-panel {
+  max-width:1100px;padding:clamp(1.1rem,2.5vw,1.85rem);
+}
+.librarian-workspace-page .librarian-profile-overview{
+  display:flex;align-items:center;gap:1.1rem;
+  border:1px solid #d8ece6;border-radius:14px;
+  background:linear-gradient(110deg,#ecf8f5,#f8fbfc);
+  padding:1.15rem 1.3rem;margin-bottom:1.3rem;
+}
+.librarian-workspace-page .librarian-profile-avatar {
+  flex-shrink:0;display:grid;place-items:center;width:64px;height:64px;
+  background:#d8eee7;border:1px solid #c3e8dd;border-radius:17px;
+  color:#08796e;font-size:1.2rem;font-weight:850;
+}
+.librarian-workspace-page .librarian-profile-overline {
+  color:#0d7d73;font-weight:800;font-size:.72rem;letter-spacing:.11em;margin:0 0 .15rem;
+}
+.librarian-workspace-page .librarian-profile-name{
+  color:#143b55;font-size:clamp(1.15rem,2vw,1.5rem);margin:0;
+}
+.librarian-workspace-page .librarian-profile-username{
+  color:#698393;font-size:.83rem;margin:.25rem 0 0;
+}
+.librarian-workspace-page .librarian-profile-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.95rem;margin:0;
+}
+.librarian-workspace-page .librarian-profile-detail{
+  padding:1rem 1.1rem;background:#f8fbfc;border:1px solid #e3ebee;border-radius:11px;
+}
+.librarian-workspace-page .librarian-profile-detail dt{
+  font-weight:730;font-size:.77rem;color:#647e8e;
+}
+.librarian-workspace-page .librarian-profile-detail dd{
+  margin:.25rem 0 0;font-weight:650;color:#23435a;overflow-wrap:anywhere;white-space:normal;
+}
+.librarian-workspace-page .librarian-profile-note{
+  font-size:.81rem;color:#617d8d;margin:1.2rem 0 0;
+}
+.librarian-workspace-page #page-actions .button{
+  min-height:44px;border-radius:9px;
+  border-color:#0a857c;background:#087e75;color:#fff;
+  font-size:.83rem;font-weight:750;
+}
+.librarian-workspace-page #page-actions .button:hover {
+  background:#06695f;border-color:#06695f;
+}
+@media (max-width:800px){
+  .librarian-workspace-page .librarian-report-grid{grid-template-columns:1fr;}
+}
+@media (max-width:640px){
+  .librarian-workspace-page .librarian-profile-grid{grid-template-columns:1fr;}
+  .librarian-workspace-page .librarian-profile-overview{padding:1rem;gap:.8rem;}
+  .librarian-workspace-page .librarian-profile-avatar{width:52px;height:52px;}
+}
