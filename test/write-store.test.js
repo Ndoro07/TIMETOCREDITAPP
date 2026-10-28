@@ -187,7 +187,7 @@ test('Reviewed Phase 8 references are readable by Admin without adding new write
      item[1].includes('['+column+']=@where0'));
    assert(query,'Expected guarded historical FK check for '+referencedTable);
    assert.equal(query[2].where0,1);
-   assert(!f.log.some(item=>item[0]==='query' && /^\\s*(?:DELETE|UPDATE|INSERT)\\b/.test(item[1])));
+   assert(!f.log.some(item=>item[0]==='query' && /^\s*(?:DELETE|UPDATE|INSERT)\b/.test(item[1])));
  }
 });
 test('Reviewed Phase 8 schema cannot write directly to attendance or settlement tables through Admin store',async()=>{
@@ -200,7 +200,7 @@ test('Reviewed Phase 8 schema cannot write directly to attendance or settlement 
      const f=fakeConnection({stage:'desktop-attendance-v1'});
      await assert.rejects(createSqlWriteStore(f.connect).transaction(operation));
      assert.equal(f.log.at(-1)[0],'rollback');
-     assert(!f.log.some(item=>item[0]==='query'&&/^\\s*(?:DELETE|UPDATE|INSERT)\\b/.test(item[1])));
+     assert(!f.log.some(item=>item[0]==='query'&&/^\s*(?:DELETE|UPDATE|INSERT)\b/.test(item[1])));
    }
  }
 });
