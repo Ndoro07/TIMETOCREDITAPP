@@ -963,6 +963,7 @@ async function render() {
   document.body.classList.toggle('librarian-workspace-page', isLibrarian && page !== 'dashboard');
   document.body.classList.toggle('librarian-processing-page', isLibrarian && page === 'process-transactions');
   document.body.classList.toggle('volunteer-dashboard', isVolunteer && page === 'dashboard');
+  document.body.classList.toggle('volunteer-libraries-page', isVolunteer && page === 'libraries');
   document.body.classList.toggle('admin-dashboard', !isLibrarian && !isVolunteer && !isLibraryUser && page === 'dashboard');
   document.body.classList.toggle('library-user-dashboard', isLibraryUser && page === 'dashboard');
   document.body.classList.toggle('admin-library-page', identity.role==='Admin' && page==='library');
@@ -1012,6 +1013,7 @@ async function render() {
   try {
     if (definition.form) await renderFormPage(page,run);
     else if (page === 'dashboard') await renderDashboard(run);
+    else if (isVolunteer && page === 'libraries') await renderVolunteerLibraries(run);
     else if (isLibrarian && page === 'process-transactions') await renderCreditProcessingWizard(run);
     else if (page === 'reports') await renderReports(run);
     else if (page === 'library' || page === 'profile') {
@@ -1067,8 +1069,8 @@ function pageActions(page) {
   if(isVolunteer){
     if(page==='services')link('Offer Service','offer-service');
     if(page==='profile'){link('Edit profile','edit-profile');link('Change password','change-password');}
-    // Keep the Volunteer welcome banner clean; filtering remains on other pages.
-    if(page!=='dashboard')appendMemberLibraryFilter(page);
+    // The memberships overview always shows all registered libraries.
+    if(!['dashboard','libraries'].includes(page))appendMemberLibraryFilter(page);
     return;
   }
   if(page==='users'){link('Add user','add-user');link('Register existing member','register-member');}
