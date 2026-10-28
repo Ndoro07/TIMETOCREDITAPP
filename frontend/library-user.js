@@ -207,6 +207,59 @@ function libraryUserBrowseBanner(){
   banner.append(mark,copy);
   return banner;
 }
+// Same approved navy/teal Request Details layout, using an authorized service record.
+function libraryUserServiceDetails(record){
+  const main=element('div',undefined,'request-details library-user-service-details');
+  const summary=element('section',undefined,'request-details-summary');
+  const copy=element('div',undefined,'request-details-summary-copy');
+  copy.append(element('p','LEARNING SUPPORT SERVICE','request-details-overline'),
+    element('h3',display(record.service_name),'request-details-service-name'));
+  const status=element('span',display(record.status_name),'request-details-status');
+  status.dataset.status=String(record.status_name||'').trim().toLowerCase();
+  summary.append(copy,status);
+  main.append(summary);
+
+  const picture=element('div',undefined,'library-user-service-detail-photo');
+  picture.dataset.category=libraryUserServicePhoto(record.category_name);
+  picture.setAttribute('role','img');
+  picture.setAttribute('aria-label',display(record.category_name)+' learning illustration');
+  main.append(picture);
+
+  const infoSection=element('section',undefined,'request-details-section');
+  infoSection.append(element('h3','Service Information','request-details-section-heading'));
+  const infoFields=element('dl',undefined,'request-details-grid');
+  for(const [caption,value,isWide] of [
+    ['Description',record.description,true],
+    ['Category',record.category_name,false],
+    ['Time Credits',record.time_credit,false]
+  ]){
+    const field=element('div',undefined,'request-details-item');
+    if(isWide)field.classList.add('request-details-item--wide');
+    field.append(element('dt',caption),element('dd',display(value)));
+    infoFields.append(field);
+  }
+  infoSection.append(infoFields);
+  main.append(infoSection);
+
+  const people=element('section',undefined,'request-details-section');
+  people.append(element('h3','Volunteer & Library','request-details-section-heading'));
+  const items=element('dl',undefined,'request-details-grid');
+  for(const [caption,value,initials] of [
+    ['Volunteer',record.volunteer,'VO'],
+    ['Library',record.library_name,'LB']
+  ]){
+    const item=element('div',undefined,'request-details-person');
+    const icon=element('span',initials,'request-details-person-avatar');
+    icon.setAttribute('aria-hidden','true');
+    const person=element('div',undefined,'request-details-person-copy');
+    person.append(element('dt',caption),element('dd',display(value)));
+    item.append(icon,person);
+    items.append(item);
+  }
+  people.append(items);
+  main.append(people);
+  return main;
+}
 function libraryUserServiceCards(rows){
   const grid=element('div',undefined,'library-user-service-grid');
   for(const record of rows){
@@ -216,9 +269,11 @@ function libraryUserServiceCards(rows){
     photo.setAttribute('role','img');
     photo.setAttribute('aria-label',String(record.category_name||'Library learning')+' illustration');
     const status=element('span',display(record.status_name),'library-user-service-status');
+    status.dataset.status=String(record.status_name||'').trim().toLowerCase();
     photo.append(status);
     const body=element('div',undefined,'library-user-service-body');
-    body.append(element('h3',display(record.service_name),'library-user-service-title'),
+    body.append(element('p','LEARNING SUPPORT SERVICE','library-user-service-overline'),
+      element('h3',display(record.service_name),'library-user-service-title'),
       element('p',display(record.description),'library-user-service-description'));
     const category=element('span',display(record.category_name),'library-user-service-category');
     category.dataset.category=photo.dataset.category;
@@ -239,7 +294,8 @@ function libraryUserServiceCards(rows){
         const {record:details}=await api('services/'+record.id);
         if(currentPage()!=='services')return;
         document.querySelector('#dialog-title').textContent='Service Details';
-        document.querySelector('#record-details').replaceChildren(detailGrid(details));
+        dialog.classList.add('request-details-dialog','library-user-service-dialog');
+        document.querySelector('#record-details').replaceChildren(libraryUserServiceDetails(details));
         dialog.showModal();
       }catch(error){notification.textContent=error.message;notification.className='';}
       finally{view.disabled=false;}
