@@ -163,10 +163,10 @@ function configureWorkspace() {
   buildNavigation([
     ['home','Dashboard',null],
     ['services','Services',[['Manage Services','services']]],
-    ['services','Service Requests',[['View Requests','requests']]],
+    ['reports','Service Requests',[['View Requests','requests']]],
     ['sessions','Sessions',[['Monitor Sessions','sessions']]],
-    ['credits','Transactions',[['Process Transactions','process-transactions'],['View','transactions']]],
-    ['users','Library Members',[['View','members']]],
+    ['credits','Time-Credits',[['Process Transactions','process-transactions'],['View Transactions','transactions']]],
+    ['users','Members',[['Library Users','members'],['Volunteers','volunteers']]],
     ['reports','Reports',[['Library Reports','reports']]],
     ['profile','Profile',[['View Profile','profile']]],
   ]);
@@ -525,6 +525,58 @@ function adminProfileOverview(data) {
   card.append(tip);
   return card;
 }
+// A focused list header for the Librarian's authorized, library-scoped records.
+function librarianListIntro(box,page,data) {
+  const details={
+    services:['Service Directory','Review offered services and pending Librarian decisions.'],
+    requests:['Service Requests','Follow service requests without changing Volunteer decisions.'],
+    sessions:['Online Session Register','Monitor scheduled and completed learning sessions.'],
+    'process-transactions':['Attendance & Credit Review','Select an eligible completed session to review verified attendance and credits.'],
+    members:['Library Users','Registered Library Users at your assigned library.'],
+    volunteers:['Registered Volunteers','Volunteers registered at your assigned library.'],
+    transactions:['Time-Credit History','Read-only Earned and Spent transactions for your library.']
+  };
+  if(!isLibrarian||!Object.hasOwn(details,page))return;
+  box.classList.add('librarian-directory-panel');
+  const header=element('div',undefined,'librarian-directory-header');
+  const heading=box.querySelector('h2');
+  if(!heading)return;
+  heading.textContent=details[page][0];
+  heading.replaceWith(header);
+  const total=element('span',new Intl.NumberFormat().format(data.total)+' '+(data.total===1?'record':'records'),'librarian-record-count');
+  header.append(heading,total);
+  box.append(element('p',details[page][1],'librarian-directory-description'));
+}
+function librarianProfileOverview(data) {
+  const card=panel('Librarian Account');
+  card.classList.add('librarian-profile-panel');
+  const top=element('div',undefined,'librarian-profile-overview');
+  const avatar=element('span',undefined,'librarian-profile-avatar');
+  const first=String(data.first_name||'').trim();
+  const last=String(data.last_name||'').trim();
+  avatar.textContent=[first,last].filter(Boolean).map(name=>name.charAt(0).toLocaleUpperCase()).join('')||'L';
+  avatar.setAttribute('aria-hidden','true');
+  const caption=element('div');
+  caption.append(element('p','LIBRARIAN ACCOUNT','librarian-profile-overline'),
+    element('h3',[first,last].filter(Boolean).join(' ')||display(data.username),'librarian-profile-name'));
+  caption.append(element('p','@'+display(data.username),'librarian-profile-username'));
+  top.append(avatar,caption);
+  card.append(top);
+  const grid=element('dl',undefined,'librarian-profile-grid');
+  const columns=[['Username','username'],['Role','role'],['Email','email'],['Phone','phone'],['Street','street'],['Location','location_name'],['City','city_name']];
+  for(const [title,key] of columns){
+    const item=element('div',undefined,'librarian-profile-detail');
+    item.append(element('dt',title),element('dd',key==='role'?roleCaption(data[key]):display(data[key])));
+    grid.append(item);
+  }
+  const library=element('div',undefined,'librarian-profile-detail');
+  library.append(element('dt','Assigned Library'),element('dd',display(identity.libraries?.[0]?.library_name)));
+  grid.append(library);
+  card.append(grid);
+  const hint=element('p','Edit Profile and Change Password are available above. Your assigned library is protected.','librarian-profile-note');
+  card.append(hint);
+  return card;
+}
 async function renderList(page, run) {
   // Default to completed sessions when visiting the credit-processing workflow.
   const options = state.get(page) || (isLibrarian&&page==='process-transactions'
@@ -543,6 +595,7 @@ async function renderList(page, run) {
   }
   if(isVolunteer && resource==='requests'){const summary=await api('dashboard');if(run!==generation)return;content.append(volunteerStats(summary.counts));}
   const box = panel(pages[page].title);
+  librarianListIntro(box,page,data);
   if(isLibrarian && page==='process-transactions'){
     box.classList.add('librarian-processing-panel');
     box.append(info('Select Review Credits on a completed session. Confirm attendance before transferring credits. Each attendance settlement can be processed only once.'));
@@ -729,6 +782,13 @@ async function renderReports(run) {
   content.replaceChildren();
   const actions = document.querySelector('#page-actions');
   const download = element('a', 'Export CSV', 'button'); download.href = `/api/${isLibrarian ? 'operator' : 'admin'}/reports.csv`; download.download = 'library-reports.csv'; actions.append(download);
+  if(isLibrarian){
+    const intro=element('div',undefined,'librarian-report-intro');
+    intro.append(element('p','LIBRARY ACTIVITY','librarian-report-kicker'),
+      element('h2','Library Performance Reports'),
+      element('p','Service approvals, requests and memberships for your assigned library.'));
+    content.append(intro);
+  }
   if(identity?.role==='Admin'){
     const intro=element('div',undefined,'admin-report-intro');
     intro.append(element('p','LIBRARY PERFORMANCE','admin-report-kicker'),
@@ -736,13 +796,14 @@ async function renderReports(run) {
       element('p','Explore summaries from your assigned library. Each section uses current database records.'));
     content.append(intro);
   }
-  const selectWrapper = element('div',undefined,identity?.role==='Admin'?'admin-report-filter':undefined);
+  const selectWrapper = element('div',undefined,identity?.role==='Admin'?'admin-report-filter':isLibrarian?'librarian-report-filter':undefined);
   const selectLabel = element('label', 'Report section'); selectLabel.htmlFor = 'report-section';
   const select = element('select'); select.id = 'report-section'; select.add(new Option('All sections',''));
   const names = isLibrarian ? {servicesByStatus:'Services by status',pendingApprovals:'Pending approvals',requestsByStatus:'Requests by status',volunteersOffering:'Volunteers offering services',memberships:'Library memberships',sessionsByStatus:'Session reporting'} : { usersByRole: 'Members by role', servicesByStatus: 'Services by status', requestsByStatus: 'Requests by status', creditBalances: 'Membership credit balances', transactionsByType: 'Transaction credits by type', sessionsByStatus: 'Online sessions by status' };
-  const grid = element('div', undefined, identity?.role==='Admin'?'report-grid admin-report-grid':'report-grid');
+  const grid = element('div', undefined, identity?.role==='Admin'?'report-grid admin-report-grid':isLibrarian?'report-grid librarian-report-grid':'report-grid');
   for (const [key, name] of Object.entries(names)) {
     select.add(new Option(name,key)); const box = panel(name); box.dataset.report = key;
+    if(isLibrarian) box.classList.add('librarian-report-panel');
     if(identity?.role==='Admin'){
       box.classList.add('admin-report-panel');
       const rows=report[key];
@@ -817,6 +878,7 @@ async function render() {
       const data = await api(page); if (run !== generation) return;
       if(page==='library' && identity.role==='Admin')content.replaceChildren(renderAdminLibraryDetails(data));
       else if(page==='profile' && identity.role==='Admin')content.replaceChildren(adminProfileOverview(data));
+      else if(page==='profile' && isLibrarian)content.replaceChildren(librarianProfileOverview(data));
       else { const box = panel(definition.title); box.append(detailGrid(data)); content.replaceChildren(box); }
     } else await renderList(page, run);
     if (run === generation) pageActions(page);
