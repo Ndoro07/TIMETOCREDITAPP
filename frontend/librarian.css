@@ -1,0 +1,40 @@
+/* Librarian-only theme. Admin, Volunteer and Library User workspaces retain their styling. */
+body.librarian-workspace {
+  --cream: #f4f8fc;
+  --surface: #ffffff;
+  --navy: #142f4b;
+  --blue: #096d78;
+  --gold: #21d3ba;
+  --line: #dce7ef;
+  --muted: #526d83;
+  background: var(--cream);
+  color: #183b55;
+}
+.librarian-workspace .topbar { background: #fff; border-bottom: 2px solid #19b5ad; box-shadow: 0 2px 14px #102b4612; }
+.librarian-workspace .header-role { background: #eaf7f5; border: 1px solid #d0ebe7; color: #066d70; font-weight: 700; }
+.librarian-workspace .header-role::before { content: '●'; font-size: .65rem; color: #0ba995; margin-right: .5rem; }
+.librarian-workspace #nav-toggle { background: #e1f5f3; color: #075b62; border: 1px solid #b9e1dc; border-radius: 10px; }
+.librarian-workspace #sidebar { background: linear-gradient(170deg,#16334f 0%,#10283f 95%); color: #dcecf4; }
+.librarian-workspace .sidebar-heading { color: #75ded2; font-weight: 800; letter-spacing: .14em; line-height: 1.5; }
+.librarian-workspace #sidebar-library { color: #f5f9ff; font-weight: 600; letter-spacing: 0; }
+.librarian-workspace nav .nav-icon { color: #67d8cc; }
+.librarian-workspace nav summary::after { color: #92e2d8; }
+.librarian-workspace nav summary:hover, .librarian-workspace nav a:hover { background: #23465e; color: #fff; }
+.librarian-workspace nav details.active > summary { background: #24465f; color: #fff; }
+.librarian-workspace nav a[aria-current=page] { background: #195061; color: #fff; box-shadow: inset 3px 0 #40e1c9; font-weight: 700; }
+.librarian-workspace nav a { color: #d9e9f2; }
+.librarian-workspace .scope { color: #0e7880; }
+.librarian-workspace .stat { border: 1px solid #dce7ef; box-shadow: 0 5px 18px #183b5509; }
+.librarian-workspace .stat-link:hover { border-color: #0cae9f; box-shadow: 0 9px 22px #127e7a16; }
+.librarian-workspace .stat-value { color: #133b59; }
+.librarian-workspace .panel { border-color: #dce7ef; box-shadow: 0 6px 20px #122f4709; }
+.librarian-workspace th { background: #e8f2f7; color: #294d65; }
+.librarian-workspace tbody tr:hover { background: #f3fafb; }
+.librarian-workspace .quick-actions a { background: #e3f4f3; color: #075e69; font-weight: 700; }
+.librarian-workspace .quick-actions a:hover { background: #d1ece9; }
+.librarian-workspace button:not(.secondary):not(.text-button):not(.icon-button):not(.danger):hover,
+.librarian-workspace a.button:hover { filter: brightness(.94); }
+@media (max-width:600px) {
+  .librarian-workspace .header-role { display:none; }
+  .librarian-workspace #sidebar { width:min(300px,88vw); }
+}
