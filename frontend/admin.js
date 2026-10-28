@@ -87,7 +87,7 @@ document.addEventListener('click', (event) => {
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !sidebar.hidden) setNavigation(false, true); });
 document.querySelector('#close-dialog').addEventListener('click', () => dialog.close());
 dialog.addEventListener('close', () => {
-  dialog.classList.remove('reference-editor-dialog','librarian-review-dialog','request-details-dialog','library-user-service-dialog');
+  dialog.classList.remove('reference-editor-dialog','librarian-review-dialog','request-details-dialog','library-user-service-dialog','admin-user-dialog');
   if (!dialog.open) document.querySelector('#record-details').replaceChildren();
 });
 dialog.addEventListener('cancel', (event) => { if (dialog.dataset.busy === 'true') event.preventDefault(); });
@@ -335,6 +335,41 @@ function decorateAdminUserAction(button,kind,row) {
   if(kind==='remove')button.title='Remove this membership (confirmation required)';
   return button;
 }
+// Display action errors in a modal the member can see even when scrolled to the bottom.
+function showAdminMemberActionError(row,verb,error) {
+  if(dialog.open)dialog.close();
+  dialog.classList.add('admin-user-dialog');
+  document.querySelector('#dialog-title').textContent=verb+' unavailable';
+  const details=document.querySelector('#record-details');
+  const message=element('p',error?.message||'This action could not be completed. No changes were saved.','form-error');
+  message.setAttribute('role','alert');
+  details.replaceChildren(
+    element('p',verb+' for '+adminMemberName(row)+' could not be completed.','admin-user-dialog-intro'),
+    message
+  );
+  dialog.showModal();
+  document.querySelector('#close-dialog').focus();
+}
+function adminMemberDetails(record) {
+  const wrapper=element('div',undefined,'admin-user-detail');
+  wrapper.append(element('h3',adminMemberName(record),'admin-user-detail-name'));
+  const fields=[
+    ['Username','username'],['Role','role'],['Email address','email'],
+    ['Phone number','phone'],['Street address','street'],
+    ['Library','library'],['Membership number','membership_no']
+  ];
+  const list=element('dl',undefined,'detail-grid admin-user-detail-grid');
+  for(const [caption,key] of fields){
+    const item=element('div');
+    const value=key==='role'?roleCaption(record[key]):
+      key==='membership_no' && record.role==='Operator' && !record[key]?'Staff account':display(record[key]);
+    item.append(element('dt',caption),element('dd',value));
+    list.append(item);
+  }
+  wrapper.append(list);
+  if(record.library_count>1)wrapper.append(info('This profile belongs to multiple libraries. The member manages shared personal details through their own profile.'));
+  return wrapper;
+}
 function table(rows, columns, onView, rowActions) {
   const scroll = element('div', undefined, 'table-scroll');
   scroll.tabIndex = 0; scroll.setAttribute('role', 'region'); scroll.setAttribute('aria-label', 'Data table');
@@ -469,7 +504,7 @@ function table(rows, columns, onView, rowActions) {
         button.setAttribute('aria-label', 'View details for '+display(row.service_name||row.session_title||row.requester||row.volunteer||row.first_name||'selected record'));
         button.addEventListener('click', async () => {
           button.disabled = true;
-          try { await onView(row); } catch (error) { notification.textContent = error.message; }
+          try { await onView(row); } catch (error) { if(adminDirectory)showAdminMemberActionError(row,'View',error); else notification.textContent = error.message; }
           finally { button.disabled = false; }
         });
         if(libraryUserDirectory){
@@ -812,8 +847,14 @@ async function renderList(page, run) {
     document.querySelector('#dialog-title').textContent=isRequestDetails
       ? 'Request Details' : pages[page].title+' · Details';
     const details = document.querySelector('#record-details'); details.replaceChildren();
-    if (page === 'users') details.append(info(detail.record.library_count > 1 ? 'This person belongs to multiple libraries. Global personal details must not be silently changed by one library.' : 'Only this library’s membership can be removed; global account records and history are preserved.'));
-    details.append(isRequestDetails?requestDetails(detail.record):detailGrid(detail.record));
+    if(page==='users' && identity.role==='Admin'){
+      dialog.classList.add('admin-user-dialog');
+      details.append(adminMemberDetails({...detail.record,library:identity.libraries[0].library_name}));
+      document.querySelector('#dialog-title').textContent='Member details';
+    }else{
+      if(page==='users')details.append(info(detail.record.library_count > 1 ? 'This person belongs to multiple libraries. Global personal details must not be silently changed by one library.' : 'Only this library’s membership can be removed; global account records and history are preserved.'));
+      details.append(isRequestDetails?requestDetails(detail.record):detailGrid(detail.record));
+    }
     if(resource==='sessions'){
       appendSessionLinks(details,detail.record);
       if(isLibrarian&&detail.record.can_complete===true)
@@ -1280,6 +1321,10 @@ async function openEditor(resource,row) {
     if(request!==editorRequest || requestedPage!==currentPage())return;
     const itemName=resource==='users'?'User':resource==='cities'?'City':resource==='locations'?'Location':'Category';
     document.querySelector('#dialog-title').textContent=(row?'Edit ':'Add ')+itemName;
+    if(resource==='users' && row && identity?.role==='Admin'){
+      dialog.classList.add('admin-user-dialog');
+      form.prepend(element('p','Editing '+adminMemberName(row)+' at '+identity.libraries[0].library_name+'. Their role, membership and credits are protected.','admin-user-dialog-intro'));
+    }
     const isLocationReference=['locations','cities','categories'].includes(resource);
     dialog.classList.toggle('reference-editor-dialog',isLocationReference);
     const details=document.querySelector('#record-details');
@@ -1297,25 +1342,32 @@ async function openEditor(resource,row) {
       details.replaceChildren(form);
     }
     dialog.showModal();
-  }catch(error){notification.textContent=error.message;notification.className='';}
+  }catch(error){
+    if(resource==='users' && row && identity?.role==='Admin')showAdminMemberActionError(row,'Edit',error);
+    else {notification.textContent=error.message;notification.className='';}
+  }
 }
 function confirmRemoval(resource,row) {
   document.querySelector('#dialog-title').textContent=resource==='users'?'Remove user from library?':'Delete shared record?';
   const details=document.querySelector('#record-details');details.replaceChildren();
+  if(resource==='users' && identity?.role==='Admin'){
+    dialog.classList.add('admin-user-dialog');
+    details.append(element('p','Remove '+adminMemberName(row)+' from '+identity.libraries[0].library_name+'?','admin-user-dialog-intro'));
+  }
   details.append(info(resource==='users'?'Only this library’s membership or Librarian assignment will be removed. Global person records, other registrations, credits and historical records are preserved. Referenced or nonzero-balance memberships cannot be removed.':'This shared reference is used across all libraries. Deletion is permitted only if no records reference it.'));
   const error=element('p',undefined,'form-error');error.setAttribute('role','alert');error.tabIndex=-1;
   const controls=element('div',undefined,'form-actions');const cancel=action('Cancel',()=>dialog.close());
   const confirm=action(resource==='users'?'Remove from library':'Delete',async()=>{
     confirm.disabled=true;cancel.disabled=true;dialog.dataset.busy='true';document.querySelector('#close-dialog').disabled=true;
     try{const result=await api(`${resource}/${row.id}`,'DELETE');await saved(result.message||'Record deleted.');}
-    catch(failure){error.textContent=failure.message;}finally{confirm.disabled=false;cancel.disabled=false;dialog.dataset.busy='false';document.querySelector('#close-dialog').disabled=false;}
+    catch(failure){error.textContent=failure.message;error.focus();}finally{confirm.disabled=false;cancel.disabled=false;dialog.dataset.busy='false';document.querySelector('#close-dialog').disabled=false;}
   },'danger');controls.append(cancel,confirm);details.append(error,controls);dialog.showModal();
 }
 function managementActions(cell,resource,row) {
   const adminUser=identity?.role==='Admin' && resource==='users' && currentPage()==='users';
   const adminReference=identity?.role==='Admin' && resource==='categories' && ['categories','manage-categories'].includes(currentPage());
   if(resource!=='users'||row.library_count===1){
-    const edit=action('Edit',()=>openEditor(resource,row),'text-button');
+    const edit=action('Edit',async()=>{edit.disabled=true;try{await openEditor(resource,row);}finally{edit.disabled=false;}},'text-button');
     if(adminReference){edit.classList.add('admin-action-edit');edit.prepend(adminUserActionIcon('edit'));}
     cell.append(adminUser?decorateAdminUserAction(edit,'edit',row):edit);
   }

@@ -6332,3 +6332,15 @@ body.library-user-workspace-page dialog button:not(.secondary):not(.text-button)
 @media (prefers-reduced-motion:reduce) {
   .library-user-services-page .library-user-service-card { transition: none; transform: none; }
 }
+
+/* Member actions: accessible modals with legible errors and a responsive details grid. */
+#record-dialog.admin-user-dialog { width:min(690px,calc(100vw - 1.5rem)); border:1px solid #d8e8ed; border-radius:16px; box-shadow:0 22px 70px rgba(12,44,66,.22); }
+#record-dialog.admin-user-dialog::backdrop { background:rgba(12,32,50,.57); }
+#record-dialog.admin-user-dialog .dialog-heading h2 { color:#173d55; }
+#record-dialog.admin-user-dialog .admin-user-dialog-intro { color:#38596b; line-height:1.55; margin:.35rem 0 1.2rem; }
+#record-dialog.admin-user-dialog .admin-user-detail-name { margin:0 0 1rem; font-size:1.15rem; color:#143b52; }
+#record-dialog.admin-user-dialog .admin-user-detail-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem 1.2rem; }
+#record-dialog.admin-user-dialog .admin-user-detail-grid > div { min-width:0; padding:.7rem .8rem; background:#f4f8fa; border:1px solid #e0e9ef; border-radius:9px; }
+#record-dialog.admin-user-dialog .form-error:not(:empty) { margin:.85rem 0; padding:.7rem .85rem; background:#fff4f4; border:1px solid #ebc7cb; border-radius:8px; }
+#record-dialog.admin-user-dialog .editor-form { width:100%; }
+@media(max-width:600px){#record-dialog.admin-user-dialog .admin-user-detail-grid{grid-template-columns:1fr;} }
