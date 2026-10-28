@@ -36,6 +36,8 @@ function createOperatorRepository({ query=runQuery, inspect=inspectSchema }={}) 
   }
   async function list(resource,libraryId,options) {
     if (resource === 'sessions') return {...await sessionAvailability(),rows:[],total:null,scope:'library'};
+    // Read-only, library-scoped ledger history; no transaction writes are introduced.
+    if (resource === 'transactions') return shared.list('transactions',libraryId,options);
     if (resource === 'services' || resource === 'locations') return shared.list(resource,libraryId,options,resource==='services');
     const source = {members:MEMBERS,volunteers:VOLUNTEERS,requests:REQUESTS}[resource];
     if (!source) throw new Error('Unknown Librarian resource');
