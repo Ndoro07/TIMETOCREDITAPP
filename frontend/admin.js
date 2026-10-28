@@ -214,7 +214,6 @@ function renderAdminLibraryDetails(data) {
 
   const grid=element('dl',undefined,'admin-library-info-grid');
   const fields=[
-    ['Library ID','library_id'],
     ['Contact Number','contact_no'],
     ['Email Address','email'],
     ['Street Address','street'],
@@ -232,7 +231,7 @@ function renderAdminLibraryDetails(data) {
 // Technical identifiers remain available to application logic, but are not
 // displayed as record details (for any role). Membership numbers are user-facing.
 function isInternalDetailId(key) {
-  return /^(?:id|ttid|luid|vlid|llid|[a-z][a-z0-9_]*_id)$/i.test(key);
+  return /^(?:id|ttid|luid|vlid|llid|[a-z][a-z0-9_]*_ids?)$/i.test(key);
 }
 function detailGrid(record) {
   const list = element('dl', undefined, 'detail-grid');
@@ -338,7 +337,9 @@ function decorateAdminUserAction(button,kind,row) {
 function table(rows, columns, onView, rowActions) {
   const scroll = element('div', undefined, 'table-scroll');
   scroll.tabIndex = 0; scroll.setAttribute('role', 'region'); scroll.setAttribute('aria-label', 'Data table');
-  const adminDirectory=identity?.role==='Admin' && currentPage()==='users' && columns.includes('member');
+  // Identifier columns stay internal even when a future table definition includes them.
+  const visibleColumns=columns.filter(column=>!isInternalDetailId(column));
+  const adminDirectory=identity?.role==='Admin' && currentPage()==='users' && visibleColumns.includes('member');
   const librarianServices=isLibrarian && currentPage()==='services';
   // Match only the actual Librarian directory table, not tables shown inside review dialogs.
   const librarianDirectory=isLibrarian && !librarianServices && pages[currentPage()]?.columns===columns;
@@ -356,13 +357,13 @@ function table(rows, columns, onView, rowActions) {
   if(librarianServices)grid.classList.add('librarian-services-table');
   if(librarianDirectory)grid.classList.add('librarian-records-table');
   const head = element('thead'); const heading = element('tr');
-  for (const column of columns) { const cell = element('th', label(column)); cell.scope = 'col'; heading.append(cell); }
+  for (const column of visibleColumns) { const cell = element('th', label(column)); cell.scope = 'col'; heading.append(cell); }
   if (onView || rowActions) { const cell = element('th', 'Actions'); cell.scope = 'col'; heading.append(cell); }
   head.append(heading); grid.append(head);
   const body = element('tbody');
   for (const row of rows) {
     const tr = element('tr');
-    for (const column of columns) {
+    for (const column of visibleColumns) {
       const td = element('td');
       if(librarianServices && column==='service_name'){
         td.append(element('strong',display(row.service_name),'librarian-service-name'));
@@ -417,7 +418,7 @@ function table(rows, columns, onView, rowActions) {
       if(librarianDirectory){
         td.classList.add('librarian-record-actions-cell');
         actions.setAttribute('role','group');
-        actions.setAttribute('aria-label','Actions for record '+display(row.id));
+        actions.setAttribute('aria-label','Actions for '+display(row.service_name||row.session_title||row.requester||row.volunteer||row.first_name||'selected record'));
       }
       if(librarianServices){
         td.classList.add('librarian-service-actions-cell');
@@ -431,7 +432,7 @@ function table(rows, columns, onView, rowActions) {
       }
       if(onView){
         const button = element('button', 'View', 'text-button');button.type='button';
-        button.setAttribute('aria-label', `View record ${row.id}`);
+        button.setAttribute('aria-label', 'View details for '+display(row.service_name||row.session_title||row.requester||row.volunteer||row.first_name||'selected record'));
         button.addEventListener('click', async () => {
           button.disabled = true;
           try { await onView(row); } catch (error) { notification.textContent = error.message; }
@@ -440,7 +441,7 @@ function table(rows, columns, onView, rowActions) {
         if(adminDirectory)decorateAdminUserAction(button,'view',row);
         if(librarianDirectory){
           button.classList.add('librarian-record-action','librarian-record-action--view');
-          button.setAttribute('aria-label','View details for record '+display(row.id));
+          button.setAttribute('aria-label','View details for '+display(row.service_name||row.session_title||row.requester||row.volunteer||row.first_name||'selected record'));
           button.prepend(adminUserActionIcon('view'));
         }
         if(librarianServices){
@@ -1317,19 +1318,18 @@ async function showCreditPreview(row){
       credits_per_attending_learner:preview.service_credits,
       volunteer_current_balance:preview.current_volunteer_balance,
       maximum_potential_volunteer_earnings:preview.maximum_potential_earned,
-      transaction_types:preview.earned_type_id===1&&preview.spent_type_id===2?'Earned (1) / Spent (2)':'Not configured',
+      transaction_types:preview.earned_type_id===1&&preview.spent_type_id===2?'Earned / Spent':'Not configured',
     }));
     details.append(element('h3','Linked learners — attendance not yet confirmed'));
     const rows=preview.learners.map(learner=>({
       id:learner.participant_id,
       requester:learner.requester,
-      request_id:learner.request_id,
       credits_if_attended:learner.service_credits,
       current_balance:learner.current_learner_balance,
       sufficient_balance:learner.enough_credits?'Yes':'No or unknown',
       attendance:learner.attendance,
     }));
-    details.append(table(rows,['requester','request_id','credits_if_attended','current_balance','sufficient_balance','attendance']));
+    details.append(table(rows,['requester','credits_if_attended','current_balance','sufficient_balance','attendance']));
     for(const warning of preview.warnings)details.append(element('p',warning,'field-hint'));
     details.append(info('Processing is disabled until we record attendance and guarantee each credit transfer can happen only once.'));
     dialog.showModal();
@@ -1355,14 +1355,14 @@ function renderAttendanceAndCredits(view,row) {
   const decisions=[];
   for(const person of view.learners){
     const wrapper=element('div',undefined,'form-group');
-    const caption=element('label',person.requester+' · Request '+person.request_id+' · '+(person.processed?'Credits processed':'Not yet processed'));
+    const caption=element('label',person.requester+' · '+(person.processed?'Credits processed':'Credits not yet processed'));
     wrapper.append(caption);
     if(view.can_confirm_attendance){
       const input=element('select');input.required=true;
       input.add(new Option('Select attendance',''));
       input.add(new Option('Present','present'));
       input.add(new Option('Absent','absent'));
-      input.setAttribute('aria-label','Attendance for '+person.requester+' request '+person.request_id);
+      input.setAttribute('aria-label','Attendance for '+person.requester);
       wrapper.append(input);decisions.push({participant_id:person.participant_id,input});
     }else{
       wrapper.append(element('p','Attendance: '+person.attendance+' · Credits: '+(person.processed?'Processed':'Not processed'),'field-hint'));
