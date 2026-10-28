@@ -3537,3 +3537,268 @@ body.librarian-workspace-page {
   .library-user-dashboard .library-user-metrics .role-dashboard-metric { min-height: 138px; }
   .library-user-dashboard .library-user-dashboard-details .panel { padding: 1.05rem; }
 }
+
+
+/* Librarian Manage Services: dropdown status, two tidy actions, and a secure review dialog. */
+.librarian-services-page .librarian-directory-panel .filters .librarian-service-status-filter {
+  flex: 0 1 250px;
+  min-width: 185px;
+}
+.librarian-services-page .librarian-service-status-filter select {
+  width: 100%;
+  min-height: 45px;
+  padding: .6rem 2.1rem .6rem .85rem;
+  border: 1px solid #cedfe6;
+  border-radius: 9px;
+  background-color: #fff;
+  color: #193b53;
+  font-size: .85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.librarian-services-page .librarian-service-status-filter select:focus-visible {
+  outline: 3px solid rgba(8,127,118,.25);
+  outline-offset: 1px;
+  border-color: #0a8e83;
+}
+.librarian-services-page .librarian-directory-panel .librarian-services-scroll {
+  background: #fff;
+  border: 1px solid #dae7ec;
+  border-radius: 13px;
+  overflow-x: auto;
+  box-shadow: 0 3px 15px rgba(20,53,77,.035);
+}
+.librarian-services-page .librarian-directory-panel .librarian-services-table {
+  width: 100%;
+  min-width: 1030px;
+  border-spacing: 0;
+  border-collapse: separate;
+}
+.librarian-services-page .librarian-directory-panel .librarian-services-table th {
+  background: #eef6f7;
+  font-weight: 800;
+  color: #375c72;
+  font-size: .74rem;
+  padding: 1rem .85rem;
+  border-bottom: 1px solid #dce9ee;
+}
+.librarian-services-page .librarian-directory-panel .librarian-services-table td {
+  padding: .92rem .85rem;
+  vertical-align: middle;
+  color: #2c4b60;
+  line-height: 1.5;
+  border-bottom: 1px solid #e8f0f2;
+}
+.librarian-services-page .librarian-directory-panel .librarian-services-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.librarian-services-page .librarian-directory-panel .librarian-services-table tbody tr:nth-child(even) {
+  background: #fcfefe;
+}
+.librarian-services-page .librarian-directory-panel .librarian-services-table tbody tr:hover {
+  background: #f2faf8;
+}
+.librarian-services-page .librarian-service-name {
+  color: #173e59;
+  font-weight: 790;
+  font-size: .85rem;
+  line-height: 1.4;
+}
+.librarian-services-page .librarian-service-credit {
+  display: inline-flex;
+  align-items: baseline;
+  gap: .2rem;
+  color: #597789;
+  white-space: nowrap;
+  font-size: .76rem;
+}
+.librarian-services-page .librarian-service-credit strong {
+  font-size: 1rem;
+  color: #087f76;
+}
+.librarian-services-page .librarian-directory-panel .badge[data-status="awaiting response"] {
+  background: #fff5e4;
+  color: #946321;
+  border-color: #f0dfbd;
+}
+.librarian-services-page .librarian-services-table th:last-child,
+.librarian-services-page .librarian-services-table .librarian-service-actions-cell {
+  min-width: 172px;
+  width: 172px;
+  text-align: center;
+}
+.librarian-services-page .librarian-service-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: .45rem;
+  white-space: nowrap;
+}
+.librarian-services-page .librarian-directory-panel .librarian-service-actions .librarian-service-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  margin: 0;
+  padding: .58rem .7rem;
+  border: 1px solid #d4e5ed;
+  border-radius: 9px;
+  min-height: 38px;
+  line-height: 1.1;
+  color: #245575;
+  background: #eef5fa;
+  font-weight: 760;
+  font-size: .76rem;
+  box-shadow: none;
+  transition: background .15s ease, border-color .15s ease;
+}
+.librarian-services-page .librarian-directory-panel .librarian-service-actions .librarian-service-review {
+  background: #e8f6f2;
+  color: #09756b;
+  border-color: #bde3d8;
+}
+.librarian-services-page .librarian-directory-panel .librarian-service-actions .librarian-service-view:hover:not(:disabled) {
+  background: #e0eff8;
+  border-color: #b2d3e3;
+}
+.librarian-services-page .librarian-directory-panel .librarian-service-actions .librarian-service-review:hover:not(:disabled) {
+  background: #d7efe7;
+  border-color: #8ccdbd;
+  color: #066c62;
+}
+.librarian-services-page .librarian-service-actions .admin-member-action-icon {
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.librarian-services-page .librarian-service-actions .librarian-service-action:focus-visible {
+  outline: 3px solid #73d5c8;
+  outline-offset: 2px;
+}
+#record-dialog.librarian-review-dialog {
+  width: min(660px,calc(100vw - 2rem));
+  max-height: min(87dvh,850px);
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid #d7e7e9;
+  border-radius: 16px;
+  box-shadow: 0 24px 70px rgba(16,44,60,.24);
+}
+#record-dialog.librarian-review-dialog::backdrop {
+  background: rgba(13,31,46,.55);
+}
+#record-dialog.librarian-review-dialog .dialog-heading {
+  background: linear-gradient(110deg,#eaf6f3,#f8fbfc);
+  border-bottom: 1px solid #deece9;
+  border-top: 4px solid #0b8e81;
+  border-radius: 14px 14px 0 0;
+}
+#record-dialog.librarian-review-dialog #dialog-title {
+  color: #153c53;
+  font-weight: 800;
+}
+#record-dialog.librarian-review-dialog .librarian-review-intro {
+  color: #5e7687;
+  line-height: 1.55;
+  font-size: .89rem;
+  margin: .25rem 0 1rem;
+}
+#record-dialog.librarian-review-dialog .librarian-review-summary {
+  border: 1px solid #dcebe8;
+  background: #f8fcfb;
+  border-radius: 12px;
+  padding: 1.2rem;
+}
+#record-dialog.librarian-review-dialog .librarian-review-service-title {
+  font-weight: 820;
+  color: #183b52;
+  font-size: 1.13rem;
+  margin: 0 0 1rem;
+}
+#record-dialog.librarian-review-dialog .librarian-review-info {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: .8rem 1rem;
+}
+#record-dialog.librarian-review-dialog .librarian-review-field {
+  min-width: 0;
+}
+#record-dialog.librarian-review-dialog .librarian-review-field dt {
+  font-size: .75rem;
+  font-weight: 750;
+  color: #628092;
+  margin: 0 0 .25rem;
+}
+#record-dialog.librarian-review-dialog .librarian-review-field dd {
+  font-size: .88rem;
+  font-weight: 700;
+  margin: 0;
+  color: #23485e;
+  overflow-wrap: anywhere;
+}
+#record-dialog.librarian-review-dialog .librarian-review-hint {
+  margin: 1.15rem 0;
+  padding: .85rem 1rem;
+  border: 1px solid #e5ecea;
+  background: #f6faf9;
+  border-radius: 9px;
+  color: #557282;
+  font-size: .82rem;
+  line-height: 1.55;
+}
+#record-dialog.librarian-review-dialog .librarian-review-controls {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .65rem;
+  border-top: 1px solid #e3ecee;
+  padding-top: 1.2rem;
+}
+#record-dialog.librarian-review-dialog .librarian-review-controls button {
+  min-height: 43px;
+  padding: .65rem .95rem;
+  border-radius: 9px;
+  font-size: .84rem;
+  font-weight: 740;
+}
+#record-dialog.librarian-review-dialog .librarian-review-controls .librarian-review-reject {
+  color: #a74855;
+  background: #fff3f4;
+  border: 1px solid #f0d8df;
+}
+#record-dialog.librarian-review-dialog .librarian-review-controls .librarian-review-approve {
+  color: #fff;
+  background: #087f76;
+  border: 1px solid #087f76;
+}
+#record-dialog.librarian-review-dialog .librarian-review-controls .librarian-review-approve:hover {
+  background: #066a61;
+  border-color: #066a61;
+}
+#record-dialog.librarian-review-dialog .librarian-review-controls button:focus-visible {
+  outline: 3px solid #70d1c3;
+  outline-offset: 2px;
+}
+@media (max-width: 680px) {
+  .librarian-services-page .librarian-directory-panel .filters .librarian-service-status-filter {
+    flex: 1 1 100%;
+  }
+  #record-dialog.librarian-review-dialog .librarian-review-info {
+    grid-template-columns: 1fr;
+  }
+  #record-dialog.librarian-review-dialog .librarian-review-controls button {
+    flex: 1 1 135px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .librarian-services-page .librarian-service-actions .librarian-service-action {
+    transition: none;
+  }
+}
