@@ -87,7 +87,7 @@ document.addEventListener('click', (event) => {
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !sidebar.hidden) setNavigation(false, true); });
 document.querySelector('#close-dialog').addEventListener('click', () => dialog.close());
 dialog.addEventListener('close', () => {
-  dialog.classList.remove('reference-editor-dialog','librarian-review-dialog','request-details-dialog');
+  dialog.classList.remove('reference-editor-dialog','librarian-review-dialog','request-details-dialog','library-user-service-dialog');
   if (!dialog.open) document.querySelector('#record-details').replaceChildren();
 });
 dialog.addEventListener('cancel', (event) => { if (dialog.dataset.busy === 'true') event.preventDefault(); });
