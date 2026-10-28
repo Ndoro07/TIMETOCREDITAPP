@@ -91,10 +91,14 @@ dialog.addEventListener('cancel', (event) => { if (dialog.dataset.busy === 'true
 function buildNavigation(groups) {
   const target = document.querySelector('#navigation'); target.replaceChildren();
   const adminMenu=identity?.role==='Admin';
+  const librarianMenu=identity?.role==='Operator';
+  const compactMenu=adminMenu||librarianMenu;
   sidebar.classList.toggle('admin-menu',adminMenu);
-  if(adminMenu) {
-    // Native details/summary stays keyboard accessible and screen-reader friendly.
-    document.querySelector('.sidebar-heading').firstChild.textContent='ADMINISTRATOR WORKSPACE ';
+  sidebar.classList.toggle('librarian-menu',librarianMenu);
+  if(compactMenu) {
+    // Keep native details/summary and a keyboard-friendly, single-open navigation.
+    document.querySelector('.sidebar-heading').firstChild.textContent=
+      adminMenu?'ADMINISTRATOR WORKSPACE ':'LIBRARIAN WORKSPACE ';
   }
   for (const [icon, group, links] of groups) {
     const glyph = document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -113,10 +117,10 @@ function buildNavigation(groups) {
       for (const [text,page] of links) {
         const submenuLink=linkFor(text,page);
         // 'Manage' is concise on screen; assistive technology gets its full context.
-        if(adminMenu && text==='Manage')submenuLink.setAttribute('aria-label',`Manage ${group}`);
+        if(compactMenu && text==='Manage')submenuLink.setAttribute('aria-label',`Manage ${group}`);
         details.append(submenuLink);
       }
-      if(adminMenu) details.addEventListener('toggle',()=>{
+      if(compactMenu) details.addEventListener('toggle',()=>{
         if(details.open) for(const other of target.querySelectorAll('details')) {
           if(other!==details)other.open=false;
         }
@@ -140,19 +144,31 @@ function configureWorkspace() {
     requests:{title:'View Requests',description:'Read-only service request monitoring. Volunteers manage decisions for their own services.',columns:['requester','service_name','request_reason','request_date','status_name','volunteer'],detail:true},
     members:{title:'Library Members',description:'Read-only Library User memberships at your assigned library. Balances and numbers belong to this library only.',columns:['membership_no','first_name','last_name','username','email','phone','library_name','credit_balance'],detail:true},
     volunteers:{title:'Library Volunteers',description:'Read-only Volunteer registrations and service activity at your library.',columns:['first_name','last_name','username','membership_no','library_name','offered_services'],detail:true},
-    sessions:{title:'Session Reports',description:'Review sessions at your assigned library. When enabled, mark a finished session Completed; attendance and credits remain separate.',columns:['session_title','service_name','volunteer','session_date','start_time','end_time','platform','status_name','linked_requests','note'],detail:true},
-    reports:{title:'Librarian Reports',description:'Library-scoped service decisions, requests and membership summaries.'},
+    sessions:{title:'Monitor Sessions',description:'Monitor sessions at your library. Complete eligible sessions first; attendance confirmation and time-credit processing remain separate.',columns:['session_title','service_name','volunteer','session_date','start_time','end_time','platform','status_name','linked_requests','note'],detail:true},
+    transactions:{title:'View Transactions',description:'Read-only Earned and Spent time-credit transactions for your assigned library.',columns:['transaction_date','service_name','credit_amount','type_name','operator','status_name'],detail:true},
+    reports:{title:'Library Reports',description:'Library-scoped service decisions, requests and membership summaries.'},
     profile:{title:'Librarian Profile',description:'Your account details and assigned library.'},
     'edit-profile':editProfile,'change-password':password,
   });
+  // Process Transactions is an existing completed-session review workflow,
+  // never a direct credit transfer or an unverified ledger write.
+  pages['process-transactions']={
+    ...pages.sessions,
+    title:'Process Transactions',
+    description:'Select a completed session, review attendance, and process credits only after verification.',
+    resource:'sessions'
+  };
   document.querySelector('.header-role').textContent='Librarian';
   sidebar.setAttribute('aria-label','Librarian Navigation');
   buildNavigation([
-    ['home','Dashboard',null],['services','Services',[['Manage Services','services']]],
-    ['services','Service Requests',[['View Requests','requests']]],['sessions','Sessions',[['Session Reports','sessions']]],
-    ['users','Library Members',[['View Members','members']]],['users','Volunteers',[['View Volunteers','volunteers']]],
+    ['home','Dashboard',null],
+    ['services','Services',[['Manage Services','services']]],
+    ['services','Service Requests',[['View Requests','requests']]],
+    ['sessions','Sessions',[['Monitor Sessions','sessions']]],
+    ['credits','Transactions',[['Process Transactions','process-transactions'],['View','transactions']]],
+    ['users','Library Members',[['View','members']]],
     ['reports','Reports',[['Library Reports','reports']]],
-    ['profile','My Profile',[['View Profile','profile'],['Edit Profile','edit-profile'],['Change Password','change-password']]],
+    ['profile','Profile',[['View Profile','profile']]],
   ]);
 }
 
@@ -510,7 +526,9 @@ function adminProfileOverview(data) {
   return card;
 }
 async function renderList(page, run) {
-  const options = state.get(page) || { page: 1 };
+  // Default to completed sessions when visiting the credit-processing workflow.
+  const options = state.get(page) || (isLibrarian&&page==='process-transactions'
+    ? {page:1,status:'Completed'} : {page:1});
   const params = new URLSearchParams(Object.entries(options).filter(([,value]) => value !== ''));
   const resource=pages[page].resource || page;
   const data = await api(`${resource}?${params}`);
@@ -525,6 +543,10 @@ async function renderList(page, run) {
   }
   if(isVolunteer && resource==='requests'){const summary=await api('dashboard');if(run!==generation)return;content.append(volunteerStats(summary.counts));}
   const box = panel(pages[page].title);
+  if(isLibrarian && page==='process-transactions'){
+    box.classList.add('librarian-processing-panel');
+    box.append(info('Select Review Credits on a completed session. Confirm attendance before transferring credits. Each attendance settlement can be processed only once.'));
+  }
   if(identity?.role==='Admin' && adminDirectoryTitles[page])decorateAdminDirectoryPanel(box,page,data);
   if(identity?.role==='Admin' && ['manage-locations','manage-cities'].includes(page)){
     box.classList.add('admin-locations-panel');
@@ -765,7 +787,7 @@ async function render() {
     'categories':'manage-categories',
     'edit-profile':'profile','change-password':'profile'
   };
-  const menuPage=identity.role==='Admin'?(adminAlias[page]||page):page;
+  const menuPage=identity.role==='Admin'?(adminAlias[page]||page):isLibrarian&&['edit-profile','change-password'].includes(page)?'profile':page;
   for (const link of document.querySelectorAll('nav a')) {
     if (link.dataset.page === menuPage) {
       link.setAttribute('aria-current','page');
@@ -776,7 +798,7 @@ async function render() {
   for (const group of document.querySelectorAll('nav details')) {
     const active=Boolean(group.querySelector('[aria-current=page]'));
     group.classList.toggle('active',active);
-    if(identity.role==='Admin' && !active)group.open=false;
+    if((identity.role==='Admin'||isLibrarian) && !active)group.open=false;
   }
   title.textContent = page === 'dashboard' ? `Welcome back, ${identity.first_name}` : copy?.[0]||definition.title;
   document.title = `${definition.title} · Library Learning`;
