@@ -127,6 +127,78 @@ async function renderLibraryUserLibraries(run){
   section.append(grid);
   content.replaceChildren(section);
 }
+
+// Educational images are hosted locally as a single reusable photo sprite.
+// Values and eligibility on each service card still come only from the secure API.
+function libraryUserServicePhoto(category){
+  const normalized=String(category||'').trim().toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,' ');
+  if(normalized.includes('academic'))return 'academic';
+  if(normalized.includes('tutor'))return 'tutoring';
+  if(normalized.includes('program')||normalized.includes('coding'))return 'programming';
+  if(normalized.includes('computer'))return 'computer';
+  if(normalized.includes('study')||normalized.includes('exam'))return 'study';
+  if(normalized.includes('research'))return 'research';
+  if(normalized.includes('digital')||normalized.includes('internet'))return 'digital';
+  if(normalized.includes('career')||normalized.includes('carrer')||normalized.includes('mentorship'))return 'career';
+  return 'default';
+}
+function libraryUserBrowseBanner(){
+  const banner=element('div',undefined,'library-user-services-banner');
+  const mark=element('span',undefined,'library-user-services-banner-icon');
+  mark.append(dashboardMetricIcon('services'));
+  const copy=element('div',undefined,'library-user-services-banner-copy');
+  copy.append(element('h2','Discover Learning Services'),
+    element('p','Explore educational support offered by volunteers in your registered libraries.'));
+  banner.append(mark,copy);
+  return banner;
+}
+function libraryUserServiceCards(rows){
+  const grid=element('div',undefined,'library-user-service-grid');
+  for(const record of rows){
+    const card=element('article',undefined,'library-user-service-card');
+    const photo=element('div',undefined,'library-user-service-photo');
+    photo.dataset.category=libraryUserServicePhoto(record.category_name);
+    photo.setAttribute('role','img');
+    photo.setAttribute('aria-label',String(record.category_name||'Library learning')+' illustration');
+    const status=element('span',display(record.status_name),'library-user-service-status');
+    photo.append(status);
+    const body=element('div',undefined,'library-user-service-body');
+    body.append(element('h3',display(record.service_name),'library-user-service-title'),
+      element('p',display(record.description),'library-user-service-description'));
+    const category=element('span',display(record.category_name),'library-user-service-category');
+    category.dataset.category=photo.dataset.category;
+    body.append(category);
+    const meta=element('dl',undefined,'library-user-service-meta');
+    for(const [caption,value] of [['Volunteer',record.volunteer],['Library',record.library_name],['Time credits',record.time_credit]]){
+      const row=element('div',undefined,'library-user-service-meta-row');
+      row.append(element('dt',caption),element('dd',display(value)));
+      meta.append(row);
+    }
+    body.append(meta);
+    const actions=element('div',undefined,'library-user-service-actions');
+    const view=element('button','View Details','secondary library-user-service-view');
+    view.type='button';
+    view.addEventListener('click',async()=>{
+      view.disabled=true;
+      try{
+        const {record:details}=await api('services/'+record.id);
+        if(currentPage()!=='services')return;
+        document.querySelector('#dialog-title').textContent='Service Details';
+        document.querySelector('#record-details').replaceChildren(detailGrid(details));
+        dialog.showModal();
+      }catch(error){notification.textContent=error.message;notification.className='';}
+      finally{view.disabled=false;}
+    });
+    const request=element('button','Request Service','library-user-service-request');
+    request.type='button';
+    request.addEventListener('click',()=>openServiceRequest(record));
+    actions.append(view,request);
+    body.append(actions);
+    card.append(photo,body);
+    grid.append(card);
+  }
+  return grid;
+}
 function serviceRequestActions(cell,row){cell.append(action('Request Service',()=>openServiceRequest(row),'text-button'));}
 async function openServiceRequest(row){
   const request=++editorRequest,requestedPage=currentPage();
