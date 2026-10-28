@@ -97,14 +97,16 @@ function buildNavigation(groups) {
   const adminMenu=identity?.role==='Admin';
   const librarianMenu=identity?.role==='Operator';
   const volunteerMenu=identity?.role==='Volunteer';
-  const compactMenu=adminMenu||librarianMenu||volunteerMenu;
+  const libraryUserMenu=identity?.role==='Library User';
+  const compactMenu=adminMenu||librarianMenu||volunteerMenu||libraryUserMenu;
   sidebar.classList.toggle('admin-menu',adminMenu);
   sidebar.classList.toggle('librarian-menu',librarianMenu);
   sidebar.classList.toggle('volunteer-menu',volunteerMenu);
+  sidebar.classList.toggle('library-user-menu',libraryUserMenu);
   if(compactMenu) {
     // Native details/summary supports keyboard navigation; only one section opens at a time.
     document.querySelector('.sidebar-heading').firstChild.textContent=
-      adminMenu?'ADMINISTRATOR WORKSPACE ':librarianMenu?'LIBRARIAN WORKSPACE ':'VOLUNTEER WORKSPACE ';
+      adminMenu?'ADMINISTRATOR WORKSPACE ':librarianMenu?'LIBRARIAN WORKSPACE ':volunteerMenu?'VOLUNTEER WORKSPACE ':'LIBRARY USER WORKSPACE ';
   }
   for (const [icon, group, links] of groups) {
     const glyph = document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -178,7 +180,7 @@ function configureWorkspace() {
 function currentPage() { return location.hash.slice(1) || 'dashboard'; }
 async function api(route, method = 'GET', body, operationKey) {
   const url = new URL(`/api/${isLibraryUser ? 'library-user' : isVolunteer ? 'volunteer' : isLibrarian ? 'operator' : 'admin'}/${route}`,location.origin);
-  if((isVolunteer || isLibraryUser) && method==='GET' && memberLibraryId && /^(dashboard|services|requests|credits|sessions|session-scheduling|joined-sessions|transactions)([/?]|$)/.test(route))url.searchParams.set('libraryId',memberLibraryId);
+  if((isVolunteer || isLibraryUser) && method==='GET' && memberLibraryId && !(isLibraryUser && currentPage()==='my-libraries') && /^(dashboard|services|requests|credits|sessions|session-scheduling|joined-sessions|transactions)([/?]|$)/.test(route))url.searchParams.set('libraryId',memberLibraryId);
   const response = await fetch(url, { method, headers: method === 'GET' ? {} : {'Content-Type':'application/json','X-CSRF-Token':csrfToken,...(operationKey?{'Idempotency-Key':operationKey}:{})}, body: body === undefined ? undefined : JSON.stringify(body) });
   if (response.status === 401) { location.assign('/login'); throw new Error('Your session has ended. Please log in.'); }
   const data = await response.json();
@@ -966,6 +968,7 @@ async function render() {
   document.body.classList.toggle('volunteer-libraries-page', isVolunteer && page === 'libraries');
   document.body.classList.toggle('admin-dashboard', !isLibrarian && !isVolunteer && !isLibraryUser && page === 'dashboard');
   document.body.classList.toggle('library-user-dashboard', isLibraryUser && page === 'dashboard');
+  document.body.classList.toggle('library-user-libraries-page', isLibraryUser && page === 'my-libraries');
   document.body.classList.toggle('admin-library-page', identity.role==='Admin' && page==='library');
   document.body.classList.toggle('admin-users-page', identity.role==='Admin' && page==='users');
   document.body.classList.toggle('admin-locations-page', identity.role==='Admin' && ['manage-locations','manage-cities'].includes(page));
@@ -1001,19 +1004,20 @@ async function render() {
   for (const group of document.querySelectorAll('nav details')) {
     const active=Boolean(group.querySelector('[aria-current=page]'));
     group.classList.toggle('active',active);
-    if((identity.role==='Admin'||isLibrarian||isVolunteer) && !active)group.open=false;
+    if((identity.role==='Admin'||isLibrarian||isVolunteer||isLibraryUser) && !active)group.open=false;
   }
   title.textContent = page === 'dashboard' ? `Welcome back, ${identity.first_name}` : copy?.[0]||definition.title;
   document.title = `${definition.title} · Library Learning`;
   document.querySelector('#breadcrumb-page').textContent = definition.title;
   document.querySelector('#page-description').textContent = copy?.[1]||definition.description;
-  document.querySelector('#scope').textContent = definition.global ? 'Global · shared by all libraries' : (isVolunteer || isLibraryUser) ? memberScopeLabel() : identity.libraries[0].library_name;
+  document.querySelector('#scope').textContent = isLibraryUser && page==='my-libraries' ? 'All registered libraries' : definition.global ? 'Global · shared by all libraries' : (isVolunteer || isLibraryUser) ? memberScopeLabel() : identity.libraries[0].library_name;
   document.querySelector('#page-actions').replaceChildren(); notification.textContent = flashMessage; notification.className = flashMessage ? 'success' : ''; flashMessage='';
   content.setAttribute('aria-busy','true'); content.replaceChildren(element('p','Loading records…','loading')); title.focus({ preventScroll: true });
   try {
     if (definition.form) await renderFormPage(page,run);
     else if (page === 'dashboard') await renderDashboard(run);
     else if (isVolunteer && page === 'libraries') await renderVolunteerLibraries(run);
+    else if (isLibraryUser && page === 'my-libraries') await renderLibraryUserLibraries(run);
     else if (isLibrarian && page === 'process-transactions') await renderCreditProcessingWizard(run);
     else if (page === 'reports') await renderReports(run);
     else if (page === 'library' || page === 'profile') {
@@ -1063,7 +1067,7 @@ function pageActions(page) {
     if(page==='requests')target.append(action('Refresh',render));
     if(page==='profile'){link('Edit profile','edit-profile');link('Change password','change-password');}
     // Keep the welcome banner uncluttered; library filtering remains on other Library User pages.
-    if(page!=='dashboard')appendMemberLibraryFilter(page);
+    if(!['dashboard','my-libraries'].includes(page))appendMemberLibraryFilter(page);
     return;
   }
   if(isVolunteer){
