@@ -5301,6 +5301,196 @@ body.library-user-libraries-page { background: #f3f7f9; }
   .library-user-library-detail dd { text-align: left; margin-top: .18rem; }
 }
 
+
+/* Library User Browse Services: existing validated records, rendered as photographic cards. */
+body.library-user-services-page { background: #f3f7f9; }
+.library-user-services-page .page-heading {
+  margin: .9rem 0 1.2rem;
+}
+.library-user-services-page .page-heading .scope { color: #0b7b72; font-weight: 800; }
+.library-user-services-page .page-heading h1 { color: #173b55; }
+.library-user-services-banner {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.35rem clamp(1.1rem,2.5vw,2rem);
+  margin-bottom: 1.15rem;
+  background: linear-gradient(110deg,#dcedfe,#f1f9ff 80%);
+  border: 1px solid #d7e8f2;
+  border-radius: 15px;
+}
+.library-user-services-banner-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 57px;
+  height: 57px;
+  border-radius: 13px;
+  background: #0866bd;
+  box-shadow: 0 8px 20px #1b6aaf30;
+  color: #fff;
+}
+.library-user-services-banner-icon .role-metric-svg {
+  width: 32px; height: 32px;
+  fill: none; stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;stroke-linejoin: round;
+}
+.library-user-services-banner h2 {
+  font-size: clamp(1.2rem,2.4vw,1.75rem);
+  font-weight: 800;
+  margin: 0 0 .35rem;
+  color: #123b61;
+}
+.library-user-services-banner p { font-size: .88rem; margin: 0; color: #4d7087; line-height: 1.55; }
+.library-user-services-panel {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+}
+.library-user-services-panel > h2 { display: none; }
+.library-user-services-panel .filters {
+  display: flex;
+  gap: .8rem;
+  align-items: end;
+  flex-wrap: wrap;
+  padding: 1rem;
+  margin-bottom: 1.1rem;
+  background: #fff;
+  border: 1px solid #e0e9ef;
+  border-radius: 12px;
+}
+.library-user-services-panel .filters > div { min-width: min(190px,100%); }
+.library-user-services-panel .filters .search-field { flex: 1 1 290px; }
+.library-user-services-panel .filters input,
+.library-user-services-panel .filters select { min-height: 43px; }
+.library-user-service-grid {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 1.1rem;
+}
+.library-user-service-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+  border: 1px solid #dde8f0;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 4px 18px #15344c0a;
+}
+.library-user-service-photo,
+.library-user-library-picture {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 178px;
+  background-color: #dce9f3;
+  background-image: url('/service-images/library-learning-photo-sprite.jpg');
+  background-size: 400% 200%;
+  background-repeat: no-repeat;
+  background-position: 0% 0%;
+}
+.library-user-service-photo[data-category=academic], .library-user-library-picture[data-photo=academic] { background-position:0% 0%; }
+.library-user-service-photo[data-category=tutoring], .library-user-library-picture[data-photo=tutoring] { background-position:33.333% 0%; }
+.library-user-service-photo[data-category=computer], .library-user-library-picture[data-photo=computer] { background-position:66.667% 0%; }
+.library-user-service-photo[data-category=programming], .library-user-library-picture[data-photo=programming] { background-position:100% 0%; }
+.library-user-service-photo[data-category=study], .library-user-library-picture[data-photo=study] { background-position:0% 100%; }
+.library-user-service-photo[data-category=research], .library-user-library-picture[data-photo=research] { background-position:33.333% 100%; }
+.library-user-service-photo[data-category=digital], .library-user-library-picture[data-photo=digital] { background-position:66.667% 100%; }
+.library-user-service-photo[data-category=career], .library-user-library-picture[data-photo=career] { background-position:100% 100%; }
+.library-user-service-photo[data-category=default] { background-position:33.333% 100%; }
+.library-user-service-status {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  position: absolute;
+  top: .7rem;
+  left: .7rem;
+  padding: .32rem .65rem;
+  border-radius: 999px;
+  background: #edf8f4;
+  color: #086d5f;
+  font-size: .71rem;
+  font-weight: 800;
+  border: 1px solid #cbeae1;
+  box-shadow: 0 3px 10px #113c431e;
+}
+.library-user-service-status::before { content:'●';color:#11a57c;margin-right:.4rem;font-size:.58rem; }
+.library-user-service-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: .55rem;
+  padding: 1rem;
+}
+.library-user-service-title { color: #123b59; font-size: 1.07rem;line-height: 1.35;font-weight: 800;margin: 0; }
+.library-user-service-description {
+  font-size: .83rem;
+  line-height: 1.55;
+  color: #526e83;
+  min-height: 2.5em;
+  margin: 0;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.library-user-service-category {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: .35rem .68rem;
+  border-radius: 7px;
+  color: #075f92;
+  background: #e4f2ff;
+  font-size: .74rem;
+  font-weight: 750;
+}
+.library-user-service-category[data-category=programming] { color: #6330ac; background:#efe7fc; }
+.library-user-service-category[data-category=computer] { color:#07744b;background:#e2f6e9; }
+.library-user-service-category[data-category=study] { color:#a82073;background:#fee8f5; }
+.library-user-service-category[data-category=research] { color:#9e3232;background:#ffeded; }
+.library-user-service-category[data-category=digital] { color:#08777c;background:#e2f6f7; }
+.library-user-service-category[data-category=career] { color:#805a08;background:#fff2cd; }
+.library-user-service-category[data-category=tutoring] { color:#8d4e08;background:#fff0e0; }
+.library-user-service-meta { display: grid;gap: .45rem;margin: .15rem 0 .4rem; }
+.library-user-service-meta-row {display: grid;grid-template-columns: 88px minmax(0,1fr);gap:.4rem;font-size:.8rem;line-height:1.45;}
+.library-user-service-meta-row dt { color:#6a8090; }
+.library-user-service-meta-row dd { margin:0;color:#28465e;font-weight:700;overflow-wrap:anywhere; }
+.library-user-service-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;margin-top:auto;}
+.library-user-service-actions button {min-width:0;min-height:40px;padding:.58rem .55rem;font-size:.79rem;white-space:normal;}
+.library-user-service-view {background:#fff;color:#0d68bb;border:1px solid #92bde0;}
+.library-user-service-request {background:#0964c1;color:#fff;}
+.library-user-service-card:hover { border-color:#9bc8d6;box-shadow:0 9px 26px #113b5817; }
+.library-user-services-panel .pagination { margin-top:1.2rem; padding:1rem; border:1px solid #e0e9ef; border-radius:11px; background:#fff; }
+
+.library-user-library-picture {
+  min-height: 124px;
+  border-radius: 10px;
+  margin-bottom: .25rem;
+}
+@media(max-width:1100px) {
+  .library-user-service-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media(max-width:650px) {
+  .library-user-service-grid {grid-template-columns:1fr;}
+  .library-user-services-banner {align-items:flex-start; padding:1.1rem;}
+  .library-user-services-banner-icon {width:47px;height:47px;}
+  .library-user-services-panel .filters {display:grid;grid-template-columns: 1fr 1fr;}
+  .library-user-services-panel .filters > div {min-width:0;}
+  .library-user-services-panel .filters .search-field {grid-column:1 / -1;}
+  .library-user-services-panel .filters button {width:100%;}
+  .library-user-service-photo {min-height:160px;}
+}
+@media(max-width:390px) {
+  .library-user-services-panel .filters {grid-template-columns:1fr;}
+  .library-user-services-panel .filters .search-field {grid-column:auto;}
+  .library-user-service-actions {gap:.4rem;}
+}
+@media(prefers-reduced-motion:reduce) {.library-user-service-card {transition:none;}}
+
 /* Library User workspace: shared navy/teal/white system for every secondary page.
    This scope leaves Administrator, Librarian and Volunteer pages unchanged. */
 body.library-user-workspace-page {
@@ -5858,3 +6048,7 @@ body.library-user-workspace-page dialog button:not(.secondary):not(.text-button)
 @media (prefers-reduced-motion: reduce) {
   .library-user-libraries-page .library-user-library-card { transition: none; }
 }
+
+/* Keep the existing photographic Browse Services layout intact. */
+.library-user-workspace-page .library-user-services-panel { background:transparent; border:0; box-shadow:none; padding:0; }
+.library-user-workspace-page .library-user-services-panel > h2 { display:none; }

@@ -34,6 +34,7 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
         assert.deepEqual(await page.locator('nav > *').evaluateAll((items)=>items.map((item)=>item.tagName==='A'?{menu:item.textContent,links:[]}:{menu:item.querySelector('summary').textContent,links:[...item.querySelectorAll('a')].map((link)=>[link.textContent,link.dataset.page])})),[
           {menu:'Dashboard',links:[]},{menu:'Services',links:[['Browse Services','services'],['My Service Requests','requests']]},
           {menu:'Sessions',links:[['My Sessions','my-sessions'],['Available Sessions','sessions'],['My Joined Sessions','joined-sessions']]},
+          {menu:'My Libraries',links:[['View','my-libraries']]},
           {menu:'Time Credits',links:[['My Credits','credits'],['Transaction History','transactions']]},
           {menu:'My Profile',links:[['View Profile','profile'],['Edit Profile','edit-profile'],['Change Password','change-password']]},
         ]);
@@ -51,11 +52,18 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
         async function navigate(group,name,hash){
           await toggle.click();const item=page.locator('nav details').filter({has:page.locator('summary').filter({hasText:new RegExp('^'+group+'$')})});await item.locator('summary').scrollIntoViewIfNeeded();if(await item.getAttribute('open')===null)await item.locator('summary').click();await item.getByRole('link',{name,exact:true}).click();await page.waitForURL('**#'+hash);await page.waitForFunction((p)=>document.querySelector('nav a[aria-current=page]')?.dataset.page===p,hash);await page.locator('#content[aria-busy=false]').waitFor();assert.equal(await sidebar.isVisible(),false);assert.equal(await item.getAttribute('class'),'active');assert.equal(await item.locator('a[aria-current=page]').getAttribute('data-page'),hash);
         }
-        await navigate('Services','Browse Services','services');for(const caption of ['Service Name','Description','Service Category','Volunteer','Library Name','Time Credits','Service Status'])await page.getByRole('columnheader',{name:caption,exact:true}).waitFor();assert.equal(await page.locator('#status').count(),0);await page.getByText('27 records · page 1 of 2',{exact:true}).waitFor();
+        await navigate('Services','Browse Services','services');
+        assert.equal(await page.locator('.library-user-service-card').count(),20);
+        assert.equal(await page.locator('.library-user-service-photo').count(),20);
+        assert.equal(await page.locator('.library-user-service-card button.library-user-service-request').count(),20);
+        assert.equal(await page.locator('.library-user-service-card button.library-user-service-view').count(),20);
+        assert.equal(await page.locator('#content table').count(),0);
+        assert.equal(await page.locator('#status').count(),0);
+        await page.getByText('27 records · page 1 of 2',{exact:true}).waitFor();
         assert(!(await page.locator('#content').innerText()).includes('Rejected proposal'));assert(!(await page.locator('#content').innerText()).includes('Private Volunteer note'));
         await page.getByRole('button',{name:'Next',exact:true}).click();await page.getByText('27 records · page 2 of 2',{exact:true}).waitFor();
-        await page.selectOption('#filter-categoryId','2');await page.getByRole('button',{name:'Search',exact:true}).click();await page.getByText('2 records · page 1 of 1',{exact:true}).waitFor();await scope('2');await page.getByText('1 record · page 1 of 1',{exact:true}).waitFor();await page.locator('tbody').getByText('Library Two Computing',{exact:true}).waitFor();await scope('');
-        await page.fill('#search','Digital');await page.getByRole('button',{name:'Search',exact:true}).click();await page.getByText('1 record · page 1 of 1',{exact:true}).waitFor();await page.getByRole('button',{name:'View record 9',exact:true}).click();await page.locator('#record-dialog[open]').getByText('Learn safe digital skills',{exact:true}).waitFor();assert(!(await page.locator('#record-dialog').innerText()).includes('Internal service note'));await page.getByRole('button',{name:'Close',exact:true}).click();
+        await page.selectOption('#filter-categoryId','2');await page.getByRole('button',{name:'Search',exact:true}).click();await page.getByText('2 records · page 1 of 1',{exact:true}).waitFor();await scope('2');await page.getByText('1 record · page 1 of 1',{exact:true}).waitFor();await page.locator('.library-user-service-card').getByText('Library Two Computing',{exact:true}).waitFor();await scope('');
+        await page.fill('#search','Digital');await page.getByRole('button',{name:'Search',exact:true}).click();await page.getByText('1 record · page 1 of 1',{exact:true}).waitFor();await page.getByRole('button',{name:'View Details',exact:true}).click();await page.locator('#record-dialog[open]').getByText('Learn safe digital skills',{exact:true}).waitFor();assert(!(await page.locator('#record-dialog').innerText()).includes('Internal service note'));await page.getByRole('button',{name:'Close',exact:true}).click();
         await page.getByRole('button',{name:'Request Service',exact:true}).click();await page.locator('#record-dialog[open]').getByText('Library One',{exact:true}).waitFor();await page.locator('#record-dialog').getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(data.store.state.Service_requests.length,requestCount);
         await page.getByRole('button',{name:'Request Service',exact:true}).click();await page.locator('#record-dialog').getByRole('button',{name:'Submit',exact:true}).click();assert.equal(await page.locator('#edit-request_reason').evaluate((node)=>node.validity.valid),false);assert.equal(data.store.state.Service_requests.length,requestCount);
         const reason='Browser digital learning request';await page.fill('#edit-request_reason',reason);
@@ -72,6 +80,13 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
         assert.deepEqual(data.store.state.Libraryusers_libraries,originalCredits);assert.deepEqual(data.store.state.Volunteers_libraries,originalVolunteerCredits);assert.deepEqual(data.store.state.Transactions,originalTransactions);
         await navigate('Sessions','Available Sessions','sessions');await page.getByText(SESSION_REASON,{exact:true}).waitFor();assert.equal(await page.locator('#content button,#content table').count(),0);
         await navigate('Sessions','My Joined Sessions','joined-sessions');await page.getByText(JOINED_REASON,{exact:true}).waitFor();assert.equal(await page.locator('#content button,#content table').count(),0);assert(!(await page.locator('#content').innerText()).includes('Private unlinked session'));
+        await navigate('My Libraries','View','my-libraries');
+        assert.equal(await page.locator('.library-user-library-card').count(),2);
+        await page.locator('.library-user-library-card').getByText('MEM001',{exact:true}).waitFor();
+        await page.locator('.library-user-library-card').getByText('MEM002',{exact:true}).waitFor();
+        assert.equal(await page.locator('.library-user-library-picture').count(),2);
+        assert.equal(await page.locator('#workspace-library').count(),0);
+        assert(!(await page.locator('#content').innerText()).includes('Library Three'));
         await navigate('Time Credits','My Credits','credits');await page.getByText('2 records · page 1 of 1',{exact:true}).waitFor();await page.locator('tbody tr').filter({has:page.getByText('MEM001',{exact:true})}).getByText('0',{exact:true}).waitFor();await page.locator('tbody tr').filter({has:page.getByText('MEM002',{exact:true})}).getByText('8',{exact:true}).waitFor();
         await scope('2');await page.getByText('1 record · page 1 of 1',{exact:true}).waitFor();assert(!(await page.locator('#content').innerText()).includes('MEM001'));await page.getByRole('button',{name:'View record 2',exact:true}).click();await page.locator('#record-dialog[open]').getByText('MEM002',{exact:true}).waitFor();await page.getByRole('button',{name:'Close',exact:true}).click();await scope('');
         data.store.state.Libraryusers_libraries.find((m)=>m.llid===2).credit_balance=null;await navigate('Time Credits','My Credits','credits');await page.locator('tbody tr').filter({has:page.getByText('MEM002',{exact:true})}).getByText('—',{exact:true}).waitFor();data.store.state.Libraryusers_libraries.find((m)=>m.llid===2).credit_balance=8;await navigate('Time Credits','My Credits','credits');
