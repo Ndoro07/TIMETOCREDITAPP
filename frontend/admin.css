@@ -3143,3 +3143,149 @@ body.librarian-processing-page {
 @media (max-width:640px) {
   #sidebar.librarian-menu {width: min(308px,90vw);}
 }
+
+
+/* Consistent Librarian secondary pages: clean scoped cards, filters and activity tables. */
+body.librarian-workspace-page {
+  background: #f3f7f9;
+}
+.librarian-workspace-page .breadcrumb {
+  color: #647e90;
+}
+.librarian-workspace-page .page-heading {
+  align-items: center;
+  gap: 1rem;
+  margin: .75rem 0 1.55rem;
+}
+.librarian-workspace-page .page-heading .scope {
+  color: #087c73;
+  font-weight: 800;
+}
+.librarian-workspace-page .page-heading h1 {
+  color: #173a52;
+  font-size: clamp(1.85rem, 2.8vw, 2.35rem);
+  letter-spacing: -.032em;
+}
+.librarian-workspace-page .page-heading .muted {
+  color: #657e8c;
+  font-size: .91rem;
+  line-height: 1.6;
+}
+.librarian-workspace-page .panel {
+  max-width: none;
+  padding: clamp(1.15rem,2.3vw,1.8rem);
+  border: 1px solid #dce8ec;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 5px 25px rgba(24,60,82,.05);
+}
+.librarian-workspace-page .panel > h2 {
+  color: #183a53;
+  font-size: 1.1rem;
+  font-weight: 790;
+  margin-bottom: 1rem;
+}
+.librarian-workspace-page .panel .filters {
+  align-items: flex-end;
+  gap: .75rem;
+  border: 1px solid #e1ebee;
+  background: #f6fafb;
+  padding: 1rem;
+  border-radius: 11px;
+  margin-bottom: 1.3rem;
+}
+.librarian-workspace-page .panel .filters label {
+  color: #486579;
+  font-size: .78rem;
+  font-weight: 730;
+}
+.librarian-workspace-page .panel .filters input,
+.librarian-workspace-page .panel .filters select {
+  min-height: 44px;
+  background: #fff;
+  border: 1px solid #cedfe6;
+  border-radius: 9px;
+  color: #193a54;
+}
+.librarian-workspace-page .panel .filters input:focus-visible,
+.librarian-workspace-page .panel .filters select:focus-visible {
+  outline: 2px solid #a3e3d6;
+  outline-offset: 1px;
+}
+.librarian-workspace-page .panel .filters button {
+  min-height: 44px;
+  border-radius: 9px;
+  padding: .65rem 1.1rem;
+  font-size: .81rem;
+  font-weight: 750;
+}
+.librarian-workspace-page .panel .table-scroll {
+  border: 1px solid #e0ebef;
+  border-radius: 11px;
+  background: #fff;
+  overflow-x: auto;
+}
+.librarian-workspace-page .panel table {
+  font-size: .84rem;
+}
+.librarian-workspace-page .panel th {
+  background: #edf6f7;
+  color: #416579;
+  padding: .88rem .75rem;
+  font-size: .74rem;
+  font-weight: 800;
+}
+.librarian-workspace-page .panel td {
+  padding: .88rem .75rem;
+  color: #2b495f;
+  line-height: 1.5;
+}
+.librarian-workspace-page .panel tbody tr:hover {
+  background: #f4faf9;
+}
+.librarian-workspace-page .panel .row-actions button {
+  border: 1px solid #d7e7ed;
+  background: #edf6f9;
+  color: #225c75;
+  padding: .49rem .7rem;
+  border-radius: 8px;
+  min-height: 36px;
+  font-weight: 740;
+  font-size: .78rem;
+}
+.librarian-workspace-page .panel .row-actions button:hover:not(:disabled) {
+  border-color: #9bcfc7;
+  background: #e4f5f1;
+  color: #096e66;
+}
+.librarian-workspace-page .panel .pagination {
+  padding-top: 1.1rem;
+  color: #667e8e;
+}
+.librarian-workspace-page .panel .pagination button {
+  border-radius: 8px;
+}
+.librarian-workspace-page .panel .empty {
+  background: #f7fafb;
+  border: 1px dashed #dbe8ed;
+  border-radius: 10px;
+}
+.librarian-workspace-page .detail-grid {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: .9rem;
+}
+.librarian-workspace-page .detail-grid > div {
+  background: #f8fbfc;
+  border: 1px solid #e5edef;
+  border-radius: 10px;
+  padding: .95rem;
+}
+@media (max-width: 740px) {
+  .librarian-workspace-page .page-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .librarian-workspace-page .detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
