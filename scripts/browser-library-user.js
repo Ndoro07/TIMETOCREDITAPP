@@ -63,8 +63,24 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
         const photo=await page.request.get(base+'/service-images/library-learning-photo-sprite.jpg');
         assert.equal(photo.status(),200);
         assert.match(photo.headers()['content-type']||'',/image\/jpeg/);
-        assert((await photo.body()).length>4000);
+        assert((await photo.body()).length>100000,'Library User category pictures must not be tiny pixelated assets');
+        const imageDimensions=await page.evaluate(async()=>{
+          const img=new Image();img.src='/service-images/library-learning-photo-sprite.jpg';
+          await img.decode();return [img.naturalWidth,img.naturalHeight];
+        });
+        assert.deepEqual(imageDimensions,[2560,600],'The full-resolution local library-learning sprite must load');
         assert.match(await page.locator('.library-user-service-photo').first().evaluate((el)=>getComputedStyle(el).backgroundImage),/library-learning-photo-sprite\.jpg/);
+        const imageHeights=await page.locator('.library-user-service-photo').evaluateAll((photos)=>photos.slice(0,3).map(photo=>Math.round(photo.getBoundingClientRect().height)));
+        assert(imageHeights.every(height=>height>=115),'Service card photos should stay visible at every viewport');
+        if(viewport.width>=1100){
+          const rows=await page.locator('.library-user-service-card').evaluateAll(cards=>cards.slice(0,3).map(card=>{
+            const rect=card.getBoundingClientRect();
+            const actions=card.querySelector('.library-user-service-actions').getBoundingClientRect();
+            return {bottom:Math.round(rect.bottom),buttons:Math.round(actions.bottom)};
+          }));
+          assert.equal(new Set(rows.map(row=>row.bottom)).size,1,'Cards in the same row should align');
+          assert.equal(new Set(rows.map(row=>row.buttons)).size,1,'Card action buttons should align');
+        }
         assert.equal(await page.locator('.library-user-service-card button.library-user-service-request').count(),20);
         assert.equal(await page.locator('.library-user-service-card button.library-user-service-view').count(),20);
         assert.equal(await page.locator('#content table').count(),0);
