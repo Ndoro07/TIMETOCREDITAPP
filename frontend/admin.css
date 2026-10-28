@@ -5380,8 +5380,7 @@ body.library-user-services-page { background: #f3f7f9; }
   background: #fff;
   box-shadow: 0 4px 18px #15344c0a;
 }
-.library-user-service-photo,
-.library-user-library-picture {
+.library-user-service-photo {
   position: relative;
   display: block;
   width: 100%;
@@ -5392,14 +5391,14 @@ body.library-user-services-page { background: #f3f7f9; }
   background-repeat: no-repeat;
   background-position: 0% 0%;
 }
-.library-user-service-photo[data-category=academic], .library-user-library-picture[data-photo=academic] { background-position:0% 0%; }
-.library-user-service-photo[data-category=tutoring], .library-user-library-picture[data-photo=tutoring] { background-position:33.333% 0%; }
-.library-user-service-photo[data-category=computer], .library-user-library-picture[data-photo=computer] { background-position:66.667% 0%; }
-.library-user-service-photo[data-category=programming], .library-user-library-picture[data-photo=programming] { background-position:100% 0%; }
-.library-user-service-photo[data-category=study], .library-user-library-picture[data-photo=study] { background-position:0% 100%; }
-.library-user-service-photo[data-category=research], .library-user-library-picture[data-photo=research] { background-position:33.333% 100%; }
-.library-user-service-photo[data-category=digital], .library-user-library-picture[data-photo=digital] { background-position:66.667% 100%; }
-.library-user-service-photo[data-category=career], .library-user-library-picture[data-photo=career] { background-position:100% 100%; }
+.library-user-service-photo[data-category=academic] { background-position:0% 0%; }
+.library-user-service-photo[data-category=tutoring] { background-position:33.333% 0%; }
+.library-user-service-photo[data-category=computer] { background-position:66.667% 0%; }
+.library-user-service-photo[data-category=programming] { background-position:100% 0%; }
+.library-user-service-photo[data-category=study] { background-position:0% 100%; }
+.library-user-service-photo[data-category=research] { background-position:33.333% 100%; }
+.library-user-service-photo[data-category=digital] { background-position:66.667% 100%; }
+.library-user-service-photo[data-category=career] { background-position:100% 100%; }
 .library-user-service-photo[data-category=default] { background-position:33.333% 100%; }
 .library-user-service-status {
   display: inline-flex;
@@ -5466,11 +5465,6 @@ body.library-user-services-page { background: #f3f7f9; }
 .library-user-service-card:hover { border-color:#9bc8d6;box-shadow:0 9px 26px #113b5817; }
 .library-user-services-panel .pagination { margin-top:1.2rem; padding:1rem; border:1px solid #e0e9ef; border-radius:11px; background:#fff; }
 
-.library-user-library-picture {
-  min-height: 124px;
-  border-radius: 10px;
-  margin-bottom: .25rem;
-}
 @media(max-width:1100px) {
   .library-user-service-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
 }
