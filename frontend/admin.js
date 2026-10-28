@@ -105,7 +105,9 @@ function configureWorkspace() {
   isLibraryUser = identity.role === 'Library User';
   if (isLibraryUser) {configureLibraryUserWorkspace();return;}
   if (isVolunteer) {configureVolunteerWorkspace(); return;}
-  if (!isLibrarian) {document.querySelector('.header-role').textContent='Administration';sidebar.setAttribute('aria-label','Admin navigation');buildNavigation(adminNavigation);return;}
+  if (!isLibrarian) {document.querySelector('.header-role').textContent='Administration';document.querySelector('.sidebar-heading').firstChild.textContent='ADMINISTRATOR WORKSPACE ';sidebar.setAttribute('aria-label','Admin navigation');buildNavigation(adminNavigation);return;}
+  document.body.classList.add('librarian-workspace');
+  document.querySelector('.sidebar-heading').firstChild.textContent='LIBRARIAN WORKSPACE ';
   const editProfile=pages['edit-profile'],password=pages['change-password'];
   for (const key of Object.keys(pages)) delete pages[key];
   Object.assign(pages,{
@@ -114,7 +116,9 @@ function configureWorkspace() {
     requests:{title:'View Requests',description:'Read-only service request monitoring. Volunteers manage decisions for their own services.',columns:['requester','service_name','request_reason','request_date','status_name','volunteer'],detail:true},
     members:{title:'Library Members',description:'Read-only Library User memberships at your assigned library. Balances and numbers belong to this library only.',columns:['membership_no','first_name','last_name','username','email','phone','library_name','credit_balance'],detail:true},
     volunteers:{title:'Library Volunteers',description:'Read-only Volunteer registrations and service activity at your library.',columns:['first_name','last_name','username','membership_no','library_name','offered_services'],detail:true},
-    sessions:{title:'Session Reports',description:'Read-only sessions at your assigned library. Recorded notes and statuses do not certify attendance or outcomes.',columns:['session_title','service_name','volunteer','session_date','start_time','end_time','platform','status_name','linked_requests','note'],detail:true},
+    sessions:{title:'Monitor Sessions',description:'Monitor verified online sessions at your assigned library. Session statuses do not certify attendance or outcomes.',columns:['session_title','service_name','volunteer','session_date','start_time','end_time','platform','status_name','linked_requests','note'],detail:true},
+    'process-transactions':{title:'Process Transactions',description:'Transaction processing is not yet enabled. Existing records remain available for review.'},
+    transactions:{title:'View Transactions',description:'Read-only time-credit transaction history for your assigned library.',columns:['transaction_date','service_name','credit_amount','type_name','operator','status_name'],detail:true},
     reports:{title:'Librarian Reports',description:'Library-scoped service decisions, requests and membership summaries.'},
     profile:{title:'Librarian Profile',description:'Your account details and assigned library.'},
     'edit-profile':editProfile,'change-password':password,
@@ -123,10 +127,10 @@ function configureWorkspace() {
   sidebar.setAttribute('aria-label','Librarian Navigation');
   buildNavigation([
     ['home','Dashboard',null],['services','Services',[['Manage Services','services']]],
-    ['services','Service Requests',[['View Requests','requests']]],['sessions','Sessions',[['Session Reports','sessions']]],
-    ['users','Library Members',[['View Members','members']]],['users','Volunteers',[['View Volunteers','volunteers']]],
+    ['services','Service Requests',[['View Requests','requests']]],['sessions','Sessions',[['Monitor Sessions','sessions']]],
+    ['credits','Transactions',[['Process Transactions','process-transactions'],['View','transactions']]],
     ['reports','Reports',[['Library Reports','reports']]],
-    ['profile','My Profile',[['View Profile','profile'],['Edit Profile','edit-profile'],['Change Password','change-password']]],
+    ['profile','Profile',[['View Profile','profile']]],
   ]);
 }
 
@@ -292,7 +296,7 @@ async function renderDashboard(run) {
   content.append(stats);
   if (!data.sessionAvailability.available) content.append(info(data.sessionAvailability.reason));
   const quick = panel('Quick access'); const actions = element('div', undefined, 'quick-actions');
-  for (const [text, page] of (isLibrarian ? [['Library members','members'],['Manage services','services'],['View requests','requests'],['View Volunteers','volunteers'],['Session reports','sessions'],['Library reports','reports']] : [['Library members','users'],['View services','services'],['Library reports','reports']])) {
+  for (const [text, page] of (isLibrarian ? [['Manage services','services'],['View requests','requests'],['Monitor sessions','sessions'],['View transactions','transactions'],['Library reports','reports'],['Library members','members'],['View volunteers','volunteers']] : [['Library members','users'],['View services','services'],['Library reports','reports']])) {
     const action = element('a', text); action.href = `#${page}`; actions.append(action);
   }
   quick.append(actions); content.append(quick);
@@ -320,6 +324,14 @@ async function renderReports(run) {
   select.addEventListener('change', () => { for (const section of grid.children) section.hidden = Boolean(select.value && select.value !== section.dataset.report); });
   selectWrapper.append(selectLabel, select); content.append(selectWrapper, grid);
 }
+function renderTransactionProcessing() {
+  content.replaceChildren();
+  const box=panel('Transaction processing');
+  box.append(info('Transaction processing is not enabled yet. No credits will be awarded, deducted, or modified from this page.'));
+  box.append(element('p','This page is reserved for a verified transaction workflow. Until that workflow is implemented, you can review the recorded transactions for your assigned library.','muted'));
+  const link=element('a','View Transactions','button');link.href='#transactions';box.append(link);
+  content.append(box);
+}
 async function render() {
   if (!identity) return;
   const page = currentPage();
@@ -342,6 +354,7 @@ async function render() {
     if (definition.form) await renderFormPage(page,run);
     else if (page === 'dashboard') await renderDashboard(run);
     else if (page === 'reports') await renderReports(run);
+    else if (isLibrarian && page === 'process-transactions') renderTransactionProcessing();
     else if (page === 'library' || page === 'profile') {
       const data = await api(page); if (run !== generation) return;
       const box = panel(definition.title); box.append(detailGrid(data)); content.replaceChildren(box);
