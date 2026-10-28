@@ -62,9 +62,9 @@ function element(tag, text, className) {
   return item;
 }
 function label(key) {
-  if(isLibraryUser){const captions={id:currentPage()==='requests'?'Request ID':'ID',category_name:'Service Category',time_credit:'Time Credits',status_name:currentPage()==='services'?'Service Status':'Status'};if(Object.hasOwn(captions,key))return captions[key];}
+  if(isLibraryUser){const captions={category_name:'Service Category',time_credit:'Time Credits',status_name:currentPage()==='services'?'Service Status':'Status'};if(Object.hasOwn(captions,key))return captions[key];}
   if(isVolunteer){
-    const captions={id:currentPage()==='requests'?'Request ID':'ID',created_at:'Date Offered',category_name:'Category',time_credit:'Time Credits',requester:'Requesting Library User',status_name:currentPage()==='requests'?'Request Status':'Status'};
+    const captions={created_at:'Date Offered',category_name:'Category',time_credit:'Time Credits',requester:'Requesting Library User',status_name:currentPage()==='requests'?'Request Status':'Status'};
     if(Object.hasOwn(captions,key))return captions[key];
   }
   if(isLibrarian && currentPage()==='services'){
@@ -231,7 +231,7 @@ function renderAdminLibraryDetails(data) {
 // Technical identifiers remain available to application logic, but are not
 // displayed as record details (for any role). Membership numbers are user-facing.
 function isInternalDetailId(key) {
-  return /^(?:id|ttid|luid|vlid|llid|[a-z][a-z0-9_]*_ids?)$/i.test(key);
+  return /^(?:id|ttid|luid|vlid|llid|[a-z][a-z0-9_]*_ids?)$/i.test(key) || /[a-z0-9](?:Id|Ids)$/.test(key);
 }
 function detailGrid(record) {
   const list = element('dl', undefined, 'detail-grid');
