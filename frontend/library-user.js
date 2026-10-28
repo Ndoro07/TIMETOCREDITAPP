@@ -102,7 +102,11 @@ async function renderLibraryUserLibraries(run){
     const emblem=element('span',undefined,'library-user-library-icon');
     emblem.append(dashboardMetricIcon('library'));
     top.append(emblem,element('span','Registered','library-user-library-status'));
-    card.append(top,element('h3',display(account.library_name),'library-user-library-name'));
+    const picture=element('div',undefined,'library-user-library-picture');
+    picture.dataset.photo=accounts.indexOf(account)%2===0?'research':'academic';
+    picture.setAttribute('role','img');
+    picture.setAttribute('aria-label','Illustrative library learning photograph');
+    card.append(picture,top,element('h3',display(account.library_name),'library-user-library-name'));
     const details=element('dl',undefined,'library-user-library-details');
     for(const [caption,value] of [['Membership number',account.membership_no],['Time-credit balance',account.credit_balance]]){
       const row=element('div',undefined,'library-user-library-detail');
