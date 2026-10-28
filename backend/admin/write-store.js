@@ -1,7 +1,8 @@
 const { withConnection } = require('../database/connection');
 const { SCHEMA_QUERY } = require('../database/schema');
 const contract = require('../database/admin-schema.json');
-const {detectStage,activeSql,stageContract,stagePolicy}=require('../database/stages');
+const {detectStage,verifyAttendanceStage,activeSql,stageContract,stagePolicy}=require('../database/stages');
+const {extended:attendanceContract}=require('../database/contracts/attendance-extension');
 const { AccessError } = require('../auth/authorization');
 
 const writable = new Set(['Persons','Operators','Volunteers','Library_users','Volunteers_libraries','Libraryusers_libraries','Libraries','Cities','Locations','Service_categories']);
@@ -59,7 +60,16 @@ function createSqlWriteStore(connect = withConnection, { capability = 'admin' } 
           if (lock[0][0].result < 0) throw new AccessError('Another library update is being saved. Please retry.',409);
           const observed = await execute(SCHEMA_QUERY);
           const stage=assertSchema(observed);
-          const {metadata,primaryKey,tableSql,columnSql,explicitDefaults}=storageMetadata(stageContract(stage));
+          // Phase 8 adds foreign keys from credit settlements to existing memberships.
+          // Include those *reviewed* tables for read-only reference checks, or
+          // tx.referenced() incorrectly fails with "Unknown storage table".
+          // The original write allowlist and originalColumns guards are unchanged.
+          const hasAttendanceExtension=observed[0].some((column)=>
+            column.schema_name==='dbo' && column.table_name==='Session_credit_settlements');
+          const approvedMetadata=hasAttendanceExtension
+            ? (verifyAttendanceStage(observed),attendanceContract)
+            : stageContract(stage);
+          const {metadata,primaryKey,tableSql,columnSql,explicitDefaults}=storageMetadata(approvedMetadata);
           const collations = new Map(observed[0].map((column) => [`${column.table_name}.${column.column_name}`,column.collation_name]));
           function whereClause(table, where, insensitive = false) {
             const parameters = {};
