@@ -185,7 +185,7 @@ body.volunteer-workspace-page {
   font-size: .78rem;
   font-weight: 760;
 }
-.volunteer-workspace-page .panel input,
+.volunteer-workspace-page .panel input:not([type="checkbox"]),
 .volunteer-workspace-page .panel select,
 .volunteer-workspace-page .panel textarea {
   background: #fff;
@@ -194,7 +194,7 @@ body.volunteer-workspace-page {
   color: #183f58;
   min-height: 45px;
 }
-.volunteer-workspace-page .panel input:focus-visible,
+.volunteer-workspace-page .panel input:not([type="checkbox"]):focus-visible,
 .volunteer-workspace-page .panel select:focus-visible,
 .volunteer-workspace-page .panel textarea:focus-visible {
   border-color: #0a9286;
@@ -370,6 +370,23 @@ body.volunteer-workspace-page {
 }
 .volunteer-workspace-page .editor-form .form-grid > div {
   min-width: 0;
+}
+.volunteer-workspace-page .editor-form input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  padding: 0;
+  flex: 0 0 auto;
+  accent-color: #087d74;
+}
+.volunteer-workspace-page .editor-form #edit-request_ids {
+  border-color: #d4e3e9;
+  background: #f9fcfc;
+  border-radius: 10px;
+}
+.volunteer-workspace-page .editor-form #edit-request_ids label {
+  color: #385b6e;
+  font-size: .82rem;
 }
 .volunteer-workspace-page .editor-form .form-grid > div:has(textarea) {
   grid-column: 1 / -1;
