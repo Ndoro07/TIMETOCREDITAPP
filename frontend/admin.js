@@ -766,6 +766,8 @@ async function render() {
   const page = currentPage();
   const definition = pages[page]; if (!definition) { location.hash = 'dashboard'; return; }
   document.body.classList.toggle('librarian-dashboard', isLibrarian && page === 'dashboard');
+  document.body.classList.toggle('librarian-workspace-page', isLibrarian && page !== 'dashboard');
+  document.body.classList.toggle('librarian-processing-page', isLibrarian && page === 'process-transactions');
   document.body.classList.toggle('volunteer-dashboard', isVolunteer && page === 'dashboard');
   document.body.classList.toggle('admin-dashboard', !isLibrarian && !isVolunteer && !isLibraryUser && page === 'dashboard');
   document.body.classList.toggle('library-user-dashboard', isLibraryUser && page === 'dashboard');
