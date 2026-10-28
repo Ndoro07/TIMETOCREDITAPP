@@ -590,9 +590,6 @@ async function renderList(page, run) {
   content.replaceChildren();
   if (pages[page].global) content.append(info('Global reference data — these records are shared by every library.'));
   if (!data.available) { content.append(info(data.reason)); return; }
-  if (isLibrarian && resource === 'services') {
-    const summary = await api('dashboard'); if(run !== generation)return; content.append(librarianStats(summary.counts));
-  }
   if(isVolunteer && resource==='requests'){const summary=await api('dashboard');if(run!==generation)return;content.append(volunteerStats(summary.counts));}
   const box = panel(pages[page].title);
   librarianListIntro(box,page,data);
