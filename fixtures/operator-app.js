@@ -29,7 +29,7 @@ function makeOperatorAppFixture() {
   const operatorRepository={
     async list(resource,libraryId,options){
       if(resource==='sessions')return{...availability,rows:[],total:null,scope:'library'};
-      if(resource==='locations')return adminRepository.list(resource,libraryId,options);
+      if(resource==='locations'||resource==='transactions')return adminRepository.list(resource,libraryId,options);
       let rows;
       if(resource==='members')rows=members(libraryId);
       if(resource==='volunteers')rows=volunteers(libraryId);
