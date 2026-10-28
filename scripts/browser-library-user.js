@@ -28,7 +28,7 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
           await page.locator('#nav-toggle').click();await page.locator('nav > a').click();
           await page.waitForURL('**#dashboard');await page.locator('#content[aria-busy=false]').waitFor();
         }
-        assert.equal(await page.locator('.library-user-metrics .role-dashboard-metric').count(),6);assert.equal(await page.locator('.library-user-dashboard-details .panel').count(),2);assert.equal(await page.locator('#page-actions').locator('*').count(),0);
+        assert.equal(await page.locator('.library-user-metrics .role-dashboard-metric').count(),6);assert.equal(await page.locator('.library-user-dashboard-details .panel').count(),2);assert.equal(await page.locator('.role-dashboard-recent-panel.library-user-recent-panel').count(),1);assert.equal(await page.locator('#notification').innerText(),'');assert.equal(await page.locator('#page-actions').locator('*').count(),0);
         await scope('2');assert.equal(await page.locator('#scope').textContent(),'Library Two');assert.equal(await page.locator('.stat').filter({hasText:'Approved Services'}).locator('strong').textContent(),'2');await scope('');
         const sidebar=page.locator('#sidebar'),toggle=page.locator('#nav-toggle');await toggle.click();await toggle.click();assert.equal(await sidebar.isVisible(),false);await toggle.click();
         assert.deepEqual(await page.locator('nav > *').evaluateAll((items)=>items.map((item)=>item.tagName==='A'?{menu:item.textContent,links:[]}:{menu:item.querySelector('summary').textContent,links:[...item.querySelectorAll('a')].map((link)=>[link.textContent,link.dataset.page])})),[
