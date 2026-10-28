@@ -1,6 +1,15 @@
 const{test}=require('node:test');const assert=require('node:assert/strict');const contract=require('../backend/database/admin-schema.json');
 const{createSqlWriteStore,assertSchema}=require('../backend/admin/write-store');
 const {stageRecordsets}=require('../fixtures/schema-stages');
+const {extended:attendanceContract}=require('../backend/database/contracts/attendance-extension');
+function attendanceRecordsets(){
+ const c=structuredClone(attendanceContract);
+ return [c.columns,c.indexes,c.foreignKeys,c.checks,c.triggers,[{
+   database_name:c.database,
+   database_collation:c.database_collation,
+   can_view_definition:1,
+ }]];
+}
 function metadata(){return stageRecordsets();}
 test('write guard accepts the reviewed schema and rejects drift, incomplete visibility, triggers and changed FKs',()=>{
  assert.doesNotThrow(()=>assertSchema(metadata()));
@@ -12,7 +21,7 @@ function fakeConnection({failInsert=false,encodingFailure=false,invalidCollation
  sql.Transaction=class{constructor(){transaction=this;}on(){}async begin(level){log.push(['begin',level]);}async commit(){log.push(['commit']);}async rollback(){log.push(['rollback']);}};
  sql.Request=class{constructor(tx){assert.equal(tx,transaction);this.parameters={};}input(name,type,value){this.parameters[name]=value;return this;}async query(text){log.push(['query',text,this.parameters]);
   if(text.includes('sp_getapplock'))return{recordsets:[[{result:0}]]};
-  if(text.includes('sys.columns')){const result=stageRecordsets(stage);if(invalidCollation)for(const column of result[0])column.collation_name='invalid;SQL';return{recordsets:result};}
+  if(text.includes('sys.columns')){const result=stage==='desktop-attendance-v1'?attendanceRecordsets():stageRecordsets(stage);if(invalidCollation)for(const column of result[0])column.collation_name='invalid;SQL';return{recordsets:result};}
   if(referenceTable && text.startsWith('SELECT * FROM [dbo].['+referenceTable+']'))return{recordsets:[[{sr_id:77}]]};
   if(bridgeHistory && text.includes('SELECT TOP(1) sm.sr_id'))return{recordsets:[[{sr_id:77}]]};
   if(text.includes('AS roundtrip'))return{recordsets:[[{roundtrip:encodingFailure?'?':this.parameters.value,bytes:this.parameters.value.length}]]};
@@ -160,4 +169,38 @@ test('desktop guard retains existing safe Admin reference CRUD and profile updat
  const f=fakeConnection({stage:'desktop-bridge-v1'});
  await createSqlWriteStore(f.connect).transaction(async tx=>{await tx.insert('Cities',{city_name:'Reviewed city'});await tx.update('Persons',5,{first_name:'Reviewed name'});});
  assert(f.log.some(r=>r[1]?.startsWith('INSERT INTO [dbo].[Cities]')));assert(f.log.some(r=>r[1]?.startsWith('UPDATE [dbo].[Persons]')));assert.deepEqual(f.log.at(-1),['commit']);
+});
+
+
+test('Reviewed Phase 8 references are readable by Admin without adding new write permissions',async()=>{
+ for(const [referencedTable,column] of [
+   ['Libraryusers_libraries','llid'],
+   ['Volunteers_libraries','vlid'],
+   ['Operators','operator_id'],
+ ]){
+   const f=fakeConnection({stage:'desktop-attendance-v1',referenceTable:'Session_credit_settlements'});
+   const store=createSqlWriteStore(f.connect);
+   const found=await store.transaction(tx=>tx.referenced(referencedTable,1));
+   assert.equal(found,true,'Historical settlement must block '+referencedTable+' removal');
+   const query=f.log.find(item=>item[0]==='query'&&
+     item[1].startsWith('SELECT * FROM [dbo].[Session_credit_settlements]')&&
+     item[1].includes('['+column+']=@where0'));
+   assert(query,'Expected guarded historical FK check for '+referencedTable);
+   assert.equal(query[2].where0,1);
+   assert(!f.log.some(item=>item[0]==='query' && /^\\s*(?:DELETE|UPDATE|INSERT)\\b/.test(item[1])));
+ }
+});
+test('Reviewed Phase 8 schema cannot write directly to attendance or settlement tables through Admin store',async()=>{
+ for(const table of ['Session_attendance','Session_credit_settlements']){
+   for(const operation of [
+     tx=>tx.insert(table,{credit_amount:1}),
+     tx=>tx.update(table,1,{credit_amount:1}),
+     tx=>tx.remove(table,1),
+   ]){
+     const f=fakeConnection({stage:'desktop-attendance-v1'});
+     await assert.rejects(createSqlWriteStore(f.connect).transaction(operation));
+     assert.equal(f.log.at(-1)[0],'rollback');
+     assert(!f.log.some(item=>item[0]==='query'&&/^\\s*(?:DELETE|UPDATE|INSERT)\\b/.test(item[1])));
+   }
+ }
 });
