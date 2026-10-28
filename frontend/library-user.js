@@ -3,7 +3,7 @@ function configureLibraryUserWorkspace(){
   const editProfile=pages['edit-profile'],password=pages['change-password'];
   for(const key of Object.keys(pages))delete pages[key];
   Object.assign(pages,{
-    dashboard:{title:'Library User Dashboard',description:'Find learning support, follow requests and manage your time credits.'},
+    dashboard:{title:'Library User Dashboard',description:'See your learning requests, sessions and time credits at a glance.'},
     services:{title:'Browse Services',description:'Approved services at your registered libraries. Choose a service to request educational support.',columns:['service_name','description','category_name','volunteer','library_name','time_credit','status_name'],detail:true},
     requests:{title:'My Service Requests',description:'Your requests at libraries where you remain registered. Refresh or revisit to see Volunteer responses.',columns:['id','service_name','volunteer','library_name','request_date','request_reason','status_name'],detail:true},
     sessions:{title:'Available Sessions',description:'Sessions linked to your approved requests at registered libraries. Join during the recorded session time; opening a link is not attendance.',columns:['session_title','service_name','volunteer','library_name','session_date','start_time','end_time','platform','status_name'],detail:true},
@@ -32,29 +32,32 @@ function libraryUserStats(counts) {
     ['registered_libraries','Registered Libraries','credits',null,'library','Libraries where you are registered','slate'],
   ]);
 }
+// Presentation-only dashboard: reuse the verified scoped API and preserve every existing workflow.
 async function renderLibraryUserDashboard(run) {
   const data=await api('dashboard'); if(run!==generation)return;
   content.replaceChildren();
-  content.append(
-    dashboardOverview('My learning overview','Find approved services, follow your requests, and view your credits.'),
-    libraryUserStats(data.counts),
-    dashboardWorkflow('How your learning credits work',
-      'Only confirmed attendance can lead to credits being spent after the Librarian processes the session.',
-      ['Browse approved services','Request learning support','Join an eligible online session','Attendance confirmed','Credits recorded'])
-  );
 
-  const details=element('div',undefined,'role-dashboard-details');
+  const overview=dashboardOverview('At a glance','Your services, requests and sessions in one place.');
+  overview.classList.add('library-user-overview');
+  const metrics=libraryUserStats(data.counts);
+  metrics.classList.add('library-user-metrics');
+  content.append(overview,metrics);
+
+  const details=element('div',undefined,'role-dashboard-details library-user-dashboard-details');
   details.append(dashboardCreditPanel(data.balances,'Library User'));
 
   const recent=panel('Recent Requests');
-  recent.classList.add('role-dashboard-recent-panel');
-  recent.append(element('p','Your latest requests and their current status.','role-dashboard-panel-note'));
+  recent.classList.add('role-dashboard-recent-panel library-user-recent-panel');
+  recent.append(element('p','Your latest learning requests and their status.','role-dashboard-panel-note'));
   recent.append(data.recentRequests.length
-    ?table(data.recentRequests,['service_name','volunteer','library_name','request_date','status_name'])
-    :element('p','You have not requested any services in this library scope.','empty'));
+    ?table(data.recentRequests,['service_name','library_name','request_date','status_name'])
+    :element('p','No requests recorded for your selected libraries.','empty'));
   recent.append(dashboardPanelLink('View all requests','requests'));
   details.append(recent);
   content.append(details);
+
+  const note=element('p','Time credits change only after attendance is confirmed and the Librarian processes the session.','library-user-attendance-note');
+  content.append(note);
   if(!data.sessionAvailability.available)content.append(info(data.sessionAvailability.reason));
 }
 function serviceRequestActions(cell,row){cell.append(action('Request Service',()=>openServiceRequest(row),'text-button'));}
