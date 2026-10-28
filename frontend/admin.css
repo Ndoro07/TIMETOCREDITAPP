@@ -943,7 +943,7 @@ body:is(.librarian-dashboard, .admin-dashboard, .library-user-dashboard) {
 
 
 /* Administrator navigation: structured, compact, professional navy-and-teal accordion. */
-#sidebar.admin-menu {
+#sidebar:is(.admin-menu, .librarian-menu) {
   width: min(308px, 90vw);
   background: linear-gradient(180deg,#142e49 0%,#10253c 100%);
   color: #f1f7fb;
@@ -953,9 +953,9 @@ body:is(.librarian-dashboard, .admin-dashboard, .library-user-dashboard) {
   scrollbar-width: thin;
   scrollbar-color: #4e7485 transparent;
 }
-#sidebar.admin-menu::-webkit-scrollbar { display: block; width: 5px; }
-#sidebar.admin-menu::-webkit-scrollbar-thumb { background: #486f82; border-radius: 8px; }
-#sidebar.admin-menu .sidebar-heading {
+#sidebar:is(.admin-menu, .librarian-menu)::-webkit-scrollbar { display: block; width: 5px; }
+#sidebar:is(.admin-menu, .librarian-menu)::-webkit-scrollbar-thumb { background: #486f82; border-radius: 8px; }
+#sidebar:is(.admin-menu, .librarian-menu) .sidebar-heading {
   padding: .65rem .7rem 1rem;
   margin-bottom: .35rem;
   border-bottom: 1px solid rgba(219,239,245,.12);
@@ -964,7 +964,7 @@ body:is(.librarian-dashboard, .admin-dashboard, .library-user-dashboard) {
   letter-spacing: .13em;
   font-weight: 800;
 }
-#sidebar.admin-menu #sidebar-library {
+#sidebar:is(.admin-menu, .librarian-menu) #sidebar-library {
   margin-top: .45rem;
   font-size: .79rem;
   letter-spacing: 0;
@@ -972,10 +972,10 @@ body:is(.librarian-dashboard, .admin-dashboard, .library-user-dashboard) {
   color: #dce9f2;
   font-weight: 550;
 }
-#sidebar.admin-menu nav { padding-top: .35rem; }
-#sidebar.admin-menu nav details { margin: .13rem 0 .3rem; }
-#sidebar.admin-menu nav summary,
-#sidebar.admin-menu nav .nav-direct {
+#sidebar:is(.admin-menu, .librarian-menu) nav { padding-top: .35rem; }
+#sidebar:is(.admin-menu, .librarian-menu) nav details { margin: .13rem 0 .3rem; }
+#sidebar:is(.admin-menu, .librarian-menu) nav summary,
+#sidebar:is(.admin-menu, .librarian-menu) nav .nav-direct {
   display: flex;
   align-items: center;
   gap: .8rem;
@@ -991,25 +991,25 @@ body:is(.librarian-dashboard, .admin-dashboard, .library-user-dashboard) {
   border: 1px solid transparent;
   transition: background .15s ease, color .15s ease, border-color .15s ease;
 }
-#sidebar.admin-menu nav summary:hover,
-#sidebar.admin-menu nav .nav-direct:hover {
+#sidebar:is(.admin-menu, .librarian-menu) nav summary:hover,
+#sidebar:is(.admin-menu, .librarian-menu) nav .nav-direct:hover {
   background: rgba(119,175,200,.115);
   color: #fff;
 }
-#sidebar.admin-menu nav details[open] > summary,
-#sidebar.admin-menu nav details.active > summary {
+#sidebar:is(.admin-menu, .librarian-menu) nav details[open] > summary,
+#sidebar:is(.admin-menu, .librarian-menu) nav details.active > summary {
   background: rgba(79,142,166,.18);
   border-color: rgba(128,187,204,.20);
   color: #fff;
 }
-#sidebar.admin-menu nav .nav-icon {
+#sidebar:is(.admin-menu, .librarian-menu) nav .nav-icon {
   width: 1.15rem;
   height: 1.15rem;
   color: #72d1c3;
   stroke-width: 1.75;
   flex-shrink: 0;
 }
-#sidebar.admin-menu nav summary::after {
+#sidebar:is(.admin-menu, .librarian-menu) nav summary::after {
   content: "›";
   color: #91b5c3;
   margin-left: auto;
@@ -1018,12 +1018,12 @@ body:is(.librarian-dashboard, .admin-dashboard, .library-user-dashboard) {
   transform: rotate(90deg);
   transition: transform .15s ease;
 }
-#sidebar.admin-menu nav details[open] > summary::after {
+#sidebar:is(.admin-menu, .librarian-menu) nav details[open] > summary::after {
   content: "›";
   transform: rotate(-90deg);
   color: #86e1d2;
 }
-#sidebar.admin-menu nav details > a {
+#sidebar:is(.admin-menu, .librarian-menu) nav details > a {
   display: block;
   margin: .16rem .25rem .16rem 2.25rem;
   padding: .64rem .85rem;
@@ -1037,33 +1037,33 @@ body:is(.librarian-dashboard, .admin-dashboard, .library-user-dashboard) {
   text-decoration: none;
   transition: background .15s ease, color .15s ease, border-color .15s ease;
 }
-#sidebar.admin-menu nav details > a:hover {
+#sidebar:is(.admin-menu, .librarian-menu) nav details > a:hover {
   background: rgba(124,191,208,.11);
   color: #fff;
   border-left-color: #6cd7c8;
 }
-#sidebar.admin-menu nav details > a[aria-current="page"] {
+#sidebar:is(.admin-menu, .librarian-menu) nav details > a[aria-current="page"] {
   background: rgba(36,142,146,.26);
   color: #f8ffff;
   border-left-color: #56d3bf;
   font-weight: 750;
   box-shadow: none;
 }
-#sidebar.admin-menu nav .nav-direct[aria-current="page"] {
+#sidebar:is(.admin-menu, .librarian-menu) nav .nav-direct[aria-current="page"] {
   background: rgba(36,142,146,.22);
   border-color: rgba(107,215,200,.26);
   color: #fff;
   box-shadow: inset 3px 0 #5ad9c4;
 }
-#sidebar.admin-menu :focus-visible {
+#sidebar:is(.admin-menu, .librarian-menu) :focus-visible {
   outline: 2px solid #77e1d0;
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
-  #sidebar.admin-menu nav summary,
-  #sidebar.admin-menu nav .nav-direct,
-  #sidebar.admin-menu nav details > a,
-  #sidebar.admin-menu nav summary::after { transition: none; }
+  #sidebar:is(.admin-menu, .librarian-menu) nav summary,
+  #sidebar:is(.admin-menu, .librarian-menu) nav .nav-direct,
+  #sidebar:is(.admin-menu, .librarian-menu) nav details > a,
+  #sidebar:is(.admin-menu, .librarian-menu) nav summary::after { transition: none; }
 }
 
 
@@ -3076,4 +3076,70 @@ body.admin-polished-page {
   .admin-polished-page .admin-directory-panel tbody tr {
     transition:none;
   }
+}
+
+
+/* Librarian role navigation and safe credit-review pages. */
+#sidebar.librarian-menu .sidebar-heading {
+  color: #8ae1d4;
+}
+#sidebar.librarian-menu #navigation a[aria-current="page"] {
+  font-weight: 770;
+}
+body.librarian-processing-page {
+  background: #f4f8fa;
+}
+.librarian-processing-page .breadcrumb {
+  color: #637b8d;
+}
+.librarian-processing-page .page-heading .scope {
+  color: #0a8279;
+}
+.librarian-processing-page .page-heading h1 {
+  color: #163a53;
+  font-size: clamp(1.8rem,2.7vw,2.35rem);
+}
+.librarian-processing-page .page-heading .muted {
+  color: #667c8a;
+}
+.librarian-processing-page .librarian-processing-panel {
+  border: 1px solid #dce8eb;
+  border-radius: 17px;
+  padding: clamp(1.15rem,2.3vw,1.7rem);
+  background: #fff;
+  box-shadow: 0 7px 26px rgba(20,58,79,.055);
+}
+.librarian-processing-page .librarian-processing-panel h2 {
+  color: #173e54;
+  margin-bottom: 1rem;
+}
+.librarian-processing-page .librarian-processing-panel .notice.info {
+  background: #eaf7f4;
+  border: 1px solid #cfebe2;
+  border-left: 4px solid #0c9183;
+  border-radius: 9px;
+  color: #285e5a;
+  padding: .95rem 1.05rem;
+  font-size: .85rem;
+  margin-bottom: 1.3rem;
+}
+.librarian-processing-page .librarian-processing-panel .table-scroll {
+  border: 1px solid #e2ecef;
+  border-radius: 11px;
+  overflow-x: auto;
+}
+.librarian-processing-page .librarian-processing-panel th {
+  background: #edf6f7;
+  color: #3b6376;
+}
+.librarian-processing-page .librarian-processing-panel .row-actions button {
+  border-radius: 8px;
+  padding: .53rem .73rem;
+}
+.librarian-processing-page .librarian-processing-panel .row-actions button:hover {
+  background: #e5f4f1;
+  color: #0c7169;
+}
+@media (max-width:640px) {
+  #sidebar.librarian-menu {width: min(308px,90vw);}
 }
