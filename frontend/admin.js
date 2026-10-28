@@ -67,6 +67,10 @@ function label(key) {
     const captions={id:currentPage()==='requests'?'Request ID':'ID',created_at:'Date Offered',category_name:'Category',time_credit:'Time Credits',requester:'Requesting Library User',status_name:currentPage()==='requests'?'Request Status':'Status'};
     if(Object.hasOwn(captions,key))return captions[key];
   }
+  if(isLibrarian && currentPage()==='services'){
+    const serviceLabels={category_name:'Category',time_credit:'Time Credits',created_at:'Date Offered',status_name:'Status'};
+    if(Object.hasOwn(serviceLabels,key))return serviceLabels[key];
+  }
   if (key === 'can_decide') return 'Eligible for a Decision'; if (key === 'operator') return 'Librarian'; if (key === 'phone') return 'Phone Number'; if (key === 'membership_no') return 'Membership Number'; if (key === 'credit_balance') return 'Current Time-Credit Balance'; return key.replace(/_/g, ' ').replace(/\b\w/g, (character) => character.toUpperCase()); }
 function display(value) { return value === null || value === undefined || value === '' ? '—' : String(value); }
 function setNavigation(open, returnFocus = false) {
@@ -83,7 +87,7 @@ document.addEventListener('click', (event) => {
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !sidebar.hidden) setNavigation(false, true); });
 document.querySelector('#close-dialog').addEventListener('click', () => dialog.close());
 dialog.addEventListener('close', () => {
-  dialog.classList.remove('reference-editor-dialog');
+  dialog.classList.remove('reference-editor-dialog','librarian-review-dialog');
   if (!dialog.open) document.querySelector('#record-details').replaceChildren();
 });
 dialog.addEventListener('cancel', (event) => { if (dialog.dataset.busy === 'true') event.preventDefault(); });
@@ -277,12 +281,15 @@ function table(rows, columns, onView, rowActions) {
   const scroll = element('div', undefined, 'table-scroll');
   scroll.tabIndex = 0; scroll.setAttribute('role', 'region'); scroll.setAttribute('aria-label', 'Data table');
   const adminDirectory=identity?.role==='Admin' && currentPage()==='users' && columns.includes('member');
+  const librarianServices=isLibrarian && currentPage()==='services';
+  if(librarianServices){scroll.classList.add('librarian-services-scroll');scroll.setAttribute('aria-label','Services at your assigned library');}
   if(adminDirectory) {
     scroll.classList.add('admin-members-scroll');
     scroll.setAttribute('aria-label','Registered library members');
   }
   const grid = element('table');
   if(adminDirectory)grid.classList.add('admin-members-table');
+  if(librarianServices)grid.classList.add('librarian-services-table');
   const head = element('thead'); const heading = element('tr');
   for (const column of columns) { const cell = element('th', label(column)); cell.scope = 'col'; heading.append(cell); }
   if (onView || rowActions) { const cell = element('th', 'Actions'); cell.scope = 'col'; heading.append(cell); }
@@ -292,7 +299,13 @@ function table(rows, columns, onView, rowActions) {
     const tr = element('tr');
     for (const column of columns) {
       const td = element('td');
-      if(adminDirectory && column==='member'){
+      if(librarianServices && column==='service_name'){
+        td.append(element('strong',display(row.service_name),'librarian-service-name'));
+      } else if(librarianServices && column==='time_credit'){
+        const amount=element('span',undefined,'librarian-service-credit');
+        amount.append(element('strong',display(row.time_credit)),document.createTextNode(' credits'));
+        td.append(amount);
+      } else if(adminDirectory && column==='member'){
         const member=element('div',undefined,'admin-member-info');
         const text=element('div',undefined,'admin-member-details');
         text.append(element('strong',adminMemberName(row),'admin-member-fullname'));
@@ -327,7 +340,12 @@ function table(rows, columns, onView, rowActions) {
     }
     if (onView || rowActions) {
       const td = element('td'); td.className='row-actions';
-      const actions=adminDirectory?element('div',undefined,'admin-member-actions'):td;
+      const actions=adminDirectory?element('div',undefined,'admin-member-actions'):librarianServices?element('div',undefined,'librarian-service-actions'):td;
+      if(librarianServices){
+        td.classList.add('librarian-service-actions-cell');
+        actions.setAttribute('role','group');
+        actions.setAttribute('aria-label','Actions for '+display(row.service_name));
+      }
       if(adminDirectory){
         td.classList.add('admin-users-actions-cell');
         actions.setAttribute('role','group');
@@ -342,10 +360,15 @@ function table(rows, columns, onView, rowActions) {
           finally { button.disabled = false; }
         });
         if(adminDirectory)decorateAdminUserAction(button,'view',row);
+        if(librarianServices){
+          button.classList.add('librarian-service-action','librarian-service-view');
+          button.setAttribute('aria-label','View details for '+display(row.service_name));
+          button.prepend(adminUserActionIcon('view'));
+        }
         actions.append(button);
       }
       if (rowActions) rowActions(actions,row);
-      if(adminDirectory)td.append(actions);
+      if(adminDirectory||librarianServices)td.append(actions);
       if(identity?.role==='Admin' && adminPolishedPages.has(currentPage())) {
         td.classList.add('admin-polished-actions');
         for(const view of td.querySelectorAll('button')) {
@@ -419,9 +442,24 @@ async function filters(page, options) {
     wrapper.append(caption,select);form.append(wrapper);
   }
   if (!(isLibraryUser && page==='services') && ['services','requests','sessions','transactions'].includes(pages[page].resource || page)) {
-    const field = element('div'); const statusLabel = element('label', 'Status name'); statusLabel.htmlFor = 'status';
-    const status = element('input'); status.id = 'status'; status.name = 'status'; status.placeholder = 'Any status'; status.maxLength = 100; status.value = options.status || '';
-    field.append(statusLabel, status); form.append(field);
+    const field = element('div'); const statusLabel = element('label', isLibrarian && page==='services'?'Status':'Status name'); statusLabel.htmlFor = 'status';
+    if(isLibrarian && page==='services'){
+      // Use actual service status names for the existing server-side exact-name filter.
+      const status=element('select');
+      status.id='status';status.name='status';status.className='librarian-service-status-select';
+      const choices=['Awaiting Response','Approved','Rejected','Pending'];
+      status.add(new Option('All statuses',''));
+      for(const name of choices)status.add(new Option(name,name));
+      // Keep an existing selection visible if this installation has an additional status.
+      if(options.status&&!choices.includes(options.status))status.add(new Option(options.status,options.status));
+      status.value=options.status||'';
+      field.classList.add('librarian-service-status-filter');
+      field.append(statusLabel,status);
+    }else{
+      const status = element('input'); status.id = 'status'; status.name = 'status'; status.placeholder = 'Any status'; status.maxLength = 100; status.value = options.status || '';
+      field.append(statusLabel,status);
+    }
+    form.append(field);
   }
   if((pages[page].resource||page)==='sessions')for(const [name,caption] of [['dateFrom','From date'],['dateTo','To date']]){
     const wrapper=element('div'),label=element('label',caption),input=element('input');
@@ -824,6 +862,7 @@ async function render() {
   const page = currentPage();
   const definition = pages[page]; if (!definition) { location.hash = 'dashboard'; return; }
   document.body.classList.toggle('librarian-dashboard', isLibrarian && page === 'dashboard');
+  document.body.classList.toggle('librarian-services-page', isLibrarian && page==='services');
   document.body.classList.toggle('librarian-workspace-page', isLibrarian && page !== 'dashboard');
   document.body.classList.toggle('librarian-processing-page', isLibrarian && page === 'process-transactions');
   document.body.classList.toggle('volunteer-dashboard', isVolunteer && page === 'dashboard');
@@ -1095,8 +1134,51 @@ function managementActions(cell,resource,row) {
 }
 
 function decisionActions(cell,row) {
-  if(row.status_id!==3 && !['pending','awaiting response'].includes(String(row.status_name).trim().toLowerCase()))return;
-  for(const decision of ['approve','reject']) cell.append(action(decision === 'approve' ? 'Approve' : 'Reject',()=>confirmDecision(row,decision),'text-button'));
+  // Only pending services show a decision action. Approval rules remain server-side.
+  if(row.status_id!==3 && !['pending','awaiting response'].includes(String(row.status_name||'').trim().toLowerCase()))return;
+  const review=action('Review',()=>reviewPendingService(row),'text-button librarian-service-action librarian-service-review');
+  review.setAttribute('aria-label','Review pending service '+display(row.service_name));
+  review.prepend(adminUserActionIcon('edit'));
+  cell.append(review);
+}
+function reviewPendingService(row) {
+  if(!isLibrarian||currentPage()!=='services')return;
+  if(row.status_id!==3 && !['pending','awaiting response'].includes(String(row.status_name||'').trim().toLowerCase()))return;
+  if(dialog.open)dialog.close();
+  dialog.classList.add('librarian-review-dialog');
+  document.querySelector('#dialog-title').textContent='Review Service';
+  const details=document.querySelector('#record-details');
+  details.replaceChildren();
+  details.append(element('p','Review the volunteer service before making your decision.','librarian-review-intro'));
+  const summary=element('div',undefined,'librarian-review-summary');
+  summary.append(element('h3',display(row.service_name),'librarian-review-service-title'));
+  const fields=[
+    ['Volunteer','volunteer'],['Category','category_name'],['Time Credits','time_credit'],
+    ['Status','status_name'],['Description','description']
+  ];
+  const list=element('dl',undefined,'librarian-review-info');
+  for(const [label,key] of fields){
+    const item=element('div',undefined,'librarian-review-field');
+    item.append(element('dt',label),element('dd',display(row[key])));
+    list.append(item);
+  }
+  summary.append(list);details.append(summary);
+  details.append(element('p','Only services that are still awaiting a decision can be approved or rejected. You will confirm your choice before it is saved.','librarian-review-hint'));
+  const controls=element('div',undefined,'form-actions librarian-review-controls');
+  const cancel=action('Cancel',()=>dialog.close(),'secondary');
+  const reject=action('Reject Service',()=>{
+    dialog.classList.remove('librarian-review-dialog');
+    dialog.close();
+    confirmDecision(row,'reject');
+  },'secondary librarian-review-reject');
+  const approve=action('Approve Service',()=>{
+    dialog.classList.remove('librarian-review-dialog');
+    dialog.close();
+    confirmDecision(row,'approve');
+  },'button librarian-review-approve');
+  controls.append(cancel,reject,approve);
+  details.append(controls);
+  dialog.showModal();
 }
 function sessionRowActions(cell,row) {
   appendSessionLinks(cell,row);
