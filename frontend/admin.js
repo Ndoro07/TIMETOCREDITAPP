@@ -154,13 +154,10 @@ function configureWorkspace() {
     profile:{title:'Librarian Profile',description:'Your account details and assigned library.'},
     'edit-profile':editProfile,'change-password':password,
   });
-  // Process Transactions is an existing completed-session review workflow,
-  // never a direct credit transfer or an unverified ledger write.
+  // Dedicated Librarian-only attendance and credit wizard; not a Sessions-list action.
   pages['process-transactions']={
-    ...pages.sessions,
-    title:'Process Transactions',
-    description:'Select a completed session, review attendance, and process credits only after verification.',
-    resource:'sessions'
+    title:'Process Credits',
+    description:'Select a completed session, confirm actual attendance, and securely process time credits.'
   };
   document.querySelector('.header-role').textContent='Librarian';
   sidebar.setAttribute('aria-label','Librarian Navigation');
@@ -169,7 +166,7 @@ function configureWorkspace() {
     ['services','Services',[['Manage Services','services']]],
     ['reports','Service Requests',[['View Requests','requests']]],
     ['sessions','Sessions',[['Monitor Sessions','sessions']]],
-    ['credits','Time-Credits',[['Process Transactions','process-transactions'],['View Transactions','transactions']]],
+    ['credits','Time-Credits',[['Process Credits','process-transactions'],['View Transactions','transactions']]],
     ['users','Members',[['Library Users','members'],['Volunteers','volunteers']]],
     ['reports','Reports',[['Library Reports','reports']]],
     ['profile','Profile',[['View Profile','profile']]],
@@ -710,9 +707,7 @@ function librarianProfileOverview(data) {
   return card;
 }
 async function renderList(page, run) {
-  // Default to completed sessions when visiting the credit-processing workflow.
-  const options = state.get(page) || (isLibrarian&&page==='process-transactions'
-    ? {page:1,status:'Completed'} : {page:1});
+  const options = state.get(page) || {page:1};
   const params = new URLSearchParams(Object.entries(options).filter(([,value]) => value !== ''));
   const resource=pages[page].resource || page;
   const data = await api(`${resource}?${params}`);
@@ -725,10 +720,6 @@ async function renderList(page, run) {
   // Non-dashboard pages are focused on their records; overview metrics stay on dashboards.
   const box = panel(pages[page].title);
   librarianListIntro(box,page,data);
-  if(isLibrarian && page==='process-transactions'){
-    box.classList.add('librarian-processing-panel');
-    box.append(info('Select Review Credits on a completed session. Confirm attendance before transferring credits. Each attendance settlement can be processed only once.'));
-  }
   if(identity?.role==='Admin' && adminDirectoryTitles[page])decorateAdminDirectoryPanel(box,page,data);
   if(identity?.role==='Admin' && ['manage-locations','manage-cities'].includes(page)){
     box.classList.add('admin-locations-panel');
@@ -769,8 +760,6 @@ async function renderList(page, run) {
       appendSessionLinks(details,detail.record);
       if(isLibrarian&&detail.record.can_complete===true)
         details.append(action('Complete Session',()=>{dialog.close();confirmSessionCompletion(detail.record);},'text-button'));
-      if(isLibrarian&&detail.record.status_id===6)
-        details.append(action('Review Credit Preview',()=>{dialog.close();showCreditPreview(detail.record);},'text-button'));
     }
     dialog.showModal();
   } : null, resource==='sessions' ? sessionRowActions : isLibraryUser && resource === 'services' ? serviceRequestActions : isVolunteer && resource === 'requests' ? requestDecisionActions : isLibrarian && resource === 'services' ? decisionActions : page === 'users' || pages[page].manage ? (td,row) => managementActions(td,resource,row) : null));
@@ -965,6 +954,7 @@ async function renderReports(run) {
 async function render() {
   if (!identity) return;
   const page = currentPage();
+  if(page!=='process-transactions' && librarianCreditWizard.sessionId)creditWizardReset();
   const definition = pages[page]; if (!definition) { location.hash = 'dashboard'; return; }
   document.body.classList.toggle('librarian-dashboard', isLibrarian && page === 'dashboard');
   document.body.classList.toggle('librarian-services-page', isLibrarian && page==='services');
@@ -1014,6 +1004,7 @@ async function render() {
   try {
     if (definition.form) await renderFormPage(page,run);
     else if (page === 'dashboard') await renderDashboard(run);
+    else if (isLibrarian && page === 'process-transactions') await renderCreditProcessingWizard(run);
     else if (page === 'reports') await renderReports(run);
     else if (page === 'library' || page === 'profile') {
       const data = await api(page); if (run !== generation) return;
@@ -1297,140 +1288,6 @@ function sessionRowActions(cell,row) {
   appendSessionLinks(cell,row);
   if(isLibrarian&&row.can_complete===true)
     cell.append(action('Complete Session',()=>confirmSessionCompletion(row),'text-button'));
-  if(isLibrarian&&row.status_id===6)
-    cell.append(action('Review Credits',()=>showCreditPreview(row),'text-button'));
-}
-async function showCreditPreview(row){
-  if(!isLibrarian||row.status_id!==6)return;
-  try{
-    const accounting=await api('sessions/'+encodeURIComponent(row.id)+'/accounting');
-    if(accounting.available===true){renderAttendanceAndCredits(accounting,row);return;}
-    const preview=await api('sessions/'+encodeURIComponent(row.id)+'/credit-preview');
-    if(!preview.available||!preview.preview_only)throw new Error('The session credit preview is unavailable.');
-    if(dialog.open)dialog.close();
-    document.querySelector('#dialog-title').textContent='Credit Preview · '+preview.session.title;
-    const details=document.querySelector('#record-details');details.replaceChildren();
-    details.append(info('Preview only — no attendance has been verified and no credits have been transferred.'));
-    details.append(detailGrid({
-      session_date:preview.session.date,
-      library:preview.session.library,
-      approved_requests:preview.session.linked_requests,
-      credits_per_attending_learner:preview.service_credits,
-      volunteer_current_balance:preview.current_volunteer_balance,
-      maximum_potential_volunteer_earnings:preview.maximum_potential_earned,
-      transaction_types:preview.earned_type_id===1&&preview.spent_type_id===2?'Earned / Spent':'Not configured',
-    }));
-    details.append(element('h3','Linked learners — attendance not yet confirmed'));
-    const rows=preview.learners.map(learner=>({
-      id:learner.participant_id,
-      requester:learner.requester,
-      credits_if_attended:learner.service_credits,
-      current_balance:learner.current_learner_balance,
-      sufficient_balance:learner.enough_credits?'Yes':'No or unknown',
-      attendance:learner.attendance,
-    }));
-    details.append(table(rows,['requester','credits_if_attended','current_balance','sufficient_balance','attendance']));
-    for(const warning of preview.warnings)details.append(element('p',warning,'field-hint'));
-    details.append(info('Processing is disabled until we record attendance and guarantee each credit transfer can happen only once.'));
-    dialog.showModal();
-  }catch(error){notification.textContent=error.message;}
-}
-function renderAttendanceAndCredits(view,row) {
-  if(dialog.open)dialog.close();
-  document.querySelector('#dialog-title').textContent='Attendance & Time Credits · '+view.session.title;
-  const details=document.querySelector('#record-details');details.replaceChildren();
-  details.append(info('Only the Librarian assigned to this library may record attendance and process credits. Absent learners will not be charged.'));
-  details.append(detailGrid({
-    session_date:view.session.date,library:view.session.library,
-    linked_requests:view.session.linked_requests,
-    attendance_confirmed:view.confirmed+' of '+view.learners.length,
-    present_learners:view.present,absent_learners:view.absent,
-    credits_per_present_learner:view.credits_per_attendee,
-    volunteer_current_balance:view.volunteer_balance,
-    total_credits_if_processed:view.credits_to_transfer,
-  }));
-  const attendance=element('section',undefined,'session-plan-learners');
-  attendance.append(element('h3',view.can_confirm_attendance?'Confirm attendance':'Recorded attendance'));
-  const form=element('form',undefined,'editor-form');
-  const decisions=[];
-  for(const person of view.learners){
-    const wrapper=element('div',undefined,'form-group');
-    const caption=element('label',person.requester+' · '+(person.processed?'Credits processed':'Credits not yet processed'));
-    wrapper.append(caption);
-    if(view.can_confirm_attendance){
-      const input=element('select');input.required=true;
-      input.add(new Option('Select attendance',''));
-      input.add(new Option('Present','present'));
-      input.add(new Option('Absent','absent'));
-      input.setAttribute('aria-label','Attendance for '+person.requester);
-      wrapper.append(input);decisions.push({participant_id:person.participant_id,input});
-    }else{
-      wrapper.append(element('p','Attendance: '+person.attendance+' · Credits: '+(person.processed?'Processed':'Not processed'),'field-hint'));
-    }
-    attendance.append(wrapper);
-  }
-  const error=element('p',undefined,'form-error');error.setAttribute('role','alert');
-  if(view.can_confirm_attendance){
-    form.append(attendance);
-    const button=element('button','Save Attendance','button');button.type='submit';
-    form.append(error,button);
-    form.addEventListener('submit',async event=>{
-      event.preventDefault();
-      if(decisions.some(x=>!x.input.value)){error.textContent='Choose Present or Absent for every learner.';return;}
-      button.disabled=true;
-      for(const decision of decisions)decision.input.disabled=true;
-      try{
-        const result=await api('sessions/'+encodeURIComponent(row.id)+'/attendance','POST',{
-          decisions:decisions.map(x=>({participant_id:x.participant_id,attended:x.input.value==='present'}))
-        });
-        await showCreditPreview(row);
-        notification.textContent=result.message;
-      }catch(failure){
-        error.textContent=failure.message;
-      }finally{
-        button.disabled=false;
-        for(const decision of decisions)decision.input.disabled=false;
-      }
-    });
-    details.append(form);
-  }else details.append(attendance);
-  for(const warning of view.warnings)details.append(element('p',warning,'field-hint'));
-  if(view.can_process_credits===true){
-    details.append(action('Process Time Credits',()=>{
-      if(dialog.open)dialog.close();confirmCreditProcessing(row,view);
-    },'button'));
-  }else{
-    details.append(info('Processing is unavailable until attendance is confirmed and all required credit conditions are satisfied.'));
-  }
-  dialog.showModal();
-}
-function confirmCreditProcessing(row,view){
-  document.querySelector('#dialog-title').textContent='Confirm Time-Credit Transfer?';
-  const details=document.querySelector('#record-details');details.replaceChildren();
-  details.append(info('This permanently debits each Present Library User by '+view.credits_per_attendee+
-    ' credit(s) and awards the Volunteer '+view.credits_to_transfer+
-    ' credit(s). Absent learners are not charged. This action is recorded in transaction history.'));
-  const acknowledgment=element('label');
-  const checked=element('input');checked.type='checkbox';
-  acknowledgment.append(checked,document.createTextNode(' I have checked attendance, learner balances and the credit amount.'));
-  const error=element('p',undefined,'form-error');error.setAttribute('role','alert');
-  const cancel=action('Cancel',()=>{dialog.close();showCreditPreview(row);});
-  const confirm=action('Process Credits',async()=>{
-    if(!checked.checked)return;
-    confirm.disabled=true;cancel.disabled=true;checked.disabled=true;
-    dialog.dataset.busy='true';document.querySelector('#close-dialog').disabled=true;
-    try{
-      const result=await api('sessions/'+encodeURIComponent(row.id)+'/process-credits','POST',{});
-      await saved(result.message);
-    }catch(failure){error.textContent=failure.message;}
-    finally{
-      checked.disabled=false;cancel.disabled=false;confirm.disabled=!checked.checked;
-      dialog.dataset.busy='false';document.querySelector('#close-dialog').disabled=false;
-    }
-  },'button');
-  confirm.disabled=true;checked.addEventListener('change',()=>{confirm.disabled=!checked.checked;});
-  const controls=element('div',undefined,'form-actions');controls.append(cancel,confirm);
-  details.append(acknowledgment,error,controls);dialog.showModal();
 }
 function confirmSessionCompletion(row) {
   if(!isLibrarian||row.can_complete!==true)return;
