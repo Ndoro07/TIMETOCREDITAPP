@@ -124,13 +124,88 @@ function previewFrom(state){
   if(present.length&&present.every(p=>p.processed))warnings.push('All confirmed attendees have already been processed; no repeat transfer is possible.');
   return {
     available:true,session:{id:session.id,title:session.session_title,date:session.session_date,
-      library:session.library_name,status_id:session.status_id,linked_requests:session.linked_requests},
+      start_time:session.start_time,end_time:session.end_time,platform:session.platform,
+      volunteer:session.volunteer,library:session.library_name,status_id:session.status_id,
+      status_name:session.status_name,linked_requests:session.linked_requests},
     learners,confirmed:learners.length-unconfirmed,present:present.length,absent:absent.length,
     type_ids:types.ready?{earned:1,spent:2}:null,
     can_confirm_attendance:attendance.size===0&&settlements.size===0,
     can_process_credits:canProcess,volunteer_balance:consistentVolunteer?volunteerBalance:null,
+    volunteer_balance_after:consistentVolunteer&&potential!==null&&potential<=MAX_INT-volunteerBalance?volunteerBalance+potential:null,
     credits_per_attendee:creditsValid?amount:null,credits_to_transfer:potential,warnings,
   };
+}
+const ACCOUNTING_SESSION_PROJECTION=`SELECT a.id,a.session_title,a.service_name,a.volunteer,a.library_name,
+  a.session_date,a.start_time,a.end_time,a.platform,a.status_id,a.status_name,a.linked_requests,
+  (SELECT COUNT(*) FROM dbo.Session_participants sp
+    JOIN dbo.Session_attendance attendance ON attendance.participant_id=sp.PARTICIPANT_ID
+    WHERE sp.SESSION_ID=a.id) AS attendance_count,
+  (SELECT COUNT(*) FROM dbo.Session_participants sp
+    JOIN dbo.Session_attendance attendance ON attendance.participant_id=sp.PARTICIPANT_ID
+    WHERE sp.SESSION_ID=a.id AND attendance.attended=1) AS present_count,
+  (SELECT COUNT(*) FROM dbo.Session_participants sp
+    JOIN dbo.Session_attendance attendance ON attendance.participant_id=sp.PARTICIPANT_ID
+    JOIN dbo.Session_credit_settlements settlement ON settlement.attendance_id=attendance.attendance_id
+    WHERE sp.SESSION_ID=a.id) AS settlement_count
+  FROM authorized a WHERE a.status_id=@completedStatus`;
+function processingState(row){
+  const attendance=Number(row.attendance_count),present=Number(row.present_count),settled=Number(row.settlement_count),linked=Number(row.linked_requests);
+  if(![attendance,present,settled,linked].every(Number.isSafeInteger)||linked<1||attendance<0||present<0||settled<0||
+     attendance>linked||present>attendance||settled>present)
+    return {credit_processing_status:'Review required',credit_processing_selectable:false};
+  if(attendance===linked&&present===0&&settled===0)
+    return {credit_processing_status:'No credits due',credit_processing_selectable:false};
+  if(attendance===linked&&present>0&&settled===present)
+    return {credit_processing_status:'Processed',credit_processing_selectable:false};
+  if(attendance===0&&settled===0)
+    return {credit_processing_status:'Attendance required',credit_processing_selectable:true};
+  if(attendance===linked&&present>0&&settled===0)
+    return {credit_processing_status:'Ready to process',credit_processing_selectable:true};
+  return {credit_processing_status:'Review required',credit_processing_selectable:false};
+}
+async function listAccountingSessions({connect=withConnection}={},context,options={}){
+  if(context?.role!=='Operator'||!validId(context.personId)||!validId(context.libraryId))
+    fail('An assigned Librarian account is required.',403);
+  const page=validId(options.page??1),pageSize=validId(options.pageSize??20);
+  if(!page||!pageSize||pageSize>100)fail('Invalid pagination or filter value.',400);
+  const search=options.search===undefined?'':options.search;
+  if(typeof search!=='string'||search.length>100)fail('Invalid search.',400);
+  return connect(async(pool,sql)=>{
+    const tx=new sql.Transaction(pool);let finished=false;
+    tx.on('rollback',()=>{finished=true;});
+    await tx.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);
+    async function query(statement,parameters={}){
+      const request=new sql.Request(tx);
+      for(const [name,value] of Object.entries(parameters)){
+        if(!/^[A-Za-z][A-Za-z0-9_]*$/.test(name))throw Error('Invalid SQL parameter.');
+        request.input(name,typeof value==='number'?sql.Int:sql.NVarChar(sql.MAX),value);
+      }
+      return request.query(statement);
+    }
+    try{
+      const lock=await query("DECLARE @result int; EXEC @result=sys.sp_getapplock @Resource=N'TIMETOCREDITAPP:admin-writes',@LockMode='Shared',@LockOwner='Transaction',@LockTimeout=10000; SELECT @result AS result;");
+      if(!Number.isInteger(lock.recordset?.[0]?.result)||lock.recordset[0].result<0)
+        fail('Attendance or credit processing is busy. Please retry.');
+      verifyAttendanceStage((await query(SCHEMA_QUERY)).recordsets);
+      const statuses=(await query('SELECT status_id,status_name FROM dbo.Statuses WITH (HOLDLOCK);')).recordset;
+      const completedStatus=resolveStatus(statuses,'completed');
+      const parameters={personId:context.personId,libraryId:context.libraryId,role:'Operator',completedStatus,
+        search:search.trim(),offset:(page-1)*pageSize,pageSize};
+      const filtered=`SELECT * FROM (${ACCOUNTING_SESSION_PROJECTION}) processing
+        WHERE (@search='' OR CHARINDEX(@search,CONCAT(session_title,' ',service_name,' ',volunteer,' ',library_name,' ',platform))>0)`;
+      const statement=scopeSql(`${SESSION_CTE} SELECT COUNT(*) AS total FROM (${filtered}) eligible;
+        ${SESSION_CTE} SELECT * FROM (${filtered}) eligible ORDER BY id DESC OFFSET @offset ROWS FETCH NEXT @pageSize ROWS ONLY;`,REQUIRED_STAGE);
+      const result=await query(statement,parameters);
+      const total=result.recordsets?.[0]?.[0]?.total,rows=result.recordsets?.[1];
+      if(!Number.isSafeInteger(total)||total<0||!Array.isArray(rows))fail('Completed session status could not be verified.');
+      const projected=rows.map(row=>({...row,...processingState(row)}));
+      await tx.commit();finished=true;
+      return {available:true,rows:projected,total,page,pageSize,scope:'verified-credit-processing-sessions'};
+    }catch(error){
+      if(!finished)await tx.rollback().catch(()=>{});
+      throw error;
+    }
+  });
 }
 async function inAccountingTransaction({connect=withConnection}={},context,sessionId,work){
   if(context?.role!=='Operator'||!validId(context.personId)||!validId(context.libraryId))
@@ -156,7 +231,7 @@ async function inAccountingTransaction({connect=withConnection}={},context,sessi
       verifyAttendanceStage((await query(SCHEMA_QUERY)).recordsets);
       const args={personId:context.personId,libraryId:context.libraryId,role:'Operator',sessionId};
       const sessionQuery=await query(scopeSql(SESSION_CTE+
-          ' SELECT id,session_title,session_date,service_id,library_id,library_name,status_id,linked_requests FROM authorized WHERE id=@sessionId;',REQUIRED_STAGE),args);
+          ' SELECT id,session_title,session_date,start_time,end_time,platform,volunteer,service_id,library_id,library_name,status_id,status_name,linked_requests FROM authorized WHERE id=@sessionId;',REQUIRED_STAGE),args);
       const operatorQuery=await query('SELECT operator_id FROM dbo.Operators WITH (UPDLOCK,HOLDLOCK) WHERE person_id=@personId AND library_id=@libraryId;',args);
       const participantQuery=await query(scopeSql(SESSION_CTE+
           ' SELECT vl.participant_id,vl.request_id,vl.requester,vl.service_id,vl.library_id,vl.luid,vl.llid,vl.vlid,s.time_credit AS service_credits,lu.credit_balance AS learner_balance,vm.credit_balance AS volunteer_balance'+
@@ -230,13 +305,15 @@ async function processCredits(options,ctx,id,body){
     if(attendance.size!==participants.length)
       fail('Confirm Present or Absent for every learner before processing credits.');
     const present=participants.filter(p=>attendance.get(p.participant_id)?.attended===true);
-    if(!present.length)return {saved:true,processed:0,total_credits:0,message:'No learners were Present. No credits transferred.'};
+    if(!present.length)return {saved:true,processed:0,total_credits:0,total_spent:0,total_earned:0,transactions:[],message:'No learners were Present. No credits transferred.'};
     if(new Set(participants.map(p=>p.llid)).size!==participants.length)
       fail('The session contains more than one request for a single learner. Credit processing is blocked.');
     if(settlements.size){
       if(settlements.size!==present.length||present.some(p=>!settlements.has(p.participant_id)))
         fail('A partially processed session needs separate Librarian review.');
-      return {saved:true,already_processed:true,processed:present.length,total_credits:present.reduce((n,p)=>n+p.service_credits,0),
+      const total=present.reduce((n,p)=>n+p.service_credits,0);
+      return {saved:true,already_processed:true,processed:present.length,total_credits:total,total_spent:total,total_earned:total,
+        transactions:present.map(p=>({learner:p.requester,spent_credits:settlements.get(p.participant_id).credit_amount,earned_credits:settlements.get(p.participant_id).credit_amount})),
         message:'These credits were already processed. No duplicate transactions were recorded.'};
     }
     const {earned,spent}=transactionTypeIds(typesRows);
@@ -255,6 +332,7 @@ async function processCredits(options,ctx,id,body){
     if(present.some(p=>!Number.isSafeInteger(p.learner_balance)||p.learner_balance<amount))
       fail('At least one attending learner has insufficient credits. No credits were transferred.');
     const date=localDate();
+    const transactions=[];
     for(const p of present){
       const result=await query(
         'UPDATE dbo.Libraryusers_libraries SET credit_balance=credit_balance-@amount'+
@@ -289,8 +367,9 @@ async function processCredits(options,ctx,id,body){
         {attendanceId,spentId,earnedId,llid:p.llid,vlid:p.vlid,amount,operatorId});
       if(ledger.recordset?.length!==1||!validId(ledger.recordset[0].id)||ledger.recordset[0].attendance_id!==attendanceId)
         fail('The settlement ledger could not be saved.');
+      transactions.push({learner:p.requester,spent_credits:amount,earned_credits:amount});
     }
-    return {saved:true,already_processed:false,processed:present.length,total_credits:total,
+    return {saved:true,already_processed:false,processed:present.length,total_credits:total,total_spent:total,total_earned:total,transactions,
       message:'Processed '+total+' credit(s) for '+present.length+' attending learner(s). Absent learners were not charged.'};
   });
 }
@@ -298,6 +377,10 @@ function createSessionAccountingService({enabled=process.env.SESSION_ACCOUNTING_
   const options={connect};
   return Object.freeze({
     enabled:enabled===true,
+    async listSessions(ctx,options){
+      if(!enabled)return {available:false,reason:'Attendance and credit settlement are not enabled. Existing session and credit previews remain read-only.',rows:[],total:null};
+      return listAccountingSessions({connect},ctx,options);
+    },
     async preview(ctx,id){
       if(!enabled)return {available:false,reason:'Attendance and credit settlement are not enabled. Existing session and credit previews remain read-only.'};
       return readAccounting(options,ctx,id);
@@ -314,4 +397,4 @@ function createSessionAccountingService({enabled=process.env.SESSION_ACCOUNTING_
 }
 module.exports={createSessionAccountingService,readAccounting,confirmAttendance,processCredits,
   inAccountingTransaction,validateParticipants,parseDecisions,previewFrom,transactionTypeIds,storedAttendance,
-  storedSettlements,localDate};
+  storedSettlements,localDate,listAccountingSessions,processingState,ACCOUNTING_SESSION_PROJECTION};

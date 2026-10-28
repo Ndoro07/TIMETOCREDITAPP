@@ -45,9 +45,13 @@ function createOperatorRouter(repository=createOperatorRepository(),service=crea
   router.get('/reports.csv',async(req,res)=>res.type('text/csv; charset=utf-8').attachment('librarian-reports.csv').send(reportCsv(await repository.reports(req.librarianLibraryId,{...context(req),role:'Operator'}))));
   router.get('/:resource',async(req,res,next)=>{
     if(!RESOURCES.has(req.params.resource))return next();
-    if(Object.keys(req.query).some((key)=>!['libraryId','search','page','pageSize','status','dateFrom','dateTo'].includes(key)))throw new AccessError('Unknown list filter.',400);
-    const options=listOptions(req.params.resource,req.query);
-    const result=await (req.params.resource==='sessions' && repository.sessionList ? repository.sessionList({...context(req),role:'Operator'},options) : repository.list(req.params.resource,req.librarianLibraryId,options));
+    if(Object.keys(req.query).some((key)=>!['libraryId','search','page','pageSize','status','dateFrom','dateTo','creditProcessing'].includes(key)))throw new AccessError('Unknown list filter.',400);
+    const {creditProcessing,...filters}=req.query;
+    if(creditProcessing!==undefined&&(req.params.resource!=='sessions'||creditProcessing!=='true'))throw new AccessError('Invalid credit-processing filter.',400);
+    const options=listOptions(req.params.resource,filters);
+    const result=req.params.resource==='sessions'&&creditProcessing==='true'
+      ?await accounting.listSessions({...context(req),role:'Operator'},options)
+      :await (req.params.resource==='sessions' && repository.sessionList ? repository.sessionList({...context(req),role:'Operator'},options) : repository.list(req.params.resource,req.librarianLibraryId,options));
     res.json(req.params.resource==='sessions'?annotateSessions(result):result);
   });
   router.get('/:resource/:id',async(req,res,next)=>{

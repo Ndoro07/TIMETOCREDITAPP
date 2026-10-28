@@ -5,7 +5,8 @@ const {stageReport}=require('../fixtures/schema-stages');
 const {extended}=require('../backend/database/contracts/attendance-extension');
 const {detectStage,verifyAttendanceStage}=require('../backend/database/stages');
 const {SCHEMA_QUERY}=require('../backend/database/schema');
-const {readAccounting,confirmAttendance,processCredits,createSessionAccountingService}=require('../backend/sessions/accounting-service');
+const {readAccounting,confirmAttendance,processCredits,createSessionAccountingService,
+  listAccountingSessions,processingState}=require('../backend/sessions/accounting-service');
 const ctx={personId:12,libraryId:1,role:'Operator'};
 const decisions=[{participant_id:21,attended:true},{participant_id:22,attended:false}];
 function extensionRecordsets(){
@@ -19,7 +20,7 @@ function mock({stage='extended',statuses=[
   {status_id:4,status_name:'Approved'},
   {status_id:6,status_name:'Completed'},
   {status_id:8,status_name:'Credits Processed'},
-],sessionStatus=6,participants}={}){
+],sessionStatus=6,participants,listRows}={}){
   const state={
     balances:{21:6,22:6},volunteerBalance:10,
     attendance:[],settlements:[],transactions:[],
@@ -29,6 +30,7 @@ function mock({stage='extended',statuses=[
       {participant_id:21,request_id:41,requester:'First Learner',service_id:4,library_id:1,luid:1,llid:21,vlid:7,service_credits:2},
       {participant_id:22,request_id:42,requester:'Second Learner',service_id:4,library_id:1,luid:2,llid:22,vlid:7,service_credits:2},
     ],
+    listRows:listRows||[],
   };
   const schemaSets=stage==='extended'?extensionRecordsets():[
     ...(()=>{const r=stageReport(stage);return [r.columns,r.indexes,r.foreignKeys,r.checks,r.triggers,[r.context]]})(),
@@ -58,6 +60,7 @@ function mock({stage='extended',statuses=[
         if(q===SCHEMA_QUERY)return {recordsets:schemaSets};
         if(q.includes('FROM authorized WHERE id=@sessionId'))return result([{
           id:9,session_title:'Class',session_date:'2026-10-21',
+          start_time:'10:00',end_time:'11:00',platform:'Teams',volunteer:'Tutor Example',status_name:'Completed',
           service_id:4,library_id:1,library_name:'Central Library',
           status_id:state.sessionStatus,linked_requests:state.participants.length,
         }]);
@@ -75,6 +78,7 @@ function mock({stage='extended',statuses=[
         if(q.startsWith('SELECT ttid,type_name FROM dbo.Transaction_types'))return result([
           {ttid:1,type_name:'Earned'},{ttid:2,type_name:'Spent'}
         ]);
+        if(q.includes('AS attendance_count')&&q.includes('OFFSET @offset ROWS'))return {recordsets:[[{total:state.listRows.length}],structuredClone(state.listRows)]};
         if(q.startsWith('INSERT dbo.Session_attendance')){
           const id=++state.lastAttendanceId;
           state.attendance.push({attendance_id:id,participant_id:this.p.participantId,attended:this.p.attended,
@@ -170,6 +174,33 @@ test('explicit Present/Absent confirmation writes each participant once and safe
   await assert.rejects(confirmAttendance(opts(f),ctx,9,{decisions:[{participant_id:21,attended:false},decisions[1]]}),{status:409});
   assert.equal(f.state.attendance.length,2);
 });
+test('credit-processing session list distinguishes eligible, processed and inconsistent records',async()=>{
+  assert.deepEqual(processingState({linked_requests:2,attendance_count:0,present_count:0,settlement_count:0}),
+    {credit_processing_status:'Attendance required',credit_processing_selectable:true});
+  assert.deepEqual(processingState({linked_requests:2,attendance_count:2,present_count:1,settlement_count:0}),
+    {credit_processing_status:'Ready to process',credit_processing_selectable:true});
+  assert.deepEqual(processingState({linked_requests:2,attendance_count:2,present_count:1,settlement_count:1}),
+    {credit_processing_status:'Processed',credit_processing_selectable:false});
+  assert.deepEqual(processingState({linked_requests:2,attendance_count:2,present_count:0,settlement_count:0}),
+    {credit_processing_status:'No credits due',credit_processing_selectable:false});
+  assert.deepEqual(processingState({linked_requests:2,attendance_count:1,present_count:1,settlement_count:0}),
+    {credit_processing_status:'Review required',credit_processing_selectable:false});
+  const base={id:9,session_title:'Class',service_name:'Maths',volunteer:'Tutor Example',library_name:'Central Library',
+    session_date:'2026-10-21',start_time:'10:00',end_time:'11:00',platform:'Teams',status_id:6,status_name:'Completed',linked_requests:2};
+  const f=mock({listRows:[
+    {...base,attendance_count:0,present_count:0,settlement_count:0},
+    {...base,id:10,attendance_count:2,present_count:1,settlement_count:1},
+  ]});
+  const result=await listAccountingSessions(opts(f),ctx,{page:1,pageSize:10,search:'Class'});
+  assert.equal(result.total,2);assert.equal(result.rows[0].credit_processing_status,'Attendance required');
+  assert.equal(result.rows[1].credit_processing_status,'Processed');
+  assert(f.state.queries.some(sql=>sql.includes("@LockMode='Shared'")));
+  const listSql=f.state.queries.find(sql=>sql.includes('AS attendance_count'));
+  assert(listSql.includes('a.status_id=@completedStatus'));
+  assert(listSql.includes('Session_credit_settlements'));
+  assert(!listSql.includes('Sessions_meetings_backup'));
+  assert.equal(f.state.events.at(-1),'commit');
+});
 test('one Present learner spends 2 and Volunteer earns 2; Absent learner remains unchanged; retries do nothing',async()=>{
   const f=mock();await confirmAttendance(opts(f),ctx,9,{decisions});
   const before=await readAccounting(opts(f),ctx,9);
@@ -177,6 +208,8 @@ test('one Present learner spends 2 and Volunteer earns 2; Absent learner remains
   assert.equal(before.present,1);assert.equal(before.absent,1);
   const paid=await processCredits(opts(f),ctx,9,{});
   assert.equal(paid.processed,1);assert.equal(paid.total_credits,2);
+  assert.equal(paid.total_spent,2);assert.equal(paid.total_earned,2);
+  assert.deepEqual(paid.transactions,[{learner:'First Learner',spent_credits:2,earned_credits:2}]);
   assert.equal(f.state.balances[21],4);assert.equal(f.state.balances[22],6);
   assert.equal(f.state.volunteerBalance,12);
   assert.deepEqual(f.state.transactions.map(r=>r.ttid),[2,1]);
@@ -188,6 +221,7 @@ test('one Present learner spends 2 and Volunteer earns 2; Absent learner remains
   assert.equal(f.state.settlements[0].earned_transaction_id,f.state.transactions[1].transaction_id);
   const again=await processCredits(opts(f),ctx,9,{});
   assert.equal(again.already_processed,true);
+  assert.deepEqual(again.transactions,paid.transactions);
   assert.equal(f.state.transactions.length,2);assert.equal(f.state.volunteerBalance,12);
 });
 test('two Present learners each spend 2; Volunteer earns total of 4',async()=>{

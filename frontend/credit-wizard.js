@@ -2,7 +2,7 @@
 // Librarian-only guided client view. The Operator backend remains the authority for
 // library scope, Completed sessions, attendance, balances and idempotent settlements.
 const librarianCreditWizard = {
-  sessionId:null, view:null, step:'choose', result:null,
+  sessionId:null, selectedSession:null, view:null, step:'choose', result:null,
   search:'', page:1, request:0
 };
 function creditWizardActive(run,request) {
@@ -12,6 +12,7 @@ function creditWizardActive(run,request) {
 function creditWizardReset() {
   librarianCreditWizard.request+=1;
   librarianCreditWizard.sessionId=null;
+  librarianCreditWizard.selectedSession=null;
   librarianCreditWizard.view=null;
   librarianCreditWizard.result=null;
   librarianCreditWizard.step='choose';
@@ -59,8 +60,9 @@ function creditWizardSummary(view) {
   const copy=element('div');
   copy.append(element('p','SELECTED COMPLETED SESSION','credit-wizard-overline'),
     element('h3',String(view.session.title),'credit-wizard-session-title'));
-  const sub=element('p',String(view.session.library||'')+
-    (view.session.date?' · '+String(view.session.date):''),'credit-wizard-session-meta');
+  const time=[view.session.start_time,view.session.end_time].filter(Boolean).join('–');
+  const sub=element('p',[view.session.volunteer,view.session.library,view.session.date,time,view.session.platform]
+    .filter(Boolean).map(String).join(' · '),'credit-wizard-session-meta');
   copy.append(sub);
   section.append(copy);
   const chips=element('div',undefined,'credit-wizard-session-chips');
@@ -89,7 +91,7 @@ async function renderCreditProcessingWizard(run) {
 async function creditWizardChooseSession(run) {
   const request=++librarianCreditWizard.request;
   const query=new URLSearchParams({
-    page:String(librarianCreditWizard.page),pageSize:'10',status:'Completed'
+    page:String(librarianCreditWizard.page),pageSize:'10',creditProcessing:'true'
   });
   if(librarianCreditWizard.search.trim())query.set('search',librarianCreditWizard.search.trim());
   let data;
@@ -135,22 +137,47 @@ async function creditWizardChooseSession(run) {
     creditWizardChooseSession(run);
   });
   card.append(form);
-  const rows=Array.isArray(data.rows)?data.rows.filter(row=>
-    Number(row.status_id)===6 || String(row.status_name||'').trim().toLowerCase()==='completed'):[];
+  const rows=Array.isArray(data.rows)?data.rows:[];
   if(rows.length){
-    const list=element('div',undefined,'credit-wizard-session-list');
+    const scroll=element('div',undefined,'table-scroll credit-wizard-session-table-wrap');
+    scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','Completed sessions eligible for credit review');
+    const grid=element('table',undefined,'credit-wizard-session-table');
+    const head=element('thead'),heading=element('tr');
+    for(const label of ['Session name','Volunteer','Library','Session date','Start time','End time','Session status','Credit-processing status','Action']){
+      const cell=element('th',label);cell.scope='col';heading.append(cell);
+    }
+    head.append(heading);grid.append(head);
+    const list=element('tbody');
+    let nextSession=librarianCreditWizard.selectedSession&&rows.find(row=>Number(row.id)===Number(librarianCreditWizard.selectedSession.id))
+      ?librarianCreditWizard.selectedSession:null;
     for(const row of rows) {
-      const entry=element('div',undefined,'credit-wizard-session-row');
-      const details=element('div',undefined,'credit-wizard-session-row-info');
-      details.append(element('strong',String(row.session_title||'Completed session'),'credit-wizard-row-title'));
-      details.append(element('p',[row.service_name,row.session_date,row.volunteer].filter(Boolean).join(' · '),'credit-wizard-row-meta'));
-      details.append(element('span',String(row.linked_requests??0)+' linked '+(Number(row.linked_requests)===1?'request':'requests'),'credit-wizard-row-request-count'));
-      const choose=action('Start wizard',()=>creditWizardSelectSession(row,run),'button');
-      choose.setAttribute('aria-label','Start credit processing for '+String(row.session_title||'session'));
-      entry.append(details,choose);
+      const entry=element('tr');
+      const titleCell=element('td');titleCell.append(element('strong',String(row.session_title||'Completed session'),'credit-wizard-row-title'));
+      entry.append(titleCell,element('td',String(row.volunteer||'—')),element('td',String(row.library_name||'—')),
+        element('td',String(row.session_date||'—')),element('td',String(row.start_time||'—')),
+        element('td',String(row.end_time||'—')));
+      const sessionStatus=element('td'),sessionBadge=element('span',String(row.status_name||'Completed'),'credit-wizard-status');
+      sessionBadge.dataset.status='completed';sessionStatus.append(sessionBadge);entry.append(sessionStatus);
+      const processingCell=element('td'),processingBadge=element('span',String(row.credit_processing_status||'Review required'),'credit-wizard-status');
+      processingBadge.dataset.status=String(row.credit_processing_status||'review required').toLowerCase().replace(/\s+/g,'-');
+      processingCell.append(processingBadge);entry.append(processingCell);
+      const actionCell=element('td');
+      const selectable=row.credit_processing_selectable===true;
+      const selected=selectable&&Number(librarianCreditWizard.selectedSession?.id)===Number(row.id);
+      const choose=action(selectable?(selected?'Selected':'Select'):row.credit_processing_status==='Processed'?'Processed':'Unavailable',()=>{
+        librarianCreditWizard.selectedSession=row;
+        for(const item of list.querySelectorAll('tr'))item.dataset.selected='false';
+        for(const button of list.querySelectorAll('button'))if(!button.disabled)button.textContent='Select';
+        entry.dataset.selected='true';choose.textContent='Selected';nextSession=row;next.disabled=false;
+      },'secondary');
+      choose.disabled=!selectable;choose.setAttribute('aria-label',(selectable?'Select ':'Unavailable ')+String(row.session_title||'session'));
+      actionCell.append(choose);entry.append(actionCell);entry.dataset.selected=String(selected);
       list.append(entry);
     }
-    card.append(list);
+    grid.append(list);scroll.append(grid);card.append(scroll);
+    const next=action('Next',()=>{if(nextSession)creditWizardSelectSession(nextSession,run);},'button');
+    next.disabled=!nextSession;
+    card.append(creditWizardActions(next));
   } else {
     creditWizardNotice(card,'No completed sessions match this search. Complete eligible online sessions on Monitor Sessions first.','warning');
   }
@@ -175,6 +202,7 @@ async function creditWizardSelectSession(row,run) {
   if(!creditWizardActive(run)||!Number.isSafeInteger(Number(row.id))||
      Number(row.id)<1)return;
   librarianCreditWizard.sessionId=Number(row.id);
+  librarianCreditWizard.selectedSession=row;
   librarianCreditWizard.result=null;
   librarianCreditWizard.step='attendance';
   const preview=element('p','Loading verified session attendance…','credit-wizard-loading');
@@ -207,9 +235,7 @@ async function creditWizardLoadSelected(run) {
   if(!view.session||Number(view.session.id)!==id||!Array.isArray(view.learners))
     throw new Error('The selected session details could not be verified.');
   librarianCreditWizard.view=view;
-  if(librarianCreditWizard.step!=='result') {
-    librarianCreditWizard.step=view.can_confirm_attendance?'attendance':'review';
-  }
+  if(!['attendance','review','result'].includes(librarianCreditWizard.step))librarianCreditWizard.step='attendance';
   creditWizardShowSelected(run);
 }
 async function creditWizardRefresh(run){
@@ -238,6 +264,20 @@ function creditWizardAttendance(run,view) {
   const card=creditWizardPanel('Step 2 · Confirm actual attendance');
   creditWizardNotice(card,'Mark every linked learner Present or Absent based on actual session participation. Saving attendance does not transfer credits.');
   creditWizardNotice(card,'Attendance is recorded permanently in this workflow. Check your selections before saving.','warning');
+  if(view.can_confirm_attendance!==true){
+    const list=element('div',undefined,'credit-wizard-review-learners');
+    for(const learner of view.learners){
+      const row=element('div',undefined,'credit-wizard-review-row');
+      const person=element('div',undefined,'credit-wizard-review-person');
+      person.append(element('strong',String(learner.requester)),element('span','Attendance has been recorded and is read-only in this workflow.'));
+      const status=element('span',String(learner.attendance),'credit-wizard-attendance-status');
+      status.dataset.attendance=String(learner.attendance).toLowerCase();row.append(person,status);list.append(row);
+    }
+    card.append(list,creditWizardActions(
+      action('Back',()=>creditWizardBackToList(run),'secondary'),
+      action('Next',()=>{librarianCreditWizard.step='review';creditWizardShowSelected(run);},'button')));
+    content.append(card);return;
+  }
   const form=element('form',undefined,'credit-wizard-attendance-form');
   const decisions=[];
   for(const learner of view.learners) {
@@ -260,7 +300,7 @@ function creditWizardAttendance(run,view) {
   agreement.append(checkbox,document.createTextNode(' I confirm these Present/Absent decisions reflect actual attendance and understand they cannot be edited here after saving.'));
   const error=element('p',undefined,'form-error');error.setAttribute('role','alert');
   const submit=element('button','Save Attendance & Continue','button');submit.type='submit';
-  const back=action('Choose another session',()=>creditWizardBackToList(run),'secondary');
+  const back=action('Back',()=>creditWizardBackToList(run),'secondary');
   form.append(agreement,error,creditWizardActions(back,submit));
   form.addEventListener('submit',async event=>{
     event.preventDefault();
@@ -305,7 +345,10 @@ function creditWizardReview(run,view) {
     ['Present learners',view.present],
     ['Absent learners',view.absent],
     ['Credits per learner',view.credits_per_attendee],
-    ['Total credits to transfer',view.credits_to_transfer]
+    ['Total credits to deduct',view.credits_to_transfer],
+    ['Total credits Volunteer earns',view.credits_to_transfer],
+    ['Volunteer balance before',view.volunteer_balance],
+    ['Volunteer balance after',view.volunteer_balance_after]
   ]){
     const tile=element('div',undefined,'credit-wizard-summary-tile');
     tile.append(element('span',caption),element('strong',value==null?'Unavailable':String(value)));
@@ -317,8 +360,9 @@ function creditWizardReview(run,view) {
     const row=element('div',undefined,'credit-wizard-review-row');
     const person=element('div',undefined,'credit-wizard-review-person');
     person.append(element('strong',String(learner.requester)),
-      element('span','Balance: '+(learner.learner_balance==null?'Unavailable':String(learner.learner_balance))+
-        ' credits · '+(learner.processed?'Already processed':'Not processed')));
+      element('span','Balance before: '+(learner.learner_balance==null?'Unavailable':String(learner.learner_balance))+
+        ' credits · Credit amount: '+(learner.credit_amount==null?'Unavailable':String(learner.credit_amount))+
+        ' · '+(learner.processed?'Already processed':learner.attendance==='Absent'?'No deduction':'Pending')));
     const status=element('span',String(learner.attendance),'credit-wizard-attendance-status');
     status.dataset.attendance=String(learner.attendance).toLowerCase();
     row.append(person,status);list.append(row);
@@ -329,7 +373,7 @@ function creditWizardReview(run,view) {
   card.append(list);
   if(Array.isArray(view.warnings))for(const message of view.warnings)creditWizardNotice(card,message,'warning');
   const actions=creditWizardActions();
-  const choose=action('Choose another session',()=>creditWizardBackToList(run),'secondary');
+  const choose=action('Back',()=>{librarianCreditWizard.step='attendance';creditWizardShowSelected(run);},'secondary');
   const refresh=action('Refresh review',()=>creditWizardRefresh(run),'secondary');
   actions.append(choose,refresh);
   if(view.can_process_credits===true){
@@ -408,6 +452,17 @@ function creditWizardResult(run,view) {
       summary.append(tile);
     }
     card.append(summary);
+    if(Array.isArray(result.transactions)&&result.transactions.length){
+      card.append(element('h3','Processed transaction records'));
+      const transactionList=element('div',undefined,'credit-wizard-review-learners');
+      for(const record of result.transactions){
+        const row=element('div',undefined,'credit-wizard-review-row');
+        const person=element('div',undefined,'credit-wizard-review-person');
+        person.append(element('strong',String(record.learner)),element('span','Spent '+String(record.spent_credits)+' · Earned '+String(record.earned_credits)));
+        const status=element('span','Processed','credit-wizard-status');status.dataset.status='processed';row.append(person,status);transactionList.append(row);
+      }
+      card.append(transactionList);
+    }
     creditWizardNotice(card,'The transaction history records the debit (Spent) and matching Volunteer credit (Earned) for each eligible attendee. No absent learner is charged.');
     const controls=creditWizardActions(action('Process another session',()=>creditWizardBackToList(run),'secondary'));
     const history=element('a','View Transactions','button');history.href='#transactions';

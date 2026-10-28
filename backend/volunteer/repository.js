@@ -49,7 +49,7 @@ function createVolunteerRepository({query=runQuery,inspect=inspectSchema}={}) {
   async function list(resource,personId,libraryId,options) {
     if(resource==='transactions'){
       const history=await ledgerHistory.list('Volunteer',personId,libraryId,options);
-      return history.available?history:unavailable('transactions');
+      return history;
     }
     if(['sessions','session-scheduling'].includes(resource))return unavailable(resource);
     if(['categories','locations'].includes(resource))return shared.list(resource,null,options);

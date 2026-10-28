@@ -14,7 +14,7 @@ test('homepage and stylesheet are served without a database connection', async (
   const base = await serve(t, { readDatabaseName: () => { throw new Error('must not connect'); } });
   const response = await fetch(base);
   assert.equal(response.status, 200);
-  assert.match(await response.text(), /<h1>Library Learning Services and Credits System<\/h1>/);
+  assert.match(await response.text(), /<h1>Share knowledge\.<br><span>Grow together\.<\/span><\/h1>/);
   assert.equal((await fetch(`${base}/styles.css`)).status, 200);
 });
 

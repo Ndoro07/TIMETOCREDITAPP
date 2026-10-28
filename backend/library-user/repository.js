@@ -43,7 +43,7 @@ function createLibraryUserRepository({query=runQuery,inspect=inspectSchema}={}) 
   async function list(resource,personId,libraryId,options){
     if(resource==='transactions'){
       const history=await ledgerHistory.list('Library User',personId,libraryId,options);
-      return history.available?history:unavailable('transactions');
+      return history;
     }
     if(['sessions','joined-sessions'].includes(resource))return unavailable(resource);
     if(['categories','locations'].includes(resource))return shared.list(resource,null,options);
