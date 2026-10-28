@@ -6539,3 +6539,15 @@ body.library-user-workspace-page dialog button:not(.secondary):not(.text-button)
 @media(prefers-reduced-motion:reduce) {
   .workspace-help-link,.workspace-help-button { transition: none; }
 }
+
+/* Keep the shared header usable at narrow phone widths with two actions. */
+@media(max-width:420px){
+  .topbar-actions { gap: .3rem; }
+  .brand-subtitle { display: none; }
+  .workspace-help-button { min-width: 38px; min-height: 40px; padding: .45rem; }
+  .topbar #logout { min-height: 40px; }
+}
+@media(max-width:360px){
+  .topbar #logout span { display: none; }
+  .topbar #logout { min-width: 39px; padding: .45rem; }
+}
