@@ -5300,3 +5300,561 @@ body.library-user-libraries-page { background: #f3f7f9; }
   .library-user-library-detail { display: block; }
   .library-user-library-detail dd { text-align: left; margin-top: .18rem; }
 }
+
+/* Library User workspace: shared navy/teal/white system for every secondary page.
+   This scope leaves Administrator, Librarian and Volunteer pages unchanged. */
+body.library-user-workspace-page {
+  --lu-ink: #173c55;
+  --lu-muted: #647e8d;
+  --lu-line: #dce8ec;
+  --lu-teal: #087f76;
+  background: #f3f7f9;
+  color: var(--lu-ink);
+}
+.library-user-workspace-page .topbar {
+  background: #fff;
+  border-bottom-color: #e1eaee;
+}
+.library-user-workspace-page .header-role {
+  background: #e6f5f0;
+  color: #086e65;
+  border: 1px solid #d0e8e2;
+  font-weight: 750;
+}
+.library-user-workspace-page .breadcrumb {
+  color: #657f8f;
+  margin-bottom: 1.4rem;
+}
+.library-user-workspace-page .page-heading {
+  gap: 1.1rem;
+  align-items: center;
+  margin: .55rem 0 1.55rem;
+}
+.library-user-workspace-page .page-heading .scope {
+  color: #087d72;
+  font-size: .72rem;
+  font-weight: 820;
+  letter-spacing: .11em;
+}
+.library-user-workspace-page .page-heading h1 {
+  color: #163b54;
+  font-size: clamp(1.85rem, 2.85vw, 2.4rem);
+  font-weight: 820;
+  letter-spacing: -.038em;
+}
+.library-user-workspace-page .page-heading .muted {
+  color: #667e8c;
+  font-size: .91rem;
+  line-height: 1.65;
+  max-width: 55rem;
+}
+.library-user-workspace-page #page-actions {
+  justify-content: flex-end;
+  align-items: end;
+  gap: .65rem;
+}
+.library-user-workspace-page #page-actions .button,
+.library-user-workspace-page #page-actions > button {
+  background: #087f76;
+  border: 1px solid #087f76;
+  color: #fff;
+  border-radius: 9px;
+  font-size: .82rem;
+  font-weight: 760;
+  min-height: 42px;
+  padding: .62rem 1rem;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.library-user-workspace-page #page-actions .button:hover,
+.library-user-workspace-page #page-actions > button:hover {
+  background: #076a63;
+  border-color: #076a63;
+}
+.library-user-workspace-page #page-actions .workspace-filter {
+  min-width: min(245px, 100%);
+}
+.library-user-workspace-page #page-actions .workspace-filter label {
+  color: #496b7d;
+  font-size: .76rem;
+}
+.library-user-workspace-page #page-actions .workspace-filter select {
+  min-height: 42px;
+  border: 1px solid #d2e0e6;
+  background: #fff;
+  border-radius: 9px;
+  color: #193e55;
+}
+.library-user-workspace-page .panel {
+  background: #fff;
+  border: 1px solid var(--lu-line);
+  border-radius: 17px;
+  box-shadow: 0 8px 26px rgba(21, 53, 74, .055);
+  margin: .5rem 0 1.7rem;
+  padding: clamp(1.15rem, 2.4vw, 1.85rem);
+}
+.library-user-workspace-page .library-user-directory-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem;
+  padding-bottom: .15rem;
+}
+.library-user-workspace-page .library-user-directory-header h2 {
+  color: #183d55;
+  font-size: 1.17rem;
+  font-weight: 820;
+  margin: 0;
+}
+.library-user-workspace-page .library-user-directory-count {
+  background: #e9f6f2;
+  color: #087269;
+  border: 1px solid #d1eae3;
+  border-radius: 999px;
+  padding: .39rem .78rem;
+  font-size: .75rem;
+  font-weight: 780;
+  white-space: nowrap;
+}
+.library-user-workspace-page .library-user-directory-description {
+  color: var(--lu-muted);
+  font-size: .86rem;
+  line-height: 1.6;
+  margin: .35rem 0 1.4rem;
+}
+.library-user-workspace-page .library-user-directory-panel .filters {
+  display: flex;
+  align-items: end;
+  gap: .8rem;
+  padding: 1rem 1.05rem;
+  background: #f6f9fa;
+  border: 1px solid #e1ebee;
+  border-radius: 12px;
+  margin: 0 0 1.25rem;
+}
+.library-user-workspace-page .library-user-directory-panel .filters > div {
+  flex: 1 1 170px;
+  min-width: 165px;
+}
+.library-user-workspace-page .library-user-directory-panel .filters .search-field {
+  flex: 2 1 260px;
+}
+.library-user-workspace-page .filters label {
+  font-size: .75rem;
+  font-weight: 760;
+  color: #466578;
+}
+.library-user-workspace-page .filters input,
+.library-user-workspace-page .filters select {
+  min-height: 42px;
+  border-color: #d4e1e6;
+  background: #fff;
+  border-radius: 9px;
+  color: #23485e;
+}
+.library-user-workspace-page .filters input:focus,
+.library-user-workspace-page .filters select:focus,
+.library-user-workspace-page .editor-form :is(input, select, textarea):focus {
+  outline: 3px solid rgba(18, 161, 148, .20);
+  border-color: #0f9589;
+}
+.library-user-workspace-page .filters button {
+  min-height: 42px;
+  font-size: .82rem;
+  font-weight: 760;
+  padding: .6rem 1rem;
+  border-radius: 9px;
+  background: #087f76;
+  border-color: #087f76;
+}
+.library-user-workspace-page .filters button:hover { background: #076c64; }
+.library-user-workspace-page .filters button.secondary {
+  color: #37576c;
+  background: #fff;
+  border: 1px solid #cfdee5;
+}
+.library-user-workspace-page .filters button.secondary:hover { background: #eaf3f5; }
+.library-user-workspace-page .library-user-records-scroll {
+  border: 1px solid #dce7ec;
+  border-radius: 12px;
+  background: #fff;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.library-user-workspace-page .library-user-records-table {
+  min-width: 760px;
+  font-size: .81rem;
+}
+.library-user-workspace-page[data-library-user-page="credits"] .library-user-records-table {
+  min-width: 520px;
+}
+.library-user-workspace-page .library-user-records-table th {
+  padding: .88rem .85rem;
+  color: #426377;
+  background: #edf5f7;
+  border-bottom: 1px solid #d6e6ea;
+  font-size: .72rem;
+  font-weight: 790;
+  letter-spacing: .035em;
+  text-transform: uppercase;
+}
+.library-user-workspace-page .library-user-records-table td {
+  padding: .92rem .85rem;
+  border-bottom: 1px solid #e9eff2;
+  color: #36566b;
+  vertical-align: middle;
+  line-height: 1.6;
+}
+.library-user-workspace-page .library-user-records-table tbody tr:nth-child(even) {
+  background: #fafcfd;
+}
+.library-user-workspace-page .library-user-records-table tbody tr:hover {
+  background: #f2faf8;
+}
+.library-user-workspace-page .library-user-record-primary {
+  display: inline-block;
+  color: #183f58;
+  font-size: .85rem;
+  font-weight: 780;
+  overflow-wrap: anywhere;
+}
+.library-user-workspace-page .library-user-record-credit {
+  color: #08766f;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+.library-user-workspace-page .library-user-record-membership {
+  display: inline-flex;
+  background: #edf4f8;
+  color: #315a72;
+  font-size: .76rem;
+  font-weight: 770;
+  padding: .34rem .65rem;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+.library-user-workspace-page .library-user-records-table .badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 220px;
+  white-space: normal;
+  padding: .38rem .68rem;
+  background: #eaf1f8;
+  color: #315a7b;
+  font-weight: 760;
+  border: 1px solid transparent;
+  line-height: 1.4;
+}
+.library-user-workspace-page .badge[data-status*="approved"],
+.library-user-workspace-page .badge[data-status*="completed"] {
+  background: #e4f5ec;
+  color: #146449;
+  border-color: #cbe8d9;
+}
+.library-user-workspace-page .badge[data-status*="pending"],
+.library-user-workspace-page .badge[data-status*="awaiting"] {
+  background: #fff3d9;
+  color: #80591b;
+  border-color: #f0e0b2;
+}
+.library-user-workspace-page .badge[data-status*="rejected"],
+.library-user-workspace-page .badge[data-status*="cancelled"] {
+  background: #fdebed;
+  color: #993b48;
+  border-color: #f3d2d8;
+}
+.library-user-workspace-page .library-user-record-actions-cell { min-width: 165px; }
+.library-user-workspace-page .library-user-record-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: center;
+}
+.library-user-workspace-page .library-user-record-action,
+.library-user-workspace-page .library-user-request-action {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: .4rem;
+  margin: 0;
+  min-height: 38px;
+  background: #edf6f6;
+  color: #08756f;
+  border: 1px solid #cde7e4;
+  border-radius: 8px;
+  padding: .54rem .8rem;
+  font-size: .77rem;
+  font-weight: 780;
+  white-space: nowrap;
+}
+.library-user-workspace-page .library-user-request-action {
+  background: #087f76;
+  border-color: #087f76;
+  color: #fff;
+}
+.library-user-workspace-page .library-user-record-action:hover {
+  background: #dcf0ed;
+  border-color: #a8d9d1;
+}
+.library-user-workspace-page .library-user-request-action:hover {
+  background: #086a63;
+  border-color: #086a63;
+}
+.library-user-workspace-page .library-user-record-action .admin-member-action-icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.library-user-workspace-page .pagination {
+  color: #607e8f;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 1.2rem 0 0;
+}
+.library-user-workspace-page .pagination button {
+  background: #f5f9fa;
+  color: #33596f;
+  border: 1px solid #d4e3e8;
+  border-radius: 8px;
+  min-height: 38px;
+  font-size: .79rem;
+}
+.library-user-workspace-page .pagination button:not(:disabled):hover { background: #e9f5f3; }
+.library-user-workspace-page .empty {
+  border: 1px dashed #d7e8e8;
+  background: #f8fcfb;
+  border-radius: 10px;
+  margin: .5rem 0;
+  padding: 2rem 1rem;
+}
+.library-user-workspace-page .library-user-form-panel { max-width: 1030px; }
+.library-user-workspace-page .library-user-form-panel h2 {
+  color: #193b54;
+  font-size: 1.18rem;
+  font-weight: 820;
+  margin: 0 0 .4rem;
+}
+.library-user-workspace-page .library-user-form-intro {
+  color: #637d8c;
+  font-size: .88rem;
+  margin: 0 0 1.35rem;
+}
+.library-user-workspace-page .library-user-form-panel .editor-form { max-width: 100%; }
+.library-user-workspace-page .library-user-form-panel .form-grid {
+  gap: 1.25rem 1.5rem;
+  margin: 0 0 1.6rem;
+}
+.library-user-workspace-page .editor-form label {
+  color: #36566a;
+  font-size: .79rem;
+  font-weight: 750;
+}
+.library-user-workspace-page .editor-form :is(input,select,textarea) {
+  min-height: 45px;
+  background: #fbfdfd;
+  color: #153a50;
+  border-color: #cedfe5;
+  border-radius: 9px;
+}
+.library-user-workspace-page .editor-form textarea { min-height: 130px; }
+.library-user-workspace-page .form-actions {
+  flex-wrap: wrap;
+  gap: .7rem;
+  border-color: #e3edf0;
+}
+.library-user-workspace-page .form-actions button { border-radius: 9px; min-height: 42px; }
+.library-user-workspace-page .form-actions button[type=submit] { background: #087f76; }
+.library-user-workspace-page .form-actions button.secondary {
+  background: #f2f7f8;
+  border: 1px solid #d8e4e8;
+  color: #31566d;
+}
+
+/* My Profile: visual account summary and protected read-only details. */
+.library-user-workspace-page .library-user-profile-panel { max-width: 1080px; }
+.library-user-workspace-page .library-user-profile-panel > h2 {
+  color: #193c53;
+  font-size: 1.16rem;
+  font-weight: 820;
+  margin: 0 0 1.2rem;
+}
+.library-user-workspace-page .library-user-profile-overview {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 1.25rem;
+  margin-bottom: 1.4rem;
+  border-radius: 13px;
+  border: 1px solid #d3eae4;
+  background: linear-gradient(110deg,#eaf7f3 0%,#f9fcfc 100%);
+}
+.library-user-workspace-page .library-user-profile-avatar {
+  display: grid;
+  place-items: center;
+  width: 65px;
+  height: 65px;
+  flex: 0 0 65px;
+  border-radius: 18px;
+  background: #123f53;
+  color: #fff;
+  font-size: 1.3rem;
+  font-weight: 820;
+  letter-spacing: .025em;
+}
+.library-user-workspace-page .library-user-profile-identity { min-width: 0; }
+.library-user-workspace-page .library-user-profile-overline {
+  margin: 0 0 .3rem;
+  color: #087a6e;
+  font-size: .69rem;
+  font-weight: 830;
+  letter-spacing: .11em;
+}
+.library-user-workspace-page .library-user-profile-name {
+  color: #193e56;
+  margin: 0;
+  font-size: clamp(1.2rem,2.2vw,1.5rem);
+  font-weight: 810;
+  overflow-wrap: anywhere;
+}
+.library-user-workspace-page .library-user-profile-username {
+  margin: .25rem 0 0;
+  color: #637b89;
+  font-size: .82rem;
+}
+.library-user-workspace-page .library-user-profile-library-count {
+  margin-left: auto;
+  border: 1px solid #c8e7df;
+  border-radius: 999px;
+  color: #08756a;
+  background: #e4f4ee;
+  padding: .44rem .75rem;
+  font-size: .74rem;
+  font-weight: 780;
+}
+.library-user-workspace-page .library-user-profile-details {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: .8rem;
+  margin: 0;
+}
+.library-user-workspace-page .library-user-profile-detail {
+  background: #fbfdfd;
+  border: 1px solid #e1eaee;
+  border-radius: 10px;
+  min-width: 0;
+  padding: 1rem;
+}
+.library-user-workspace-page .library-user-profile-detail dt {
+  color: #6a8291;
+  font-size: .73rem;
+  margin: 0 0 .35rem;
+  font-weight: 690;
+}
+.library-user-workspace-page .library-user-profile-detail dd {
+  color: #20465b;
+  font-size: .91rem;
+  font-weight: 760;
+  overflow-wrap: anywhere;
+}
+.library-user-workspace-page .library-user-profile-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-top: 1.3rem;
+  padding-top: 1rem;
+  border-top: 1px solid #e2ebee;
+}
+.library-user-workspace-page .library-user-profile-note {
+  color: #637b8c;
+  font-size: .8rem;
+  margin: 0;
+  max-width: 34rem;
+}
+.library-user-workspace-page .library-user-profile-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 39px;
+  background: #edf7f4;
+  color: #0a756a;
+  text-decoration: none;
+  font-size: .8rem;
+  font-weight: 780;
+  border: 1px solid #c7e6dc;
+  border-radius: 9px;
+  padding: .6rem .9rem;
+}
+.library-user-workspace-page .library-user-profile-link:hover { background: #dff1eb; }
+
+/* My Libraries follows the same card, heading and spacing standards. */
+.library-user-libraries-page .library-user-libraries-panel {
+  margin: .5rem 0 1.7rem;
+}
+.library-user-libraries-page .library-user-library-card {
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.library-user-libraries-page .library-user-library-card:hover {
+  border-color: #9fd4ca;
+  box-shadow: 0 9px 22px rgba(18,63,80,.07);
+}
+/* Consistent, accessible detail/request modals for this role only. */
+body.library-user-workspace-page dialog {
+  border-color: #dce8ec;
+  border-radius: 17px;
+  padding: clamp(1.1rem,2.2vw,1.7rem);
+  box-shadow: 0 25px 70px rgba(17,42,63,.24);
+}
+body.library-user-workspace-page dialog .dialog-heading h2 { color: #1a4058; }
+body.library-user-workspace-page dialog .detail-grid dt { color: #6a8190; }
+body.library-user-workspace-page dialog .detail-grid dd { color: #244b62; }
+body.library-user-workspace-page dialog button:not(.secondary):not(.text-button):not(.danger) {
+  border-radius: 9px;
+}
+@media(max-width: 800px) {
+  .library-user-workspace-page .page-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .library-user-workspace-page #page-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .library-user-workspace-page .library-user-directory-panel .filters .search-field {
+    flex-basis: 100%;
+  }
+}
+@media(max-width: 600px) {
+  .library-user-workspace-page .panel { padding: 1.1rem; }
+  .library-user-workspace-page .library-user-directory-panel .filters {
+    padding: .8rem;
+  }
+  .library-user-workspace-page .library-user-directory-panel .filters > div,
+  .library-user-workspace-page .library-user-directory-panel .filters .search-field {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+  .library-user-workspace-page .library-user-directory-panel .filters button {
+    flex: 1 1 95px;
+  }
+  .library-user-workspace-page .library-user-profile-details {
+    grid-template-columns: 1fr;
+  }
+  .library-user-workspace-page .library-user-profile-library-count {
+    margin-left: 0;
+  }
+  .library-user-workspace-page .pagination {
+    align-items: flex-start;
+  }
+  .library-user-workspace-page .form-actions button { flex: 1 1 115px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .library-user-libraries-page .library-user-library-card { transition: none; }
+}
