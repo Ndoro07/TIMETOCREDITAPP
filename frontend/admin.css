@@ -943,7 +943,7 @@ body:is(.librarian-dashboard, .admin-dashboard, .library-user-dashboard) {
 
 
 /* Administrator navigation: structured, compact, professional navy-and-teal accordion. */
-#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu) {
+#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu) {
   width: min(308px, 90vw);
   background: linear-gradient(180deg,#142e49 0%,#10253c 100%);
   color: #f1f7fb;
@@ -953,9 +953,9 @@ body:is(.librarian-dashboard, .admin-dashboard, .library-user-dashboard) {
   scrollbar-width: thin;
   scrollbar-color: #4e7485 transparent;
 }
-#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu)::-webkit-scrollbar { display: block; width: 5px; }
-#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu)::-webkit-scrollbar-thumb { background: #486f82; border-radius: 8px; }
-#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu) .sidebar-heading {
+#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu)::-webkit-scrollbar { display: block; width: 5px; }
+#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu)::-webkit-scrollbar-thumb { background: #486f82; border-radius: 8px; }
+#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu) .sidebar-heading {
   padding: .65rem .7rem 1rem;
   margin-bottom: .35rem;
   border-bottom: 1px solid rgba(219,239,245,.12);
@@ -964,7 +964,7 @@ body:is(.librarian-dashboard, .admin-dashboard, .library-user-dashboard) {
   letter-spacing: .13em;
   font-weight: 800;
 }
-#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu) #sidebar-library {
+#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu) #sidebar-library {
   margin-top: .45rem;
   font-size: .79rem;
   letter-spacing: 0;
@@ -972,10 +972,10 @@ body:is(.librarian-dashboard, .admin-dashboard, .library-user-dashboard) {
   color: #dce9f2;
   font-weight: 550;
 }
-#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu) nav { padding-top: .35rem; }
-#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu) nav details { margin: .13rem 0 .3rem; }
-#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu) nav summary,
-#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu) nav .nav-direct {
+#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu) nav { padding-top: .35rem; }
+#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu) nav details { margin: .13rem 0 .3rem; }
+#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu) nav summary,
+#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu) nav .nav-direct {
   display: flex;
   align-items: center;
   gap: .8rem;
@@ -991,25 +991,25 @@ body:is(.librarian-dashboard, .admin-dashboard, .library-user-dashboard) {
   border: 1px solid transparent;
   transition: background .15s ease, color .15s ease, border-color .15s ease;
 }
-#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu) nav summary:hover,
-#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu) nav .nav-direct:hover {
+#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu) nav summary:hover,
+#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu) nav .nav-direct:hover {
   background: rgba(119,175,200,.115);
   color: #fff;
 }
-#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu) nav details[open] > summary,
-#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu) nav details.active > summary {
+#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu) nav details[open] > summary,
+#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu) nav details.active > summary {
   background: rgba(79,142,166,.18);
   border-color: rgba(128,187,204,.20);
   color: #fff;
 }
-#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu) nav .nav-icon {
+#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu) nav .nav-icon {
   width: 1.15rem;
   height: 1.15rem;
   color: #72d1c3;
   stroke-width: 1.75;
   flex-shrink: 0;
 }
-#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu) nav summary::after {
+#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu) nav summary::after {
   content: "›";
   color: #91b5c3;
   margin-left: auto;
@@ -1018,12 +1018,12 @@ body:is(.librarian-dashboard, .admin-dashboard, .library-user-dashboard) {
   transform: rotate(90deg);
   transition: transform .15s ease;
 }
-#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu) nav details[open] > summary::after {
+#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu) nav details[open] > summary::after {
   content: "›";
   transform: rotate(-90deg);
   color: #86e1d2;
 }
-#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu) nav details > a {
+#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu) nav details > a {
   display: block;
   margin: .16rem .25rem .16rem 2.25rem;
   padding: .64rem .85rem;
@@ -1037,33 +1037,33 @@ body:is(.librarian-dashboard, .admin-dashboard, .library-user-dashboard) {
   text-decoration: none;
   transition: background .15s ease, color .15s ease, border-color .15s ease;
 }
-#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu) nav details > a:hover {
+#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu) nav details > a:hover {
   background: rgba(124,191,208,.11);
   color: #fff;
   border-left-color: #6cd7c8;
 }
-#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu) nav details > a[aria-current="page"] {
+#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu) nav details > a[aria-current="page"] {
   background: rgba(36,142,146,.26);
   color: #f8ffff;
   border-left-color: #56d3bf;
   font-weight: 750;
   box-shadow: none;
 }
-#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu) nav .nav-direct[aria-current="page"] {
+#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu) nav .nav-direct[aria-current="page"] {
   background: rgba(36,142,146,.22);
   border-color: rgba(107,215,200,.26);
   color: #fff;
   box-shadow: inset 3px 0 #5ad9c4;
 }
-#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu) :focus-visible {
+#sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu) :focus-visible {
   outline: 2px solid #77e1d0;
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
-  #sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu) nav summary,
-  #sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu) nav .nav-direct,
-  #sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu) nav details > a,
-  #sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu) nav summary::after { transition: none; }
+  #sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu) nav summary,
+  #sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu) nav .nav-direct,
+  #sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu) nav details > a,
+  #sidebar:is(.admin-menu, .librarian-menu, .volunteer-menu, .library-user-menu) nav summary::after { transition: none; }
 }
 
 
@@ -3141,7 +3141,7 @@ body.librarian-processing-page {
   color: #0c7169;
 }
 @media (max-width:640px) {
-  #sidebar:is(.librarian-menu, .volunteer-menu) {width: min(308px,90vw);}
+  #sidebar:is(.librarian-menu, .volunteer-menu, .library-user-menu) {width: min(308px,90vw);}
 }
 
 
@@ -5158,4 +5158,145 @@ body.volunteer-libraries-page { background: #f3f7f9; }
   .volunteer-libraries-page .volunteer-libraries-grid {
     grid-template-columns: 1fr;
   }
+}
+
+
+/* Library User My Libraries: membership-backed, read-only cards. */
+body.library-user-libraries-page { background: #f3f7f9; }
+.library-user-libraries-page .page-heading {
+  margin: 1rem 0 1.5rem;
+  align-items: center;
+}
+.library-user-libraries-page .page-heading .scope { color: #0a796f; font-weight: 800; }
+.library-user-libraries-page .page-heading h1 { color: #153b55; font-size: clamp(1.9rem,2.7vw,2.35rem); }
+.library-user-libraries-page .page-heading .muted { color: #627b8c; }
+.library-user-libraries-page .library-user-libraries-panel {
+  background: #fff;
+  border: 1px solid #dce7ec;
+  border-radius: 17px;
+  padding: clamp(1.2rem,2.4vw,1.9rem);
+  box-shadow: 0 7px 28px rgba(25,57,76,.055);
+  margin: 0 0 2rem;
+}
+.library-user-libraries-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .6rem;
+  margin-bottom: .4rem;
+}
+.library-user-libraries-header h2 { margin: 0; color: #153950; font-size: 1.12rem; font-weight: 800; }
+.library-user-libraries-count {
+  padding: .44rem .8rem;
+  border: 1px solid #cfede5;
+  border-radius: 999px;
+  background: #e7f5f2;
+  color: #0b766e;
+  font-size: .78rem;
+  font-weight: 770;
+}
+.library-user-libraries-description {
+  color: #637b8c;
+  font-size: .85rem;
+  line-height: 1.6;
+  margin: 0 0 1.35rem;
+}
+.library-user-libraries-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 1rem;
+}
+.library-user-library-card {
+  display: flex;
+  flex-direction: column;
+  gap: .85rem;
+  min-width: 0;
+  border: 1px solid #dfeae9;
+  border-top: 3px solid #12968a;
+  border-radius: 14px;
+  background: #fbfdfd;
+  padding: 1.2rem 1.25rem;
+}
+.library-user-library-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem;
+}
+.library-user-library-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: #0b8178;
+  background: #e3f4ef;
+  border-radius: 11px;
+}
+.library-user-library-icon .role-metric-svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.library-user-library-status {
+  border-radius: 999px;
+  background: #e5f5ed;
+  color: #08766b;
+  padding: .33rem .65rem;
+  font-size: .75rem;
+  font-weight: 750;
+}
+.library-user-library-name {
+  color: #173a53;
+  font-size: 1.09rem;
+  line-height: 1.4;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.library-user-library-details { margin: .2rem 0; }
+.library-user-library-detail {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  border-top: 1px solid #e8f0f2;
+  padding: .72rem 0;
+  font-size: .82rem;
+  line-height: 1.5;
+}
+.library-user-library-detail dt { color: #607789; }
+.library-user-library-detail dd { color: #173e55; font-weight: 750; margin: 0; text-align: right; overflow-wrap: anywhere; }
+.library-user-library-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+  margin-top: auto;
+}
+.library-user-library-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 39px;
+  border: 1px solid #0b867c;
+  border-radius: 8px;
+  background: #0b867c;
+  padding: .55rem .85rem;
+  color: #fff;
+  text-decoration: none;
+  font-size: .79rem;
+  font-weight: 750;
+}
+.library-user-library-action:hover { background: #076c63; border-color: #076c63; }
+.library-user-library-action--secondary { background: #edf6f8; color: #24556a; border-color: #d6e6ec; }
+.library-user-library-action--secondary:hover { background: #e1f2ee; border-color: #acd8d0; color: #0a766e; }
+.library-user-library-action:focus-visible { outline: 3px solid #6bcdbd; outline-offset: 3px; }
+@media (max-width:750px) {
+  .library-user-libraries-grid { grid-template-columns: 1fr; }
+}
+@media (max-width:420px) {
+  .library-user-library-detail { display: block; }
+  .library-user-library-detail dd { text-align: left; margin-top: .18rem; }
 }
