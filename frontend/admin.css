@@ -4189,3 +4189,223 @@ body.librarian-workspace-page {
     transition: none;
   }
 }
+
+
+/* Human-friendly Request Details dialog: navy and teal, no visible database IDs. */
+#record-dialog.request-details-dialog {
+  width: min(740px,calc(100vw - 2rem));
+  max-height: min(87dvh,860px);
+  padding: 0;
+  border: 1px solid #d7e5ea;
+  border-radius: 18px;
+  color: #173950;
+  background: #fff;
+  overflow-y: auto;
+  box-shadow: 0 26px 80px rgba(12,35,54,.23);
+}
+#record-dialog.request-details-dialog::backdrop {
+  background: rgba(14,34,53,.61);
+}
+#record-dialog.request-details-dialog .dialog-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.2rem;
+  margin: 0;
+  padding: 1.45rem 1.7rem;
+  background: linear-gradient(115deg,#f0f8f8 0%,#fafcfc 100%);
+  border-top: 4px solid #0a887c;
+  border-bottom: 1px solid #e1ecef;
+}
+#record-dialog.request-details-dialog #dialog-title {
+  margin: 0;
+  color: #14364e;
+  font-size: clamp(1.3rem,2.7vw,1.6rem);
+  font-weight: 830;
+  letter-spacing: -.025em;
+}
+#record-dialog.request-details-dialog #close-dialog {
+  flex-shrink: 0;
+  min-height: 42px;
+  padding: .65rem 1.05rem;
+  background: #fff;
+  border: 1px solid #d3e3e9;
+  border-radius: 9px;
+  color: #2d536d;
+  box-shadow: none;
+  font-size: .83rem;
+  font-weight: 760;
+}
+#record-dialog.request-details-dialog #close-dialog:hover {
+  background: #eaf5f2;
+  border-color: #a5d7cd;
+  color: #08766b;
+}
+#record-dialog.request-details-dialog #record-details {
+  padding: clamp(1.1rem,3vw,1.75rem);
+}
+#record-dialog.request-details-dialog .request-details {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+#record-dialog.request-details-dialog .request-details-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 1.35rem 1.45rem;
+  background: linear-gradient(110deg,#eff9f6,#f7fafb);
+  border: 1px solid #d5ebe5;
+  border-radius: 14px;
+}
+#record-dialog.request-details-dialog .request-details-summary-copy { min-width: 0; flex: 1 1 180px; }
+#record-dialog.request-details-dialog .request-details-overline {
+  color: #0d8177;
+  font-size: .67rem;
+  font-weight: 850;
+  letter-spacing: .12em;
+  line-height: 1.4;
+  margin: 0 0 .35rem;
+}
+#record-dialog.request-details-dialog .request-details-service-name {
+  color: #15394f;
+  font-size: clamp(1.05rem,2.3vw,1.3rem);
+  font-weight: 820;
+  letter-spacing: -.02em;
+  line-height: 1.38;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#record-dialog.request-details-dialog .request-details-status {
+  display: inline-flex;
+  align-items: center;
+  gap: .42rem;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 1px solid #d3e3e9;
+  background: #eef4f6;
+  color: #42687a;
+  font-weight: 780;
+  font-size: .76rem;
+  padding: .46rem .78rem;
+  white-space: nowrap;
+}
+#record-dialog.request-details-dialog .request-details-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+#record-dialog.request-details-dialog .request-details-status[data-status="approved"],
+#record-dialog.request-details-dialog .request-details-status[data-status="completed"] {
+  background: #e3f5ee;
+  border-color: #bfe7d8;
+  color: #14745d;
+}
+#record-dialog.request-details-dialog .request-details-status[data-status="pending"],
+#record-dialog.request-details-dialog .request-details-status[data-status="scheduled"] {
+  background: #fff5e4;
+  border-color: #f1dfb8;
+  color: #8e6019;
+}
+#record-dialog.request-details-dialog .request-details-status[data-status="rejected"],
+#record-dialog.request-details-dialog .request-details-status[data-status="cancelled"] {
+  background: #fff0f2;
+  border-color: #f0ced5;
+  color: #ab4755;
+}
+#record-dialog.request-details-dialog .request-details-section {
+  padding: 0;
+  min-width: 0;
+}
+#record-dialog.request-details-dialog .request-details-section-heading {
+  color: #20445b;
+  font-size: .98rem;
+  font-weight: 810;
+  margin: 0 0 .8rem;
+  letter-spacing: -.01em;
+}
+#record-dialog.request-details-dialog .request-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: .8rem;
+  margin: 0;
+}
+#record-dialog.request-details-dialog .request-details-item {
+  padding: 1rem 1.1rem;
+  min-width: 0;
+  background: #f8fbfc;
+  border: 1px solid #e1eaf0;
+  border-radius: 11px;
+}
+#record-dialog.request-details-dialog .request-details-item--wide {
+  grid-column: 1 / -1;
+}
+#record-dialog.request-details-dialog .request-details-item dt,
+#record-dialog.request-details-dialog .request-details-person dt {
+  font-size: .74rem;
+  font-weight: 740;
+  color: #617b8c;
+  margin: 0 0 .35rem;
+}
+#record-dialog.request-details-dialog .request-details-item dd,
+#record-dialog.request-details-dialog .request-details-person dd {
+  color: #173e58;
+  margin: 0;
+  line-height: 1.5;
+  font-size: .91rem;
+  font-weight: 650;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#record-dialog.request-details-dialog .request-details-person {
+  display: flex;
+  align-items: center;
+  gap: .9rem;
+  min-width: 0;
+  padding: 1rem 1.1rem;
+  background: #fff;
+  border: 1px solid #e0eaf0;
+  border-radius: 11px;
+  box-shadow: 0 2px 7px rgba(14,46,66,.03);
+}
+#record-dialog.request-details-dialog .request-details-person-avatar {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  color: #0b776c;
+  background: #e5f5f0;
+  font-size: .76rem;
+  font-weight: 840;
+  letter-spacing: .025em;
+}
+#record-dialog.request-details-dialog .request-details-person:nth-child(2) .request-details-person-avatar {
+  color: #2d6587;
+  background: #eaf3f9;
+}
+#record-dialog.request-details-dialog .request-details-person-copy { min-width: 0; }
+#record-dialog.request-details-dialog #close-dialog:focus-visible {
+  outline: 3px solid #65cdbf;
+  outline-offset: 2px;
+}
+@media (max-width: 600px) {
+  #record-dialog.request-details-dialog {
+    width: calc(100vw - 1.5rem);
+    max-height: 90dvh;
+    border-radius: 13px;
+  }
+  #record-dialog.request-details-dialog .dialog-heading {
+    padding: 1.1rem 1.1rem;
+  }
+  #record-dialog.request-details-dialog .request-details-summary { padding: 1.1rem; }
+  #record-dialog.request-details-dialog .request-details-grid { grid-template-columns: 1fr; }
+  #record-dialog.request-details-dialog .request-details-item--wide { grid-column: auto; }
+  #record-dialog.request-details-dialog .request-details { gap: 1.1rem; }
+}
