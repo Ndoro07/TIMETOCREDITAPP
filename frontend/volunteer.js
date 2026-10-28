@@ -17,11 +17,14 @@ function configureVolunteerWorkspace() {
   pages['create-group-session']={...pages['schedule-session'],title:'Create Group Session',description:'Create one shared session for approved requests in your registered library, or validate a preview when saving is unavailable.'};
   document.querySelector('.header-role').textContent='Volunteer';
   sidebar.setAttribute('aria-label','Volunteer Navigation');
+  // Simple role-based navigation. Existing edit/password and group scheduling routes remain available.
   buildNavigation([
-    ['home','Dashboard',null],['services','Services',[['Offer Service','offer-service'],['Manage My Services','services']]],
-    ['services','Service Requests',[['Manage Requests','requests']]],['sessions','Sessions',[['Create Group Session','create-group-session'],['Schedule Session','schedule-session'],['Manage My Sessions','sessions']]],
-    ['credits','Time Credits',[['My Credits','credits'],['Transaction History','transactions']]],
-    ['profile','My Profile',[['View Profile','profile'],['Edit Profile','edit-profile'],['Change Password','change-password']]],
+    ['home','Dashboard',null],
+    ['services','My Services',[['Offer','offer-service'],['Manage My Services','services']]],
+    ['users','Service Requests',[['Manage Requests','requests']]],
+    ['sessions','Sessions',[['Schedule Session','schedule-session'],['Manage My Sessions','sessions']]],
+    ['credits','Time-Credits',[['My Credits','credits'],['Transaction History','transactions']]],
+    ['profile','My Profile',[['View Profile','profile']]],
   ]);
 }
 // The Volunteer dashboard uses the existing verified counts and balances; no new API calls.
