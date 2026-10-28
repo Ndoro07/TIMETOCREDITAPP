@@ -71,7 +71,7 @@ async function renderSessionPlanner(run) {
     const list=element('ul');
     for(const id of result.plan.request_ids){
       const request=options.requests.find(r=>r.request_id===id&&r.service_id===result.plan.service_id&&r.library_id===result.plan.library_id);
-      if(request)list.append(element('li',`${request.requester} · Request ${request.request_id}`));
+      if(request)list.append(element('li',`${request.requester} · ${request.request_reason||'Approved learning request'}`));
     }
     people.append(list);preview.append(people);
     preview.append(element('p','Preview only. Existing linked-session times were checked, but no booking was saved or reserved. The server must recheck eligibility and conflicts before any future creation.','field-hint'));
@@ -85,7 +85,7 @@ async function renderSessionPlanner(run) {
   function updateRequests(){
     requests.replaceChildren();for(const r of options.requests.filter(r=>r.service_id===Number(service.value)&&r.library_id===Number(library.value))){
       const caption=element('label'),check=element('input');check.type='checkbox';check.name='request_ids';check.value=r.request_id;
-      caption.append(check,document.createTextNode(`${r.requester} · request ${r.request_id} · ${r.request_reason}`));requests.append(caption);
+      caption.append(check,document.createTextNode(`${r.requester} · ${r.request_reason||'Approved learning request'}`));requests.append(caption);
     }
     box.querySelector('.session-plan-result')?.remove();
     updateCount();
