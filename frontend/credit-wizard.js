@@ -92,7 +92,18 @@ async function creditWizardChooseSession(run) {
     page:String(librarianCreditWizard.page),pageSize:'10',status:'Completed'
   });
   if(librarianCreditWizard.search.trim())query.set('search',librarianCreditWizard.search.trim());
-  const data=await api('sessions?'+query.toString());
+  let data;
+  try{
+    data=await api('sessions?'+query.toString());
+  }catch(error){
+    if(!creditWizardActive(run,request))return;
+    content.replaceChildren(creditWizardHeading(),creditWizardSteps('choose'));
+    const retryCard=creditWizardPanel('Could not load completed sessions');
+    creditWizardNotice(retryCard,error.message,'warning');
+    retryCard.append(creditWizardActions(action('Try again',()=>creditWizardChooseSession(run),'secondary')));
+    content.append(retryCard);
+    return;
+  }
   if(!creditWizardActive(run,request))return;
   content.replaceChildren(creditWizardHeading(),creditWizardSteps('choose'));
   if(data.available!==true) {
@@ -201,6 +212,18 @@ async function creditWizardLoadSelected(run) {
   }
   creditWizardShowSelected(run);
 }
+async function creditWizardRefresh(run){
+  try{await creditWizardLoadSelected(run);}
+  catch(error){
+    if(!creditWizardActive(run))return;
+    const retryCard=creditWizardPanel('Could not refresh session data');
+    creditWizardNotice(retryCard,error.message+' No credit transfer was initiated by this refresh.','warning');
+    retryCard.append(creditWizardActions(
+      action('Choose another session',()=>creditWizardBackToList(run),'secondary'),
+      action('Try again',()=>creditWizardRefresh(run),'button')));
+    content.replaceChildren(creditWizardHeading(),creditWizardSteps(librarianCreditWizard.step),retryCard);
+  }
+}
 function creditWizardShowSelected(run) {
   if(!creditWizardActive(run))return;
   const view=librarianCreditWizard.view;
@@ -264,7 +287,7 @@ function creditWizardAttendance(run,view) {
         :failure.message;
       if(attendanceSaved){
         submit.disabled=true;
-        form.append(action('Refresh Attendance',()=>creditWizardLoadSelected(run),'secondary'));
+        form.append(action('Refresh Attendance',()=>creditWizardRefresh(run),'secondary'));
       }else{
         submit.disabled=false;back.disabled=false;checkbox.disabled=false;
         decisions.forEach(x=>{x.select.disabled=false;});
@@ -307,7 +330,7 @@ function creditWizardReview(run,view) {
   if(Array.isArray(view.warnings))for(const message of view.warnings)creditWizardNotice(card,message,'warning');
   const actions=creditWizardActions();
   const choose=action('Choose another session',()=>creditWizardBackToList(run),'secondary');
-  const refresh=action('Refresh review',()=>creditWizardLoadSelected(run),'secondary');
+  const refresh=action('Refresh review',()=>creditWizardRefresh(run),'secondary');
   actions.append(choose,refresh);
   if(view.can_process_credits===true){
     const notice=element('div',undefined,'credit-wizard-transfer');
@@ -367,7 +390,7 @@ function creditWizardResult(run,view) {
   if(!result){
     creditWizardNotice(card,'The result of this operation is unavailable. Review current settlement records before trying again.','warning');
     card.append(creditWizardActions(action('Refresh review',()=>{
-      librarianCreditWizard.step='review';creditWizardLoadSelected(run);
+      librarianCreditWizard.step='review';creditWizardRefresh(run);
     },'secondary')));
   } else {
     const heading=element('div',undefined,'credit-wizard-result-heading');
