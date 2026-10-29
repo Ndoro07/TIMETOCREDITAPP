@@ -8,7 +8,12 @@ function configureLibraryUserWorkspace(){
     services:{title:'Browse Services',description:'Approved services at your registered libraries. Choose a service to request educational support.',columns:['service_name','description','category_name','volunteer','library_name','time_credit','status_name'],detail:true},
     requests:{title:'My Service Requests',description:'Your requests at libraries where you remain registered. Refresh or revisit to see Volunteer responses.',columns:['service_name','volunteer','library_name','request_date','request_reason','status_name'],detail:true},
     sessions:{title:'Available Sessions',description:'Sessions linked to your approved requests at registered libraries. Join during the recorded session time; opening a link is not attendance.',columns:['session_title','service_name','volunteer','library_name','session_date','start_time','end_time','platform','status_name'],detail:true},
-    'joined-sessions':{title:'My Joined Sessions',description:'Attendance must be recorded before joined-session information can be displayed.'},
+    'joined-sessions':{
+      title:'My Joined Sessions',
+      description:'Sessions where your assigned Librarian confirmed you as Present. Opening a meeting link or submitting a request is not attendance.',
+      columns:['session_title','service_name','volunteer','library_name','session_date','start_time','end_time','attendance_status','status_name'],
+      detail:true
+    },
     credits:{title:'My Credits',description:'Your recorded balance at each library, shown separately. A dash means no balance is recorded.',columns:['library_name','membership_no','credit_balance'],detail:true},
     transactions:{title:'Transaction History',description:'Verified Spent credits for sessions you attended. Only records for your own library memberships appear.',columns:['transaction_date','service_name','volunteer','library_name','membership_no','credit_amount','type_name'],detail:true},
     profile:{title:'Library User Profile',description:'Your personal details. Role, library registrations, membership numbers and balances are protected.'},
@@ -29,7 +34,7 @@ function libraryUserListIntro(box,page,data){
     services:['Available Learning Services','Explore approved volunteer-led learning support at your registered libraries.'],
     requests:['My Learning Requests','Review your submitted requests and the latest response from each volunteer.'],
     sessions:['Available Learning Sessions','See eligible sessions and their schedules. Joining a link does not record attendance.'],
-    'joined-sessions':['My Joined Sessions','View attendance information when verified session records are available.'],
+    'joined-sessions':['My Confirmed Attendance','Only sessions where your Librarian recorded you as Present are listed here. This does not automatically mean credits were processed.'],
     credits:['My Library Credit Balances','Credit balances are shown separately for each of your registered libraries.'],
     transactions:['My Time-Credit Transactions','Review verified time-credit transactions associated with your own memberships.']
   };

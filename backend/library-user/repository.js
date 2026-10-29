@@ -2,6 +2,7 @@ const {createAdminRepository,runQuery}=require('../admin/repository');
 const {inspectSchema}=require('../database/schema');
 const {sessionScope}=require('../admin/session-scope');
 const {createLedgerHistory}=require('../sessions/ledger-history');
+const {createJoinedSessionHistory}=require('./joined-sessions');
 const {resolveStatus,statusSql,requestLabelSql}=require('../auth/statuses');
 const SESSION_REASON='Available sessions are awaiting database integration. Sessions must first be linked to your approved requests and library before meeting links can be shared.';
 const JOINED_REASON='Joined sessions are unavailable until a verified participation model records the sessions you actually joined. An approved request does not prove attendance.';
@@ -32,6 +33,7 @@ const SEARCH={services:['service_name','description','category_name','volunteer'
 function createLibraryUserRepository({query=runQuery,inspect=inspectSchema}={}) {
   const shared=createAdminRepository({query,inspect});
   const ledgerHistory=createLedgerHistory({inspect});
+  const joinedSessions=createJoinedSessionHistory({inspect});
   async function statusIds(names){const [rows]=await query('SELECT status_id,status_name FROM dbo.Statuses;');return Object.fromEntries(names.map((name)=>[name+'StatusId',resolveStatus(rows,name)]));}
   async function unavailable(resource) {
     let detail;
@@ -45,7 +47,11 @@ function createLibraryUserRepository({query=runQuery,inspect=inspectSchema}={}) 
       const history=await ledgerHistory.list('Library User',personId,libraryId,options);
       return history;
     }
-    if(['sessions','joined-sessions'].includes(resource))return unavailable(resource);
+    // "Joined" is a verified Present attendance record, never an inferred join.
+    if(resource==='joined-sessions'){
+      return joinedSessions.list(personId,libraryId,options);
+    }
+    if(resource==='sessions')return unavailable(resource);
     if(['categories','locations'].includes(resource))return shared.list(resource,null,options);
     const source={services:SERVICES,requests:REQUESTS,credits:CREDITS}[resource];if(!source)throw new Error('Unknown Library User resource');
     const filters=[`(@search='' OR CHARINDEX(@search,CONCAT(${SEARCH[resource].map((column)=>`COALESCE(${column},'')`).join(",' ',")}))>0)`];
