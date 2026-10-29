@@ -952,6 +952,13 @@ async function renderList(page, run) {
   previous.addEventListener('click', () => { state.set(page, { ...options, page: data.page - 1 }); render(); });
   next.addEventListener('click', () => { state.set(page, { ...options, page: data.page + 1 }); render(); });
   controls.append(previous, next); pagination.append(controls); box.append(pagination); content.append(box);
+  // Session eligibility is based on server time, not when the table first
+  // loaded. Refresh while an eligible window can open or close; navigation
+  // increments generation so an old page never re-renders itself.
+  if(isLibraryUser&&page==='sessions'&&data.rows.some(row=>
+    row.join_state==='upcoming'||row.join_state==='open')) {
+    setTimeout(()=>{if(run===generation&&currentPage()==='sessions')render();},30000);
+  }
 }
 // Presentation-only dashboard components. All statistics are from existing, scoped APIs.
 function dashboardMetricIcon(iconName) {
