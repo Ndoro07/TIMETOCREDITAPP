@@ -1,5 +1,6 @@
 // Offline, allowlisted metadata diagnostics. Never authorize a new schema or connect to SQL.
 const {stages,detectStage,opaqueDefinitionHash}=require('./stages');
+const {extended:attendance,backupFreeParticipants,backupFreeExtended}=require('./contracts/attendance-extension');
 const {expressionHash}=require('./sql-expression');
 const collections=['columns','indexes','foreignKeys','checks','triggers'];
 const identifier=(value)=>typeof value==='string'&&/^[A-Za-z_][A-Za-z_0-9]{0,127}$/.test(value)?value:'[identifier unavailable]';
@@ -66,7 +67,16 @@ function counts(report){
 function diagnoseSchema(report,{compareTo}={}){
  if(compareTo!==undefined&&!stages.some(s=>s.stage===compareTo))throw new Error('Unsupported comparison contract');
  let recognizedStage=null;try{recognizedStage=detectStage(report);}catch{/* Strict admission remains unchanged. */}
- const expected=stages.find(s=>s.stage===(compareTo||recognizedStage||'baseline-v1'));
+ const matchedStage=compareTo||recognizedStage||'baseline-v1';
+ const noBackup=Array.isArray(report?.columns)&&
+   !report.columns.some(row=>row.schema_name==='dbo'&&row.table_name==='Sessions_meetings_backup');
+ const attendancePresent=Array.isArray(report?.columns)&&
+   report.columns.some(row=>row.schema_name==='dbo'&&row.table_name==='Session_credit_settlements');
+ const expected=compareTo?stages.find(s=>s.stage===compareTo)
+   :recognizedStage==='desktop-participants-v1'&&attendancePresent
+     ?(noBackup?backupFreeExtended:attendance)
+     :recognizedStage==='desktop-participants-v1'&&noBackup?backupFreeParticipants
+     :stages.find(s=>s.stage===matchedStage);
  const tables=rows=>[...new Set(rows.map(r=>name(r,['schema_name','table_name'])))].sort();
  const expectedTables=tables(expected.columns),actualTables=tables(Array.isArray(report?.columns)?report.columns:[]);
  const defaults=(Array.isArray(report?.columns)?report.columns:[]).filter(hasDefault)
