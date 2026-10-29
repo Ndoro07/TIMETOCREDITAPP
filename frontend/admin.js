@@ -923,7 +923,15 @@ async function renderList(page, run) {
     box.append(element('p','Search your library members, review their details, or choose an action.','admin-users-panel-description'));
   }
   box.append(listFilters);
-  if (!data.rows.length) box.append(element('p', options.search || options.status || options.role || options.categoryId ? 'No records match these filters.' : isLibrarian && resource === 'members' ? 'No Library Users are registered at your assigned library.' : 'No records to display.', 'empty'));
+  if (!data.rows.length) box.append(element('p',
+    options.search || options.status || options.role || options.categoryId
+      ? 'No records match these filters.'
+      : isLibraryUser && page === 'joined-sessions'
+        ? 'No confirmed attendance yet. Sessions appear here only after a Librarian marks you Present.'
+        : isLibrarian && resource === 'members'
+          ? 'No Library Users are registered at your assigned library.'
+          : 'No records to display.',
+    'empty'));
   else if (isLibraryUser && page==='services') box.append(libraryUserServiceCards(data.rows));
   else box.append(table(page === 'users' ? data.rows.map((row) => ({ ...row, library: identity.libraries[0].library_name })) : data.rows, pages[page].columns, pages[page].detail ? async (row) => {
     const detail = await api(`${resource}/${row.id}`);
