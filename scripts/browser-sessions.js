@@ -1,3 +1,12 @@
+// Browser fixtures intentionally test the default-denied session writers.
+// These flags apply only to this test process: do not inherit the developer's
+// local .env feature switches or connect to the real SQL Server for writes.
+for(const name of [
+  'SESSION_CREATION_MODE',
+  'SESSION_COMPLETION_MODE',
+  'SESSION_ACCOUNTING_MODE'
+])process.env[name]='test-disabled';
+
 const {chromium}=require('playwright');const {once}=require('node:events');const {randomBytes}=require('node:crypto');
 const assert=require('node:assert/strict');const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {makeSessionAppFixture}=require('../fixtures/session-app');const {createApp}=require('../backend/app');const {PASSWORD}=require('../fixtures/write-store');
