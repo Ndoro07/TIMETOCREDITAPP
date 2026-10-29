@@ -72,11 +72,16 @@ function diagnoseSchema(report,{compareTo}={}){
    !report.columns.some(row=>row.schema_name==='dbo'&&row.table_name==='Sessions_meetings_backup');
  const attendancePresent=Array.isArray(report?.columns)&&
    report.columns.some(row=>row.schema_name==='dbo'&&row.table_name==='Session_credit_settlements');
+ // For an unrecognized schema, compare with its closest structural candidate
+ // for diagnostic purposes only. This never changes detectStage admission.
+ const candidate=attendancePresent?(noBackup?backupFreeExtended:attendance)
+   :noBackup&&Array.isArray(report?.columns)&&report.columns.some(row=>
+       row.schema_name==='dbo'&&row.table_name==='Session_participants')
+     ?backupFreeParticipants:null;
  const expected=compareTo?stages.find(s=>s.stage===compareTo)
-   :recognizedStage==='desktop-participants-v1'&&attendancePresent
-     ?(noBackup?backupFreeExtended:attendance)
-     :recognizedStage==='desktop-participants-v1'&&noBackup?backupFreeParticipants
-     :stages.find(s=>s.stage===matchedStage);
+   :recognizedStage==='desktop-participants-v1'&&candidate?candidate
+     :recognizedStage?stages.find(s=>s.stage===matchedStage)
+     :candidate||stages.find(s=>s.stage===matchedStage);
  const tables=rows=>[...new Set(rows.map(r=>name(r,['schema_name','table_name'])))].sort();
  const expectedTables=tables(expected.columns),actualTables=tables(Array.isArray(report?.columns)?report.columns:[]);
  const defaults=(Array.isArray(report?.columns)?report.columns:[]).filter(hasDefault)
