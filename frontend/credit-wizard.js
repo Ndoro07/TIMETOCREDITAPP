@@ -1,4 +1,13 @@
 'use strict';
+// Librarian Process Credits wizard (browser only).
+//
+// Step 1: choose a Completed session at the assigned library.
+// Step 2: confirm Present/Absent for every linked Library User.
+// Step 3: inspect the balances and calculated debit/credit totals.
+// Step 4: show the transaction result or an explicit failure.
+//
+// The browser never chooses a credit amount or decides authorization.
+// The backend accounting service independently validates each operation.
 // Librarian-only guided client view. The Operator backend remains the authority for
 // library scope, Completed sessions, attendance, balances and idempotent settlements.
 const librarianCreditWizard = {
@@ -88,6 +97,7 @@ async function renderCreditProcessingWizard(run) {
   }
   await creditWizardChooseSession(run);
 }
+// STEP 1 — List and select sessions that the Librarian may review.
 async function creditWizardChooseSession(run) {
   const request=++librarianCreditWizard.request;
   const query=new URLSearchParams({
@@ -218,6 +228,7 @@ async function creditWizardSelectSession(row,run) {
     content.append(card);
   }
 }
+// STEP 2/3 — Load current attendance and balances from the server.
 async function creditWizardLoadSelected(run) {
   const id=librarianCreditWizard.sessionId;
   if(!id)return creditWizardChooseSession(run);

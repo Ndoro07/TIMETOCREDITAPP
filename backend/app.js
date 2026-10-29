@@ -17,6 +17,9 @@ const { BCRYPT_HASH, credentialTag } = require('./auth/credentials');
 // Use comparable work even for unknown accounts; no dummy credential is stored in the database.
 const dummyHash = bcrypt.hashSync(randomBytes(32).toString('hex'), 10);
 
+// Application entry point for HTTP, authentication and four roles.
+// The frontend is static HTML/CSS/JS; all private data flows through /api.
+// Session identity, CSRF checking and authorization stay server-side.
 function createApp({ readDatabaseName = getDatabaseName, repository = defaultRepository, logger = console,
   sessionSecret = process.env.SESSION_SECRET, sessionStore, loginLimit = 10, adminRepository, adminService, operatorRepository, operatorService, volunteerRepository, volunteerService, libraryUserRepository, libraryUserService, sessionCreationService, sessionCompletionService, sessionCreditPreviewService, sessionAccountingService } = {}) {
   if (typeof sessionSecret !== 'string' || sessionSecret.length < 32) throw new Error('Set SESSION_SECRET to at least 32 random characters in .env.');
@@ -75,6 +78,7 @@ function createApp({ readDatabaseName = getDatabaseName, repository = defaultRep
     app.get(route, pageIdentity, requireRole(role), (_req, res) => res.sendFile(path.join(__dirname, 'pages/admin.html')));
   }
   // Every API placed in this router requires fresh session-derived identity and library membership.
+  // All role APIs share fresh authenticated identity and CSRF protection.
   const protectedApi = express.Router();
   protectedApi.use(apiIdentity);
   protectedApi.use((req, res, next) => ['GET', 'HEAD', 'OPTIONS'].includes(req.method) ? next() : csrfProtection(req, res, next));
@@ -83,6 +87,7 @@ function createApp({ readDatabaseName = getDatabaseName, repository = defaultRep
     res.json({ user: req.identity, selectedLibraryId: libraryId,
       libraries: libraryId ? req.identity.libraries.filter((l) => l.library_id === libraryId) : req.identity.libraries });
   });
+  // Role modules: Admin, Librarian (internally Operator), Volunteer, Library User.
   protectedApi.use('/admin', createAdminRouter(adminRepository,adminService,sessionSecret));
   protectedApi.use('/operator', createOperatorRouter(operatorRepository,operatorService,sessionSecret,sessionCompletionService,sessionCreditPreviewService,sessionAccountingService));
   protectedApi.use('/volunteer', createVolunteerRouter(volunteerRepository,volunteerService,sessionSecret,sessionCreationService));

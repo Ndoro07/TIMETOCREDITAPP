@@ -1,4 +1,17 @@
 'use strict';
+// Phase 8 attendance and time-credit accounting.
+//
+// READ:  list Completed sessions, preview attendance and planned transfers.
+// WRITE: confirm explicit Present/Absent decisions; later transfer credits.
+//
+// Financial safety rules:
+// - SQL Server schema must match the reviewed Phase 8 structure.
+// - The Librarian and session must belong to the same registered library.
+// - Credit settlement and both transaction records are written atomically.
+// - Duplicate settlements are refused or reported as already processed.
+// - Nothing about clicking a meeting link automatically means attendance.
+//
+// The transaction and settlement logic must not be loosened just for UI changes.
 const {withConnection}=require('../database/connection');
 const {SCHEMA_QUERY}=require('../database/schema');
 const {verifyAttendanceStage,scopeSql}=require('../database/stages');
@@ -9,6 +22,7 @@ const MODE='existing-schema';
 const MAX_INT=2147483647;
 const fail=(message,status=409)=>{throw new AccessError(message,status);};
 const attendedValue=value=>value===1||value===true?true:value===0||value===false?false:null;
+// 1. Validate reference data and each submitted attendance decision.
 function transactionTypeIds(rows){
   const names=rows.map(row=>({id:row.ttid,name:typeof row.type_name==='string'?row.type_name.trim().toLowerCase():''}));
   if(names.length!==2||names.filter(x=>x.id===1&&x.name==='earned').length!==1||
@@ -33,6 +47,7 @@ function parseDecisions(body,participants){
     fail('Attendance must match every current participant in the completed session.',409);
   return selected;
 }
+// 2. Reconstruct verified history; reject incomplete or inconsistent rows.
 const storedAttendance=(records,participants)=>{
   const entries=new Map();
   for(const row of records){
@@ -81,6 +96,7 @@ function validateParticipants(session,rows){
   }
   return rows;
 }
+// 3. Build a read-only summary for the Librarian's four-step wizard.
 function previewFrom(state){
   const {session,participants,attendance,settlements,types}=state;
   const learners=participants.map(p=>{
@@ -135,6 +151,7 @@ function previewFrom(state){
     credits_per_attendee:creditsValid?amount:null,credits_to_transfer:potential,warnings,
   };
 }
+// 4. Find only Completed sessions and count recorded attendance/settlements.
 const ACCOUNTING_SESSION_PROJECTION=`SELECT a.id,a.session_title,a.service_name,a.volunteer,a.library_name,
   a.session_date,a.start_time,a.end_time,a.platform,a.status_id,a.status_name,a.linked_requests,
   (SELECT COUNT(*) FROM dbo.Session_participants sp
@@ -163,6 +180,7 @@ function processingState(row){
     return {credit_processing_status:'Ready to process',credit_processing_selectable:true};
   return {credit_processing_status:'Review required',credit_processing_selectable:false};
 }
+// 5. Read completed sessions under the same verified schema and library scope.
 async function listAccountingSessions({connect=withConnection}={},context,options={}){
   if(context?.role!=='Operator'||!validId(context.personId)||!validId(context.libraryId))
     fail('An assigned Librarian account is required.',403);
@@ -207,6 +225,8 @@ async function listAccountingSessions({connect=withConnection}={},context,option
     }
   });
 }
+// 6. Shared transaction boundary used by previews AND financial writes.
+// Every call revalidates the schema, status, membership and participant links.
 async function inAccountingTransaction({connect=withConnection}={},context,sessionId,work){
   if(context?.role!=='Operator'||!validId(context.personId)||!validId(context.libraryId))
     fail('An assigned Librarian account is required.',403);
@@ -275,6 +295,7 @@ async function inAccountingTransaction({connect=withConnection}={},context,sessi
 async function readAccounting(options,ctx,id){
   return inAccountingTransaction(options,ctx,id,async({state})=>previewFrom(state));
 }
+// 7. Record explicit attendance decisions. This does not deduct credits.
 async function confirmAttendance(options,ctx,id,body){
   return inAccountingTransaction(options,ctx,id,async({state,query})=>{
     const decisions=parseDecisions(body,state.participants);
@@ -297,6 +318,9 @@ async function confirmAttendance(options,ctx,id,body){
   });
 }
 function localDate(now=new Date()){return new Date(now.getTime()+2*3600000).toISOString().slice(0,10);}
+// 8. Protected settlement. Deduct from each Present learner, credit the
+// Volunteer, insert Earned/Spent history, and link those rows to attendance.
+// These actions share one serializable transaction so failures roll back all.
 async function processCredits(options,ctx,id,body){
   if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length!==0)
     fail('Credit amounts cannot be submitted by the browser.',400);
@@ -373,6 +397,8 @@ async function processCredits(options,ctx,id,body){
       message:'Processed '+total+' credit(s) for '+present.length+' attending learner(s). Absent learners were not charged.'};
   });
 }
+// 9. Public service boundary. Disabled by default until the reviewed
+// deployment explicitly opts in; the route handlers never bypass this gate.
 function createSessionAccountingService({enabled=process.env.SESSION_ACCOUNTING_MODE===MODE,connect=withConnection}={}){
   const options={connect};
   return Object.freeze({
