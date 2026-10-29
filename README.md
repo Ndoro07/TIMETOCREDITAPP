@@ -1,5 +1,12 @@
 # Library Learning Services and Credits System
 
+## Lecturer code walkthrough
+
+Start with [Code Review Guide](docs/CODE_REVIEW_GUIDE.md) for a step-by-step
+explanation of the project architecture, the four roles, where the database is
+read and written, session creation, attendance, time credits and verification.
+It is an index to the actual source files, not a substitute for running tests.
+
 ## Design methods and user guide
 
 The project uses user-centered, iterative, modular, database, process and role-based design. Read [Design Methods Implementation](docs/DESIGN_METHODS_IMPLEMENTATION.md) for the mapping to real modules, the verified Crow's Foot relationships, workflow and test checklist. The responsive [How It Works page](frontend/guide.html) is available at `http://127.0.0.1:3000/guide.html` and from both the homepage and workspace header. The guide does not enable unavailable session or credit features.
