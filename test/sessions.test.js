@@ -216,6 +216,12 @@ test('join opens ten minutes early and closes at the session end, in South Afric
   f.store.state.Online_sessions.find(row=>row.session_id===1).status_id=6;
   const closed=(await list(f,'Library User',10,1,{id:1})).rows[0];
   assert.equal(closed.join_available,false);
-  assert.equal(closed.join_state,'unavailable');
+  assert.equal(closed.join_state,'completed');
+  assert.match(closed.link_note,/attendance is handled separately/);
   assert(!Object.hasOwn(closed,'meeting_link'));
+  f.store.state.Online_sessions.find(row=>row.session_id===1).status_id=7;
+  const cancelled=(await list(f,'Library User',10,1,{id:1})).rows[0];
+  assert.equal(cancelled.join_state,'cancelled');
+  assert.equal(cancelled.join_available,false);
+  assert(!cancelled.meeting_link);
 });
