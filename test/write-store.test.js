@@ -3,6 +3,7 @@ const{createSqlWriteStore,assertSchema}=require('../backend/admin/write-store');
 const {stageRecordsets}=require('../fixtures/schema-stages');
 const {extended:attendanceContract}=require('../backend/database/contracts/attendance-extension');
 const {detectStage,verifyAttendanceStage}=require('../backend/database/stages');
+const {diagnoseSchema}=require('../backend/database/schema-diagnostics');
 function attendanceRecordsets(){
  const c=structuredClone(attendanceContract);
  return [c.columns,c.indexes,c.foreignKeys,c.checks,c.triggers,[{
@@ -294,4 +295,16 @@ test('Backup-free Phase 8 supports existing admin writes and still denies credit
  await assert.rejects(createSqlWriteStore(deny.connect).transaction(tx=>
    tx.remove('Session_credit_settlements',7)));
  assert.equal(deny.log.at(-1)[0],'rollback');
+});
+
+test('Offline diagnosis recognizes the exact Phase 8 schema with deleted backup',()=>{
+ const data=removeUnusedBackup(attendanceRecordsets());
+ const report={columns:data[0],indexes:data[1],foreignKeys:data[2],
+   checks:data[3],triggers:data[4],context:data[5][0]};
+ const result=diagnoseSchema(report);
+ assert.equal(result.accepted,true);
+ assert.equal(result.recognizedStage,'desktop-participants-v1');
+ assert.equal(result.comparedWith,'desktop-attendance-v1');
+ assert.deepEqual(result.tables.missing,[]);
+ assert(Object.values(result.differences).every(items=>items.length===0));
 });
