@@ -3,7 +3,7 @@ const {makeSessionAppFixture,plan,CLOCK}=require('../fixtures/session-app');
 const {createSessionRepository}=require('../backend/sessions/repository');
 const {createApp}=require('../backend/app');const {PASSWORD}=require('../fixtures/write-store');
 const {stageReport}=require('../fixtures/schema-stages');
-const {civilDate,minutes,meetingLink,schedulePlan,joinWindow,timeChoices}=require('../backend/sessions/validation');
+const {civilDate,minutes,meetingLink,schedulePlan,joinWindow,joinTiming,JOIN_EARLY_MINUTES,timeChoices}=require('../backend/sessions/validation');
 const list=(f,role,personId,libraryId=null,options={})=>f.sessionRepository.list({role,personId,libraryId},{page:1,pageSize:20,...options});
 test('one existing session links multiple approved requests without claiming attendance',async()=>{
   const f=makeSessionAppFixture(),result=await list(f,'Volunteer',11,1,{id:1});
@@ -187,4 +187,35 @@ test('linked-session preview checks are pure and reject malformed evidence',()=>
  assert.throws(()=>checkLinkedSessionConflicts(base,[row('tomorrow','13:00')]),e=>e.status===409);
  assert.throws(()=>checkLinkedSessionConflicts(base,[row('11:00','10:00')]),e=>e.status===409);
  assert.throws(()=>checkLinkedSessionConflicts(base,null),e=>e.status===409);
+});
+
+
+test('join opens ten minutes early and closes at the session end, in South African time',async()=>{
+  const f=makeSessionAppFixture(),session={session_date:'2030-01-02',start_time:'11:00',end_time:'12:00'};
+  assert.equal(JOIN_EARLY_MINUTES,10);
+  for(const [instant,state] of [
+    ['2030-01-02T08:49:59Z','upcoming'],
+    ['2030-01-02T08:50:00Z','open'],
+    ['2030-01-02T09:00:00Z','open'],
+    ['2030-01-02T09:59:59Z','open'],
+    ['2030-01-02T10:00:00Z','ended']
+  ]){
+    const at=new Date(instant);
+    assert.equal(joinTiming(session,at),state);
+    assert.equal(joinWindow(session,at),state==='open');
+    f.observed.clock=at;
+    const [row]=(await list(f,'Library User',10,1,{id:1})).rows;
+    assert.equal(row.join_state,state);
+    assert.equal(row.join_available,state==='open');
+    assert.equal(Object.hasOwn(row,'meeting_link'),state==='open');
+    if(state==='upcoming')assert.match(row.link_note,/10 minutes/);
+    if(state==='ended')assert.match(row.link_note,/ended/);
+  }
+  // The same member cannot use the API redirect before opening or after end.
+  f.observed.clock=new Date('2030-01-02T08:50:00Z');
+  f.store.state.Online_sessions.find(row=>row.session_id===1).status_id=6;
+  const closed=(await list(f,'Library User',10,1,{id:1})).rows[0];
+  assert.equal(closed.join_available,false);
+  assert.equal(closed.join_state,'unavailable');
+  assert(!Object.hasOwn(closed,'meeting_link'));
 });
