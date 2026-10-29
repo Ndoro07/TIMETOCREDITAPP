@@ -165,7 +165,7 @@ test('Admin reference protection includes the new session agreements without hid
 for(const table of ['Online_sessions','Service_requests','Services','Statuses'])test('desktop reference protection reads the existing bridge for '+table,async()=>{
  const f=fakeConnection({stage:'desktop-bridge-v1',referenceTable:'Sessions_meetings'});
  const found=await createSqlWriteStore(f.connect).transaction(tx=>tx.referenced(table,7));assert.equal(found,true);
- const call=f.log.find(r=>r[1]?.startsWith('SELECT TOP (1) 1 AS in_use FROM [dbo].[Sessions_meetings]'));assert(call);assert.match(call[1],/WITH \(UPDLOCK,HOLDLOCK\)/);assert.equal(call[2].where0,7);
+ const call=f.log.find(r=>r[1]?.startsWith('SELECT TOP (1) 1 AS in_use FROM [dbo].[Sessions_meetings]'));assert(call);assert.match(call[1],/WITH \(UPDLOCK,HOLDLOCK\)/);assert.equal(call[2].id,7);
 });
 test('desktop ambiguous bridge history blocks Library User membership removal at the potential library',async()=>{
  const f=fakeConnection({stage:'desktop-bridge-v1',bridgeHistory:true});
@@ -205,9 +205,9 @@ test('Reviewed Phase 8 references are readable by Admin without adding new write
    assert.equal(found,true,'Historical settlement must block '+referencedTable+' removal');
    const query=f.log.find(item=>item[0]==='query'&&
      item[1].startsWith('SELECT TOP (1) 1 AS in_use FROM [dbo].[Session_credit_settlements]')&&
-     item[1].includes('['+column+']=@where0'));
+     item[1].includes('['+column+']=@id'));
    assert(query,'Expected guarded historical FK check for '+referencedTable);
-   assert.equal(query[2].where0,1);
+   assert.equal(query[2].id,1);
    assert(!f.log.some(item=>item[0]==='query' && /^\s*(?:DELETE|UPDATE|INSERT)\b/.test(item[1])));
  }
 });
@@ -307,4 +307,16 @@ test('Offline diagnosis recognizes the exact Phase 8 schema with deleted backup'
  assert.equal(result.comparedWith,'desktop-attendance-v1');
  assert.deepEqual(result.tables.missing,[]);
  assert(Object.values(result.differences).every(items=>items.length===0));
+});
+
+test('Backup-free Phase 8 offline diagnostics compares against the current contract when an index drifts',()=>{
+ const data=removeUnusedBackup(attendanceRecordsets());
+ const report={columns:data[0],indexes:data[1],foreignKeys:data[2],
+   checks:data[3],triggers:data[4],context:data[5][0]};
+ report.indexes[0].is_unique=!report.indexes[0].is_unique;
+ const result=diagnoseSchema(report);
+ assert.equal(result.accepted,false);
+ assert.equal(result.comparedWith,'desktop-attendance-v1');
+ assert(result.differences.indexes.length>=1);
+ assert.equal(result.tables.missing.length,0);
 });
