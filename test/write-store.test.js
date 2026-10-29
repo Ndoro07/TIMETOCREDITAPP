@@ -15,18 +15,19 @@ test('write guard accepts the reviewed schema and rejects drift, incomplete visi
  assert.doesNotThrow(()=>assertSchema(metadata()));
  for(const mutate of[(m)=>m[0].pop(),(m)=>m[2][0].delete_action='CASCADE',(m)=>m[4].push({is_disabled:false}),(m)=>m[5][0].can_view_definition=0]){const m=metadata();mutate(m);assert.throws(()=>assertSchema(m),/schema review/);}
 });
-function fakeConnection({failInsert=false,encodingFailure=false,invalidCollation=false,decisionChanged=false,decisionFailure=false,offeringChanged=false,stage='baseline-v1',referenceTable,bridgeHistory=false}={}){
+function fakeConnection({failInsert=false,encodingFailure=false,invalidCollation=false,decisionChanged=false,decisionFailure=false,offeringChanged=false,deleteFailure=null,deleteChanged=false,stage='baseline-v1',referenceTable,bridgeHistory=false}={}){
  const log=[];let transaction;
  const sql={ISOLATION_LEVEL:{SERIALIZABLE:'serializable'},Int:'int',MAX:'max',NVarChar:(length)=>'nvarchar:'+length};
  sql.Transaction=class{constructor(){transaction=this;}on(){}async begin(level){log.push(['begin',level]);}async commit(){log.push(['commit']);}async rollback(){log.push(['rollback']);}};
  sql.Request=class{constructor(tx){assert.equal(tx,transaction);this.parameters={};}input(name,type,value){this.parameters[name]=value;return this;}async query(text){log.push(['query',text,this.parameters]);
   if(text.includes('sp_getapplock'))return{recordsets:[[{result:0}]]};
   if(text.includes('sys.columns')){const result=stage==='desktop-attendance-v1'?attendanceRecordsets():stageRecordsets(stage);if(invalidCollation)for(const column of result[0])column.collation_name='invalid;SQL';return{recordsets:result};}
-  if(referenceTable && text.startsWith('SELECT * FROM [dbo].['+referenceTable+']'))return{recordsets:[[{sr_id:77}]]};
+  if(referenceTable && text.startsWith('SELECT TOP (1) 1 AS in_use FROM [dbo].['+referenceTable+']'))return{recordsets:[[{in_use:1}]]};
   if(bridgeHistory && text.includes('SELECT TOP(1) sm.sr_id'))return{recordsets:[[{sr_id:77}]]};
   if(text.includes('AS roundtrip'))return{recordsets:[[{roundtrip:encodingFailure?'?':this.parameters.value,bytes:this.parameters.value.length}]]};
   if(text.startsWith('UPDATE s SET status_id') || text.startsWith('UPDATE r SET status_id')){if(decisionFailure)throw Object.assign(new Error('private failure'),{number:1205});return{recordsets:[decisionChanged?[]:[{id:2}]]};}
   if(text.startsWith('INSERT')){if(failInsert)throw Object.assign(new Error('private sql detail'),{number:547});return{recordsets:[offeringChanged?[]:[{id:123}]]};}
+  if(text.startsWith('DELETE FROM')){if(deleteFailure)throw Object.assign(new Error('private SQL Server error'),deleteFailure);return{recordsets:[deleteChanged?[]:[{id:this.parameters.id}]]};}
   return{recordsets:[[]]};
  }};return{log,connect:async(work)=>work({},sql)};
 }
@@ -138,13 +139,13 @@ for(const [capability,action,alias]of [
 });
 test('Admin reference protection includes the new session agreements without hiding revoked history',async()=>{
  const f=fakeConnection({stage:'session-mvp-v1'});await createSqlWriteStore(f.connect).transaction((tx)=>tx.referenced('Volunteers_libraries',1));
- assert(f.log.some((r)=>r[1]?.includes('SELECT * FROM [dbo].[Request_session_agreements]')));
+ assert(f.log.some((r)=>r[1]?.includes('SELECT TOP (1) 1 AS in_use FROM [dbo].[Request_session_agreements]')));
 });
 
 for(const table of ['Online_sessions','Service_requests','Services','Statuses'])test('desktop reference protection reads the existing bridge for '+table,async()=>{
  const f=fakeConnection({stage:'desktop-bridge-v1',referenceTable:'Sessions_meetings'});
  const found=await createSqlWriteStore(f.connect).transaction(tx=>tx.referenced(table,7));assert.equal(found,true);
- const call=f.log.find(r=>r[1]?.startsWith('SELECT * FROM [dbo].[Sessions_meetings]'));assert(call);assert.match(call[1],/WITH \(UPDLOCK,HOLDLOCK\)/);assert.equal(call[2].where0,7);
+ const call=f.log.find(r=>r[1]?.startsWith('SELECT TOP (1) 1 AS in_use FROM [dbo].[Sessions_meetings]'));assert(call);assert.match(call[1],/WITH \(UPDLOCK,HOLDLOCK\)/);assert.equal(call[2].where0,7);
 });
 test('desktop ambiguous bridge history blocks Library User membership removal at the potential library',async()=>{
  const f=fakeConnection({stage:'desktop-bridge-v1',bridgeHistory:true});
@@ -183,7 +184,7 @@ test('Reviewed Phase 8 references are readable by Admin without adding new write
    const found=await store.transaction(tx=>tx.referenced(referencedTable,1));
    assert.equal(found,true,'Historical settlement must block '+referencedTable+' removal');
    const query=f.log.find(item=>item[0]==='query'&&
-     item[1].startsWith('SELECT * FROM [dbo].[Session_credit_settlements]')&&
+     item[1].startsWith('SELECT TOP (1) 1 AS in_use FROM [dbo].[Session_credit_settlements]')&&
      item[1].includes('['+column+']=@where0'));
    assert(query,'Expected guarded historical FK check for '+referencedTable);
    assert.equal(query[2].where0,1);
@@ -203,4 +204,37 @@ test('Reviewed Phase 8 schema cannot write directly to attendance or settlement 
      assert(!f.log.some(item=>item[0]==='query'&&/^\s*(?:DELETE|UPDATE|INSERT)\b/.test(item[1])));
    }
  }
+});
+
+test('Admin membership removal probes locked historical references and deletes one specific key',async()=>{
+ const f=fakeConnection({stage:'desktop-attendance-v1'});
+ const store=createSqlWriteStore(f.connect,{logger:{error(){}}});
+ await store.transaction(async tx=>{
+   assert.equal(await tx.referenced('Libraryusers_libraries',5),false);
+   await tx.remove('Libraryusers_libraries',5);
+ });
+ const probes=f.log.filter(item=>item[0]==='query'&&item[1].startsWith('SELECT TOP (1) 1 AS in_use'));
+ assert(probes.length>0);
+ assert(probes.every(item=>item[1].includes('WITH (UPDLOCK,HOLDLOCK)')));
+ const deletion=f.log.find(item=>item[0]==='query'&&item[1].startsWith('DELETE FROM'));
+ assert.match(deletion[1],/OUTPUT DELETED\.\[llid\] AS id/);
+ assert.equal(deletion[2].id,5);
+ assert.equal(f.log.at(-1)[0],'commit');
+});
+
+test('Permission-denied native SQL errors are diagnosed without exposing the driver detail',async()=>{
+ const events=[];
+ const f=fakeConnection({deleteFailure:{originalError:{info:{number:229}}}});
+ const store=createSqlWriteStore(f.connect,{logger:{error(...args){events.push(args);}}});
+ await assert.rejects(store.transaction(tx=>tx.remove('Volunteers_libraries',3)),e=>
+   e.status===503&&/lacks permission/.test(e.message)&&!/private SQL Server/.test(e.message));
+ assert.equal(f.log.at(-1)[0],'rollback');
+ assert.equal(events[0][1].number,229);
+ assert.equal(events[0][1].capability,'admin');
+});
+
+test('Removal cannot report success when DELETE affected no membership',async()=>{
+ const changed=fakeConnection({deleteChanged:true});
+ await assert.rejects(createSqlWriteStore(changed.connect).transaction(tx=>tx.remove('Operators',12)),e=>e.status===409);
+ assert.equal(changed.log.at(-1)[0],'rollback');
 });
