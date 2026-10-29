@@ -127,6 +127,33 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
         assert.deepEqual(data.store.state.Libraryusers_libraries,originalCredits);assert.deepEqual(data.store.state.Volunteers_libraries,originalVolunteerCredits);assert.deepEqual(data.store.state.Transactions,originalTransactions);
         await navigate('Sessions','Available Sessions','sessions');await page.getByText(SESSION_REASON,{exact:true}).waitFor();assert.equal(await page.locator('#content button,#content table').count(),0);
         await navigate('Sessions','My Joined Sessions','joined-sessions');await page.getByText(JOINED_REASON,{exact:true}).waitFor();assert.equal(await page.locator('#content button,#content table').count(),0);assert(!(await page.locator('#content').innerText()).includes('Private unlinked session'));
+
+        // Render verified attendance in an isolated browser response. The
+        // normal in-memory fixture remains unavailable without Phase 8 schema.
+        const verifiedRow={
+          id:42,session_id:7,session_title:'Verified coding session',
+          service_name:'Java tutoring',volunteer:'Example Tutor',
+          library_name:'Library One',library_id:1,session_date:'2026-10-28',
+          start_time:'14:00',end_time:'15:00',platform:'Google Meet',
+          attendance_status:'Present',status_name:'Online Session Completed',
+          confirmed_at_utc:'2026-10-28T13:00:00Z'
+        };
+        await page.route('**/api/library-user/joined-sessions*',async(route)=>{
+          const single=new URL(route.request().url()).pathname.endsWith('/joined-sessions/42');
+          const payload=single?{record:verifiedRow,scope:'confirmed-attendance'}
+            :{available:true,rows:[verifiedRow],total:1,page:1,pageSize:20,scope:'confirmed-attendance'};
+          await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(payload)});
+        });
+        await navigate('Sessions','Available Sessions','sessions');
+        await navigate('Sessions','My Joined Sessions','joined-sessions');
+        await page.locator('tbody tr').getByText('Verified coding session',{exact:true}).waitFor();
+        await page.locator('tbody tr').getByText('Present',{exact:true}).waitFor();
+        assert.equal(await page.locator('tbody tr').count(),1);
+        assert.equal(await page.locator('tbody a').count(),0);
+        await page.locator('tbody tr button').first().click();
+        await page.locator('#record-dialog[open]').getByText('Verified coding session',{exact:true}).waitFor();
+        await page.getByRole('button',{name:'Close',exact:true}).click();
+        await page.unroute('**/api/library-user/joined-sessions*');
         await navigate('My Libraries','View','my-libraries');
         assert.equal(await page.locator('.library-user-library-card').count(),2);
         await page.locator('.library-user-library-card').getByText('MEM001',{exact:true}).waitFor();
