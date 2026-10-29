@@ -82,11 +82,18 @@ function createSessionRepository({query=runQuery,inspect=inspectSchema,now=()=>n
       const safe=meetingLink(join_link);
       // Only a verified Library User gets join eligibility. The actual join
       // endpoint independently checks authorization, status and time again.
-      const timing=isLearner&&active&&safe?joinTiming(row,now()):'unavailable';
+      const timing=!isLearner?'unavailable'
+        :row.status_id===6?'completed'
+        :row.status_id===7?'cancelled'
+        :row.status_id===8?'processed'
+        :active&&safe?joinTiming(row,now()):'unavailable';
       const canJoin=isLearner&&timing==='open';
       const linkNote=isLearner?
         timing==='upcoming'?'Join opens 10 minutes before the session starts (South African time).':
         timing==='ended'?'This session has ended.':
+        timing==='completed'?'This session is Completed. Joining is closed; attendance is handled separately by a Librarian.':
+        timing==='cancelled'?'This session was Cancelled. Joining is closed.':
+        timing==='processed'?'This session has already been processed. Joining is closed.':
         timing==='invalid'?'The session schedule needs review before joining.':
         'Joining is unavailable for this session.':
         'Meeting links are not included in read-only oversight.';
