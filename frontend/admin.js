@@ -512,6 +512,8 @@ function table(rows, columns, onView, rowActions) {
         td.append(element('strong',display(row[column]),'volunteer-record-credit'));
       } else if(libraryUserDirectory && ['service_name','session_title','library_name','volunteer'].includes(column)){
         td.append(element('strong',display(row[column]),'library-user-record-primary'));
+      } else if(libraryUserDirectory && column==='attendance_status' && row[column]==='Present'){
+        td.append(element('span','Present','library-user-attendance-present'));
       } else if(libraryUserDirectory && ['credit_balance','credit_amount','time_credit'].includes(column)){
         td.append(element('strong',display(row[column]),'library-user-record-credit'));
       } else if(libraryUserDirectory && column==='membership_no'){
