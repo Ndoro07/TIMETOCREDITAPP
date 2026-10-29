@@ -82,11 +82,15 @@ function diagnoseSchema(report,{compareTo}={}){
  const defaults=(Array.isArray(report?.columns)?report.columns:[]).filter(hasDefault)
   .map(c=>({column:name(c,['schema_name','table_name','column_name']),constraint:c.default_constraint==null?'[name not supplied]':identifier(c.default_constraint),semantics:'not established; definitions/values omitted'}));
  const missingMetadata=collections.filter(key=>!Array.isArray(report?.[key]));
- const output={recognizedStage,comparedWith:expected.stage,accepted:recognizedStage===expected.stage,
+ const allDifferences=Object.fromEntries(collections.map(kind=>[kind,differences(kind,report?.[kind],expected[kind])]));
+ const exact=collections.every(kind=>allDifferences[kind].length===0);
+ const stageMatches=recognizedStage===expected.stage||
+   (!compareTo&&recognizedStage==='desktop-participants-v1'&&expected.stage==='desktop-attendance-v1');
+ const output={recognizedStage,comparedWith:expected.stage,accepted:Boolean(recognizedStage)&&stageMatches&&exact,
   context:{expectedDatabase:report?.context?.database_name==='TIMETOCREDITDB',completeVisibility:report?.context?.can_view_definition===1},
   counts:{expected:counts(expected),actual:counts(report)},missingMetadata,
   tables:{missing:expectedTables.filter(t=>!actualTables.includes(t)),unexpected:actualTables.filter(t=>!expectedTables.includes(t))},
-  defaults, differences:Object.fromEntries(collections.map(kind=>[kind,differences(kind,report?.[kind],expected[kind])])),
+  defaults, differences:allDifferences,
   note:'Extra metadata fields alone do not change admission. Missing or changed contracted fields and unexpected objects still fail. This report neither approves a variant nor changes SQL.'};
  return output;
 }
