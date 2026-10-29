@@ -30,14 +30,25 @@ function storageMetadata(approved) {
   return{metadata,primaryKey,tableSql,columnSql,explicitDefaults};
 }
 function assertSchema(recordsets) { return detectStage(recordsets); }
-function sqlError(error) {
+function sqlError(error,logger,capability) {
   if (error instanceof AccessError) return error;
-  if ([547,2601,2627].includes(error.number)) return new AccessError('The change conflicts with an existing record or historical reference. Nothing was saved.',409);
-  if (error.number === 1205) return new AccessError('Another update conflicted with this request. Please try again.',409);
-  return new AccessError('The database operation could not be completed. Nothing was saved.',503);
+  // msnodesqlv8 may attach the SQL Server number to a nested originalError.
+  const number=[error?.number,error?.originalError?.info?.number,error?.originalError?.number]
+    .map(value=>Number(value)).find(Number.isInteger);
+  const code=typeof error?.code==='string'?error.code:null;
+  // Diagnostics stay server-side. Never send SQL text, parameter values or
+  // driver stack traces to the browser.
+  try { logger?.error?.('SQL write failed', {
+    capability,number:number??null,code,message:error?.message||String(error)
+  }); } catch { /* Logging must not hide the original failure. */ }
+  if ([547,2601,2627].includes(number)) return new AccessError('The change conflicts with an existing record or historical reference. Nothing was saved.',409);
+  if ([1205,1222].includes(number)) return new AccessError('Another update conflicted with this request. Please try again.',409);
+  if ([229,230,297].includes(number)) return new AccessError('The SQL Server account lacks permission for this change. Ask the database administrator to check write access. Nothing was saved.',503);
+  if ([207,208].includes(number)) return new AccessError('The SQL Server tables or columns do not match the application. Database schema review is required. Nothing was saved.',503);
+  return new AccessError('The database operation could not be completed. Nothing was saved. Check the server logs for the SQL error.',503);
 }
 
-function createSqlWriteStore(connect = withConnection, { capability = 'admin' } = {}) {
+function createSqlWriteStore(connect = withConnection, { capability = 'admin', logger = console } = {}) {
   if (!['admin','operator','volunteer','library-user'].includes(capability)) throw new Error('Unknown write capability');
   return {
     async transaction(work) {
@@ -118,7 +129,8 @@ function createSqlWriteStore(connect = withConnection, { capability = 'admin' } 
             },
             async remove(table,id) {
               if (capability !== 'admin' || !['Operators','Volunteers_libraries','Libraryusers_libraries','Cities','Locations','Service_categories'].includes(table)) throw new Error('Deletion is prohibited for this table');
-              await execute(`DELETE FROM ${tableSql(table)} WHERE ${columnSql(table,primaryKey(table))}=@id;`,{id});
+              const [rows]=await execute(`DELETE FROM ${tableSql(table)} OUTPUT DELETED.${columnSql(table,primaryKey(table))} AS id WHERE ${columnSql(table,primaryKey(table))}=@id;`,{id});
+              if(rows.length!==1)throw new AccessError('The record changed before it could be removed. Refresh and try again.',409);
             },
             async decideService(serviceId,libraryId,pendingStatusId,targetStatusId) {
               if (capability !== 'operator') throw new Error('Service decisions require Librarian capability');
@@ -181,7 +193,10 @@ function createSqlWriteStore(connect = withConnection, { capability = 'admin' } 
             },
             async referenced(table,id) {
               for (const fk of observed[2].filter((item) => item.target_table === table && item.target_column === primaryKey(table))) {
-                if ((await store.select(fk.source_table,{ [fk.source_column]: id })).length) return true;
+                // A single locked existence check avoids SELECT * materialization
+                // of large historical/session tables and protects against races.
+                const [rows]=await execute(`SELECT TOP (1) 1 AS in_use FROM ${tableSql(fk.source_table)} WITH (UPDLOCK,HOLDLOCK) WHERE ${columnSql(fk.source_table,fk.source_column)}=@id;`,{id});
+                if (rows.length) return true;
               }
               return false;
             },
@@ -217,7 +232,7 @@ function createSqlWriteStore(connect = withConnection, { capability = 'admin' } 
           return result;
         } catch (error) {
           if (!completed) { try { await transaction.rollback(); } catch { /* Preserve the original operation failure. */ } }
-          throw sqlError(error);
+          throw sqlError(error,logger,capability);
         }
       });
     },
