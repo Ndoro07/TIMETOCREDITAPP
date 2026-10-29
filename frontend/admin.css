@@ -6453,3 +6453,18 @@ body.library-user-workspace-page dialog button:not(.secondary):not(.text-button)
   line-height: 1.3;
   white-space: normal;
 }
+
+
+/* My Joined Sessions: explicit confirmed attendance, never an inferred join. */
+.library-user-records-table .library-user-attendance-present {
+  display: inline-flex;
+  align-items: center;
+  padding: .4rem .75rem;
+  border: 1px solid #a8dbcd;
+  border-radius: 999px;
+  background: #e9f8f2;
+  color: #086956;
+  font-size: .76rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
