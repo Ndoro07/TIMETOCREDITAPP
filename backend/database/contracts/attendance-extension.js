@@ -71,4 +71,27 @@ const extended=Object.freeze({
   checks:[...base.checks],
   triggers:[...base.triggers],
 });
-module.exports={extended,extraColumns,extraIndexes,extraForeignKeys,columnDefinitions};
+
+// Explicitly reviewed structural variant: the unused legacy backup table was
+// dropped, while every active table, constraint and definition remains exactly
+// as approved. The original contracts stay valid for older databases.
+const BACKUP_TABLE='Sessions_meetings_backup';
+function withoutBackup(contract){
+  const columns=contract.columns.filter(row=>row.schema_name==='dbo' && row.table_name===BACKUP_TABLE);
+  const expected=['note','request_id','service_id','session_id','sr_id','status_id'];
+  if(JSON.stringify(columns.map(row=>row.column_name).sort())!==JSON.stringify(expected))
+    throw new Error('Unexpected legacy backup table definition');
+  if(contract.indexes.some(row=>row.table_name===BACKUP_TABLE)||
+      contract.checks.some(row=>row.table_name===BACKUP_TABLE)||
+      contract.triggers.some(row=>row.table_name===BACKUP_TABLE)||
+      contract.foreignKeys.some(row=>row.source_table===BACKUP_TABLE||row.target_table===BACKUP_TABLE))
+    throw new Error('Backup table has relationships or constraints that require separate review');
+  return Object.freeze({
+    ...contract,
+    columns:Object.freeze(contract.columns.filter(row=>!(row.schema_name==='dbo'&&row.table_name===BACKUP_TABLE))),
+  });
+}
+const backupFreeParticipants=withoutBackup(base);
+const backupFreeExtended=withoutBackup(extended);
+module.exports={extended,backupFreeParticipants,backupFreeExtended,extraColumns,extraIndexes,extraForeignKeys,columnDefinitions};
+
