@@ -12,6 +12,8 @@ let csrfToken;
 let generation = 0;
 let flashMessage = '';
 let editorRequest = 0;
+let activeAdminMemberMenu = null;
+let activeAdminMemberTrigger = null;
 
 
 let isLibrarian = false;
@@ -335,6 +337,86 @@ function decorateAdminUserAction(button,kind,row) {
   if(kind==='remove')button.title='Remove this membership (confirmation required)';
   return button;
 }
+
+/* Compact Admin Users actions. The menu lives above the scrollable table so
+   it cannot be clipped by the horizontal-scroll container on mobile. */
+function closeAdminMemberMenu({restoreFocus=false}={}) {
+  const menu=activeAdminMemberMenu,trigger=activeAdminMemberTrigger;
+  if(!menu)return;
+  activeAdminMemberMenu=null;activeAdminMemberTrigger=null;
+  menu.remove();
+  if(trigger){
+    trigger.setAttribute('aria-expanded','false');
+    trigger.removeAttribute('aria-controls');
+    if(restoreFocus && trigger.isConnected)trigger.focus({preventScroll:true});
+  }
+}
+function openAdminMemberMenu(trigger,row) {
+  if(activeAdminMemberMenu && activeAdminMemberTrigger===trigger){
+    closeAdminMemberMenu({restoreFocus:true});
+    return;
+  }
+  closeAdminMemberMenu();
+  const name=adminMemberName(row);
+  const menu=element('div',undefined,'admin-member-more-menu');
+  menu.id='admin-member-more-menu';
+  menu.setAttribute('role','menu');
+  menu.setAttribute('aria-label','More actions for '+name);
+  const item=(caption,kind,callback)=>{
+    const button=action(caption,()=>{
+      closeAdminMemberMenu();
+      callback();
+    },'admin-member-menu-item admin-member-menu-item--'+kind);
+    button.setAttribute('role','menuitem');
+    button.setAttribute('aria-label',caption+' '+name);
+    button.prepend(adminUserActionIcon(kind));
+    menu.append(button);
+  };
+  // Shared profiles keep the preexisting no-edit policy.
+  if(row.library_count===1)item('Edit','edit',()=>openEditor('users',row));
+  item('Remove','remove',()=>confirmRemoval('users',row));
+  document.body.append(menu);
+  const rect=trigger.getBoundingClientRect(),gap=8;
+  const width=menu.offsetWidth,height=menu.offsetHeight;
+  menu.style.left=Math.max(gap,Math.min(rect.right-width,innerWidth-width-gap))+'px';
+  menu.style.top=(rect.bottom+gap+height<=innerHeight-gap
+    ?rect.bottom+gap:Math.max(gap,rect.top-height-gap))+'px';
+  activeAdminMemberMenu=menu;activeAdminMemberTrigger=trigger;
+  trigger.setAttribute('aria-controls',menu.id);
+  trigger.setAttribute('aria-expanded','true');
+  menu.querySelector('button')?.focus({preventScroll:true});
+}
+document.addEventListener('pointerdown',(event)=>{
+  if(activeAdminMemberMenu && !activeAdminMemberMenu.contains(event.target)
+    && !activeAdminMemberTrigger?.contains(event.target))closeAdminMemberMenu();
+});
+document.addEventListener('focusin',(event)=>{
+  if(activeAdminMemberMenu && !activeAdminMemberMenu.contains(event.target)
+    && event.target!==activeAdminMemberTrigger)closeAdminMemberMenu();
+});
+document.addEventListener('keydown',(event)=>{
+  if(!activeAdminMemberMenu)return;
+  if(event.key==='Escape'){
+    event.preventDefault();closeAdminMemberMenu({restoreFocus:true});return;
+  }
+  if(event.key==='Tab'){
+    closeAdminMemberMenu({restoreFocus:true});return;
+  }
+  const items=[...activeAdminMemberMenu.querySelectorAll('[role="menuitem"]')];
+  if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+    event.preventDefault();
+    const index=items.indexOf(document.activeElement);
+    const next=event.key==='ArrowDown'
+      ?(index+1)%items.length:(index<0?items.length-1:(index+items.length-1)%items.length);
+    items[next]?.focus({preventScroll:true});
+  }else if(event.key==='Home'||event.key==='End'){
+    event.preventDefault();
+    items[event.key==='Home'?0:items.length-1]?.focus({preventScroll:true});
+  }
+});
+document.addEventListener('scroll',()=>closeAdminMemberMenu(),true);
+window.addEventListener('resize',()=>closeAdminMemberMenu());
+
 // Display action errors in a modal the member can see even when scrolled to the bottom.
 function showAdminMemberActionError(row,verb,error) {
   if(dialog.open)dialog.close();
@@ -1052,6 +1134,7 @@ async function renderReports(run) {
 }
 async function render() {
   if (!identity) return;
+  closeAdminMemberMenu();
   const page = currentPage();
   if(page!=='process-transactions' && librarianCreditWizard.sessionId)creditWizardReset();
   const definition = pages[page]; if (!definition) { location.hash = 'dashboard'; return; }
@@ -1366,6 +1449,15 @@ function confirmRemoval(resource,row) {
 function managementActions(cell,resource,row) {
   const adminUser=identity?.role==='Admin' && resource==='users' && currentPage()==='users';
   const adminReference=identity?.role==='Admin' && resource==='categories' && ['categories','manage-categories'].includes(currentPage());
+  if(adminUser){
+    const more=action('⋮',()=>openAdminMemberMenu(more,row),'admin-member-action admin-member-action--more');
+    more.setAttribute('aria-label','More actions for '+adminMemberName(row));
+    more.setAttribute('aria-haspopup','menu');
+    more.setAttribute('aria-expanded','false');
+    more.setAttribute('title','More actions');
+    cell.append(more);
+    return;
+  }
   if(resource!=='users'||row.library_count===1){
     const edit=action('Edit',async()=>{edit.disabled=true;try{await openEditor(resource,row);}finally{edit.disabled=false;}},'text-button');
     if(adminReference){edit.classList.add('admin-action-edit');edit.prepend(adminUserActionIcon('edit'));}
