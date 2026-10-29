@@ -1,5 +1,6 @@
 // Offline, allowlisted metadata diagnostics. Never authorize a new schema or connect to SQL.
 const {stages,detectStage,opaqueDefinitionHash}=require('./stages');
+const {extended:attendance,backupFreeParticipants,backupFreeExtended}=require('./contracts/attendance-extension');
 const {expressionHash}=require('./sql-expression');
 const collections=['columns','indexes','foreignKeys','checks','triggers'];
 const identifier=(value)=>typeof value==='string'&&/^[A-Za-z_][A-Za-z_0-9]{0,127}$/.test(value)?value:'[identifier unavailable]';
@@ -66,17 +67,35 @@ function counts(report){
 function diagnoseSchema(report,{compareTo}={}){
  if(compareTo!==undefined&&!stages.some(s=>s.stage===compareTo))throw new Error('Unsupported comparison contract');
  let recognizedStage=null;try{recognizedStage=detectStage(report);}catch{/* Strict admission remains unchanged. */}
- const expected=stages.find(s=>s.stage===(compareTo||recognizedStage||'baseline-v1'));
+ const matchedStage=compareTo||recognizedStage||'baseline-v1';
+ const noBackup=Array.isArray(report?.columns)&&
+   !report.columns.some(row=>row.schema_name==='dbo'&&row.table_name==='Sessions_meetings_backup');
+ const attendancePresent=Array.isArray(report?.columns)&&
+   report.columns.some(row=>row.schema_name==='dbo'&&row.table_name==='Session_credit_settlements');
+ // For an unrecognized schema, compare with its closest structural candidate
+ // for diagnostic purposes only. This never changes detectStage admission.
+ const candidate=attendancePresent?(noBackup?backupFreeExtended:attendance)
+   :noBackup&&Array.isArray(report?.columns)&&report.columns.some(row=>
+       row.schema_name==='dbo'&&row.table_name==='Session_participants')
+     ?backupFreeParticipants:null;
+ const expected=compareTo?stages.find(s=>s.stage===compareTo)
+   :recognizedStage==='desktop-participants-v1'&&candidate?candidate
+     :recognizedStage?stages.find(s=>s.stage===matchedStage)
+     :candidate||stages.find(s=>s.stage===matchedStage);
  const tables=rows=>[...new Set(rows.map(r=>name(r,['schema_name','table_name'])))].sort();
  const expectedTables=tables(expected.columns),actualTables=tables(Array.isArray(report?.columns)?report.columns:[]);
  const defaults=(Array.isArray(report?.columns)?report.columns:[]).filter(hasDefault)
   .map(c=>({column:name(c,['schema_name','table_name','column_name']),constraint:c.default_constraint==null?'[name not supplied]':identifier(c.default_constraint),semantics:'not established; definitions/values omitted'}));
  const missingMetadata=collections.filter(key=>!Array.isArray(report?.[key]));
- const output={recognizedStage,comparedWith:expected.stage,accepted:recognizedStage===expected.stage,
+ const allDifferences=Object.fromEntries(collections.map(kind=>[kind,differences(kind,report?.[kind],expected[kind])]));
+ const exact=collections.every(kind=>allDifferences[kind].length===0);
+ const stageMatches=recognizedStage===expected.stage||
+   (!compareTo&&recognizedStage==='desktop-participants-v1'&&expected.stage==='desktop-attendance-v1');
+ const output={recognizedStage,comparedWith:expected.stage,accepted:Boolean(recognizedStage)&&stageMatches&&exact,
   context:{expectedDatabase:report?.context?.database_name==='TIMETOCREDITDB',completeVisibility:report?.context?.can_view_definition===1},
   counts:{expected:counts(expected),actual:counts(report)},missingMetadata,
   tables:{missing:expectedTables.filter(t=>!actualTables.includes(t)),unexpected:actualTables.filter(t=>!expectedTables.includes(t))},
-  defaults, differences:Object.fromEntries(collections.map(kind=>[kind,differences(kind,report?.[kind],expected[kind])])),
+  defaults, differences:allDifferences,
   note:'Extra metadata fields alone do not change admission. Missing or changed contracted fields and unexpected objects still fail. This report neither approves a variant nor changes SQL.'};
  return output;
 }

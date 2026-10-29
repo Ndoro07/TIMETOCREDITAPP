@@ -5,7 +5,7 @@ const baseline = require('./contracts/baseline-v1.json');
 const session = require('./contracts/session-mvp-v1.json');
 const desktop = require('./contracts/desktop-bridge-v1.json');
 const reviewedParticipants = require('./contracts/desktop-participants-v1.json');
-const {extended:reviewedAttendanceExtension}=require('./contracts/attendance-extension');
+const {extended:reviewedAttendanceExtension,backupFreeParticipants,backupFreeExtended}=require('./contracts/attendance-extension');
 const {source:participants}=require('./contracts/participants-source');
 const collections = ['columns','indexes','foreignKeys','checks','triggers'];
 const stages = [baseline, { ...session, ...Object.fromEntries(collections.map((key)=>[key,[...baseline[key],...session[key]]])) }, desktop, reviewedParticipants];
@@ -47,7 +47,7 @@ function detectStage(input) {
     // The reviewed additive attendance contract is a permitted *exact* extension.
     // Existing library/service/session paths continue to use participant-stage
     // column rules, while Phase 8 writers separately require the new tables.
-    for(const stage of [...stages,reviewedAttendanceExtension]){
+    for(const stage of [...stages,reviewedAttendanceExtension,backupFreeParticipants,backupFreeExtended]){
       // Only reviewed participant metadata may use the V2 collation-bound stage.
       // Historical contracts retain their existing exact matching behavior.
       if (stage.database_collation && report.context.database_collation!==stage.database_collation) continue;
@@ -67,8 +67,11 @@ function verifyAttendanceStage(input){
   const observed=report.columns?.some(c=>Object.hasOwn(c,'default_definition'))||
       report.checks?.some(c=>Object.hasOwn(c,'definition'))||
       report.indexes?.some(i=>Object.hasOwn(i,'filter_definition'))?definitionMetadata(report):report;
-  const expected=definitionMetadata(reviewedAttendanceExtension);
-  if(!collections.every(key=>matches(observed[key],expected[key])))fail();
+  const accepted=[reviewedAttendanceExtension,backupFreeExtended].some(contract=>{
+    const expected=definitionMetadata(contract);
+    return collections.every(key=>matches(observed[key],expected[key]));
+  });
+  if(!accepted)fail();
   return 'desktop-attendance-v1';
 }
 function verifyParticipantFixture(input){

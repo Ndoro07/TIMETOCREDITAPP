@@ -2,6 +2,8 @@ const{test}=require('node:test');const assert=require('node:assert/strict');cons
 const{createSqlWriteStore,assertSchema}=require('../backend/admin/write-store');
 const {stageRecordsets}=require('../fixtures/schema-stages');
 const {extended:attendanceContract}=require('../backend/database/contracts/attendance-extension');
+const {detectStage,verifyAttendanceStage}=require('../backend/database/stages');
+const {diagnoseSchema}=require('../backend/database/schema-diagnostics');
 function attendanceRecordsets(){
  const c=structuredClone(attendanceContract);
  return [c.columns,c.indexes,c.foreignKeys,c.checks,c.triggers,[{
@@ -9,6 +11,17 @@ function attendanceRecordsets(){
    database_collation:c.database_collation,
    can_view_definition:1,
  }]];
+}
+// Model exactly the user's migration: only the unused backup table disappears.
+function removeUnusedBackup(recordsets){
+ const output=structuredClone(recordsets);
+ const name='Sessions_meetings_backup';
+ output[0]=output[0].filter(row=>row.table_name!==name);
+ output[1]=output[1].filter(row=>row.table_name!==name);
+ output[2]=output[2].filter(row=>row.source_table!==name&&row.target_table!==name);
+ output[3]=output[3].filter(row=>row.table_name!==name);
+ output[4]=output[4].filter(row=>row.table_name!==name);
+ return output;
 }
 function metadata(){return stageRecordsets();}
 test('write guard accepts the reviewed schema and rejects drift, incomplete visibility, triggers and changed FKs',()=>{
@@ -21,7 +34,14 @@ function fakeConnection({failInsert=false,encodingFailure=false,invalidCollation
  sql.Transaction=class{constructor(){transaction=this;}on(){}async begin(level){log.push(['begin',level]);}async commit(){log.push(['commit']);}async rollback(){log.push(['rollback']);}};
  sql.Request=class{constructor(tx){assert.equal(tx,transaction);this.parameters={};}input(name,type,value){this.parameters[name]=value;return this;}async query(text){log.push(['query',text,this.parameters]);
   if(text.includes('sp_getapplock'))return{recordsets:[[{result:0}]]};
-  if(text.includes('sys.columns')){const result=stage==='desktop-attendance-v1'?attendanceRecordsets():stageRecordsets(stage);if(invalidCollation)for(const column of result[0])column.collation_name='invalid;SQL';return{recordsets:result};}
+  if(text.includes('sys.columns')){
+   const result=stage==='desktop-attendance-v1'?attendanceRecordsets():
+     stage==='desktop-attendance-no-backup'?removeUnusedBackup(attendanceRecordsets()):
+     stage==='desktop-participants-no-backup'?removeUnusedBackup(stageRecordsets('desktop-participants-v1')):
+     stageRecordsets(stage);
+   if(invalidCollation)for(const column of result[0])column.collation_name='invalid;SQL';
+   return{recordsets:result};
+  }
   if(referenceTable && text.startsWith('SELECT TOP (1) 1 AS in_use FROM [dbo].['+referenceTable+']'))return{recordsets:[[{in_use:1}]]};
   if(bridgeHistory && text.includes('SELECT TOP(1) sm.sr_id'))return{recordsets:[[{sr_id:77}]]};
   if(text.includes('AS roundtrip'))return{recordsets:[[{roundtrip:encodingFailure?'?':this.parameters.value,bytes:this.parameters.value.length}]]};
@@ -145,7 +165,7 @@ test('Admin reference protection includes the new session agreements without hid
 for(const table of ['Online_sessions','Service_requests','Services','Statuses'])test('desktop reference protection reads the existing bridge for '+table,async()=>{
  const f=fakeConnection({stage:'desktop-bridge-v1',referenceTable:'Sessions_meetings'});
  const found=await createSqlWriteStore(f.connect).transaction(tx=>tx.referenced(table,7));assert.equal(found,true);
- const call=f.log.find(r=>r[1]?.startsWith('SELECT TOP (1) 1 AS in_use FROM [dbo].[Sessions_meetings]'));assert(call);assert.match(call[1],/WITH \(UPDLOCK,HOLDLOCK\)/);assert.equal(call[2].where0,7);
+ const call=f.log.find(r=>r[1]?.startsWith('SELECT TOP (1) 1 AS in_use FROM [dbo].[Sessions_meetings]'));assert(call);assert.match(call[1],/WITH \(UPDLOCK,HOLDLOCK\)/);assert.equal(call[2].id,7);
 });
 test('desktop ambiguous bridge history blocks Library User membership removal at the potential library',async()=>{
  const f=fakeConnection({stage:'desktop-bridge-v1',bridgeHistory:true});
@@ -185,9 +205,9 @@ test('Reviewed Phase 8 references are readable by Admin without adding new write
    assert.equal(found,true,'Historical settlement must block '+referencedTable+' removal');
    const query=f.log.find(item=>item[0]==='query'&&
      item[1].startsWith('SELECT TOP (1) 1 AS in_use FROM [dbo].[Session_credit_settlements]')&&
-     item[1].includes('['+column+']=@where0'));
+     item[1].includes('['+column+']=@id'));
    assert(query,'Expected guarded historical FK check for '+referencedTable);
-   assert.equal(query[2].where0,1);
+   assert.equal(query[2].id,1);
    assert(!f.log.some(item=>item[0]==='query' && /^\s*(?:DELETE|UPDATE|INSERT)\b/.test(item[1])));
  }
 });
@@ -237,4 +257,66 @@ test('Removal cannot report success when DELETE affected no membership',async()=
  const changed=fakeConnection({deleteChanged:true});
  await assert.rejects(createSqlWriteStore(changed.connect).transaction(tx=>tx.remove('Operators',12)),e=>e.status===409);
  assert.equal(changed.log.at(-1)[0],'rollback');
+});
+
+test('Removing only Sessions_meetings_backup retains exact Phase 7 and Phase 8 admission',()=>{
+ const reviewed=stageRecordsets('desktop-participants-v1');
+ const noBackup=removeUnusedBackup(reviewed);
+ assert.equal(detectStage(reviewed),'desktop-participants-v1');
+ assert.equal(detectStage(noBackup),'desktop-participants-v1');
+ const attendance=attendanceRecordsets();
+ const newAttendance=removeUnusedBackup(attendance);
+ assert.equal(verifyAttendanceStage(attendance),'desktop-attendance-v1');
+ assert.equal(detectStage(newAttendance),'desktop-participants-v1');
+ assert.equal(verifyAttendanceStage(newAttendance),'desktop-attendance-v1');
+ for(const mutate of [
+   result=>result[0].pop(),
+   result=>result[0].push({...result[0][0],table_name:'Unreviewed_Extra_Table'}),
+   result=>{result[2][0].delete_action='CASCADE';},
+   result=>{result[5][0].can_view_definition=0;},
+ ]){
+   const changed=removeUnusedBackup(attendance);
+   mutate(changed);
+   assert.throws(()=>detectStage(changed),/schema review/);
+   assert.throws(()=>verifyAttendanceStage(changed),/schema review/);
+ }
+});
+
+test('Backup-free Phase 8 supports existing admin writes and still denies credit settlement edits',async()=>{
+ const f=fakeConnection({stage:'desktop-attendance-no-backup'});
+ const store=createSqlWriteStore(f.connect);
+ await store.transaction(async tx=>{
+   await tx.update('Persons',5,{first_name:'Reviewed admin'});
+   assert.equal(await tx.referenced('Libraryusers_libraries',5),false);
+ });
+ assert.equal(f.log.at(-1)[0],'commit');
+ assert(!f.log.some(e=>e[0]==='query' && e[1].includes('Sessions_meetings_backup')));
+ const deny=fakeConnection({stage:'desktop-attendance-no-backup'});
+ await assert.rejects(createSqlWriteStore(deny.connect).transaction(tx=>
+   tx.remove('Session_credit_settlements',7)));
+ assert.equal(deny.log.at(-1)[0],'rollback');
+});
+
+test('Offline diagnosis recognizes the exact Phase 8 schema with deleted backup',()=>{
+ const data=removeUnusedBackup(attendanceRecordsets());
+ const report={columns:data[0],indexes:data[1],foreignKeys:data[2],
+   checks:data[3],triggers:data[4],context:data[5][0]};
+ const result=diagnoseSchema(report);
+ assert.equal(result.accepted,true);
+ assert.equal(result.recognizedStage,'desktop-participants-v1');
+ assert.equal(result.comparedWith,'desktop-attendance-v1');
+ assert.deepEqual(result.tables.missing,[]);
+ assert(Object.values(result.differences).every(items=>items.length===0));
+});
+
+test('Backup-free Phase 8 offline diagnostics compares against the current contract when an index drifts',()=>{
+ const data=removeUnusedBackup(attendanceRecordsets());
+ const report={columns:data[0],indexes:data[1],foreignKeys:data[2],
+   checks:data[3],triggers:data[4],context:data[5][0]};
+ report.indexes[0].is_unique=!report.indexes[0].is_unique;
+ const result=diagnoseSchema(report);
+ assert.equal(result.accepted,false);
+ assert.equal(result.comparedWith,'desktop-attendance-v1');
+ assert(result.differences.indexes.length>=1);
+ assert.equal(result.tables.missing.length,0);
 });

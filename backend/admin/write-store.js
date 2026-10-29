@@ -2,7 +2,7 @@ const { withConnection } = require('../database/connection');
 const { SCHEMA_QUERY } = require('../database/schema');
 const contract = require('../database/admin-schema.json');
 const {detectStage,verifyAttendanceStage,activeSql,stageContract,stagePolicy}=require('../database/stages');
-const {extended:attendanceContract}=require('../database/contracts/attendance-extension');
+const {extended:attendanceContract,backupFreeParticipants,backupFreeExtended}=require('../database/contracts/attendance-extension');
 const { AccessError } = require('../auth/authorization');
 
 const writable = new Set(['Persons','Operators','Volunteers','Library_users','Volunteers_libraries','Libraryusers_libraries','Libraries','Cities','Locations','Service_categories']);
@@ -77,9 +77,13 @@ function createSqlWriteStore(connect = withConnection, { capability = 'admin', l
           // The original write allowlist and originalColumns guards are unchanged.
           const hasAttendanceExtension=observed[0].some((column)=>
             column.schema_name==='dbo' && column.table_name==='Session_credit_settlements');
+          const backupRemoved=!observed[0].some((column)=>
+            column.schema_name==='dbo' && column.table_name==='Sessions_meetings_backup');
           const approvedMetadata=hasAttendanceExtension
-            ? (verifyAttendanceStage(observed),attendanceContract)
-            : stageContract(stage);
+            ? (verifyAttendanceStage(observed),backupRemoved?backupFreeExtended:attendanceContract)
+            : stage==='desktop-participants-v1' && backupRemoved
+              ? backupFreeParticipants
+              : stageContract(stage);
           const {metadata,primaryKey,tableSql,columnSql,explicitDefaults}=storageMetadata(approvedMetadata);
           const collations = new Map(observed[0].map((column) => [`${column.table_name}.${column.column_name}`,column.collation_name]));
           function whereClause(table, where, insensitive = false) {
