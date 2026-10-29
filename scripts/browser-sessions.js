@@ -28,7 +28,10 @@ const {makeSessionAppFixture}=require('../fixtures/session-app');const {createAp
         await page.fill('#search','Group mathematics');await page.fill('#filter-dateFrom','2030-01-02');await page.fill('#filter-dateTo','2030-01-02');await page.getByRole('button',{name:'Search',exact:true}).click();await page.locator('#content[aria-busy=false]').waitFor();assert.equal(await page.locator('tbody tr').count(),1);
         await page.locator('tbody tr').filter({hasText:'Group mathematics'}).locator('button').first().click();await page.locator('#record-dialog[open]').waitFor();assert.match(await page.locator('#record-details').textContent(),/not verified attendance/);
         if(role==='Library User'){
-          const link=page.locator('#record-details').getByRole('link',{name:'Join Session',exact:true});await link.waitFor();assert.match(await link.getAttribute('href'),/^\/api\/library-user\/sessions\/1\/join/);
+          const listedJoin=page.locator('tbody tr').filter({hasText:'Group mathematics'})
+            .getByRole('link',{name:/Join session:/});
+          await listedJoin.waitFor();
+          const link=page.locator('#record-details').getByRole('link',{name:/Join session:/});await link.waitFor();assert.match(await link.getAttribute('href'),/^\/api\/library-user\/sessions\/1\/join/);
           const response=await context.request.get(base+'/api/library-user/sessions/1/join',{maxRedirects:0});assert.equal(response.status(),302);assert.equal(response.headers().location,'https://meet.example.org/session-1');
           assert.equal((await context.request.get(base+'/api/library-user/sessions/3/join',{maxRedirects:0})).status(),404);
         }else if(role!=='Volunteer')assert.equal(await page.locator('#record-details a').count(),0);
