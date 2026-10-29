@@ -170,6 +170,14 @@ npm.cmd run test:browser:sessions
 npm.cmd run test:browser:credit-wizard
 ```
 
+The `npm.cmd test` command preloads
+`scripts/isolated-test-config.js` to force the three optional session
+creation/completion/accounting settings into a **test-only disabled mode**.
+This ensures expected default-deny behaviour stays reproducible even if the
+developer's private `.env` opts into those features for a live demo. It does
+not modify `.env`, SQL Server, or the running application. Feature-enabled
+tests instead inject isolated in-memory services and SQL fixtures.
+
 Some database-native tests intentionally skip when there is no isolated test
 server. Do not present skipped tests as passed tests. `npm.cmd start` starts
 the app locally; keep the terminal open and stop other processes listening on
