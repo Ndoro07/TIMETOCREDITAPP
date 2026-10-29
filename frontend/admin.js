@@ -629,7 +629,11 @@ function table(rows, columns, onView, rowActions) {
           if(caption==='reject')button.classList.add('volunteer-record-action--reject');
         }
       }
-      if(adminDirectory||librarianServices||librarianDirectory||volunteerDirectory)td.append(actions);
+      // Every directory renders controls inside its role-specific wrapper.
+      // Omitting Library User here left View and Join actions in a detached
+      // element, producing an empty Actions column despite valid API data.
+      if(adminDirectory||librarianServices||librarianDirectory||
+         volunteerDirectory||libraryUserDirectory)td.append(actions);
       if(identity?.role==='Admin' && adminPolishedPages.has(currentPage())) {
         td.classList.add('admin-polished-actions');
         for(const view of td.querySelectorAll('button')) {
@@ -952,6 +956,13 @@ async function renderList(page, run) {
   previous.addEventListener('click', () => { state.set(page, { ...options, page: data.page - 1 }); render(); });
   next.addEventListener('click', () => { state.set(page, { ...options, page: data.page + 1 }); render(); });
   controls.append(previous, next); pagination.append(controls); box.append(pagination); content.append(box);
+  // Session eligibility is based on server time, not when the table first
+  // loaded. Refresh while an eligible window can open or close; navigation
+  // increments generation so an old page never re-renders itself.
+  if(isLibraryUser&&page==='sessions'&&data.rows.some(row=>
+    row.join_state==='upcoming'||row.join_state==='open')) {
+    setTimeout(()=>{if(run===generation&&currentPage()==='sessions')render();},30000);
+  }
 }
 // Presentation-only dashboard components. All statistics are from existing, scoped APIs.
 function dashboardMetricIcon(iconName) {

@@ -15,7 +15,26 @@ function appendSessionLinks(container,row) {
     const params=new URLSearchParams();if(memberLibraryId)params.set('libraryId',memberLibraryId);
     href=`/api/library-user/sessions/${row.id}/join?${params}`;caption='Join Session';
   }else if(isVolunteer&&row.meeting_link){href=row.meeting_link;caption='Meeting Link';}
-  if(href){const link=element('a',caption,'button text-button');link.href=href;link.target='_blank';link.rel='noopener noreferrer';container.append(link);}
+  if(href){
+    const link=element('a',caption,'button text-button session-join-action');
+    link.href=href;link.target='_blank';link.rel='noopener noreferrer';
+    if(isLibraryUser)link.setAttribute('aria-label','Join session: '+String(row.session_title||'scheduled session'));
+    container.append(link);
+  }else if(isLibraryUser){
+    const labels={
+      upcoming:'Opens 10 min early',
+      ended:'Session ended',
+      completed:'Completed — cannot join',
+      cancelled:'Session cancelled',
+      processed:'Credits processed',
+      invalid:'Schedule unavailable',
+      unavailable:'Join unavailable'
+    };
+    const label=element('span',labels[row.join_state]||'Join unavailable','session-join-unavailable');
+    label.title=row.link_note||'This session cannot be joined now.';
+    label.setAttribute('aria-label',label.title);
+    container.append(label);
+  }
 }
 async function renderSessionPlanner(run) {
   const options=await api('session-scheduling');if(run!==generation)return;

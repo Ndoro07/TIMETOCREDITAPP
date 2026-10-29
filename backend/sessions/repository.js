@@ -2,7 +2,7 @@ const {runQuery}=require('../database/read-query');
 const {inspectSchema}=require('../database/schema');
 const {detectStage}=require('../database/stages');
 const {AccessError}=require('../auth/authorization');
-const {schedulePlan,timeChoices,meetingLink,joinWindow,civilDate,checkLinkedSessionConflicts}=require('./validation');
+const {schedulePlan,timeChoices,meetingLink,joinTiming,civilDate,checkLinkedSessionConflicts}=require('./validation');
 const {statusSql,sessionLabelSql}=require('../auth/statuses');
 const REQUIRED_STAGE='desktop-participants-v1';
 const WRITE_REASON='Saving is off in this checkout. You can still validate a scheduling plan; no session will be saved.';
@@ -79,11 +79,29 @@ function createSessionRepository({query=runQuery,inspect=inspectSchema,now=()=>n
     const rows=result[1].map(({join_link,status_matches,...row})=>{
       const isOwner=context.role==='Volunteer',isLearner=context.role==='Library User';
       const active=status_matches===1&&[1,2].includes(row.status_id)&&['scheduled','live'].includes(row.status_name?.trim().toLowerCase());
-      const safe=meetingLink(join_link),canJoin=isLearner&&active&&joinWindow(row,now())&&!!safe;
+      const safe=meetingLink(join_link);
+      // Only a verified Library User gets join eligibility. The actual join
+      // endpoint independently checks authorization, status and time again.
+      const timing=!isLearner?'unavailable'
+        :row.status_id===6?'completed'
+        :row.status_id===7?'cancelled'
+        :row.status_id===8?'processed'
+        :active&&safe?joinTiming(row,now()):'unavailable';
+      const canJoin=isLearner&&timing==='open';
+      const linkNote=isLearner?
+        timing==='upcoming'?'Join opens 10 minutes before the session starts (South African time).':
+        timing==='ended'?'This session has ended.':
+        timing==='completed'?'This session is Completed. Joining is closed; attendance is handled separately by a Librarian.':
+        timing==='cancelled'?'This session was Cancelled. Joining is closed.':
+        timing==='processed'?'This session has already been processed. Joining is closed.':
+        timing==='invalid'?'The session schedule needs review before joining.':
+        'Joining is unavailable for this session.':
+        'Meeting links are not included in read-only oversight.';
       return {...row,join_available:canJoin,
+        ...(isLearner?{join_state:timing}:{}),
         ...((isOwner&&safe||canJoin)?{meeting_link:safe}:{}),
         participation_note:'Linked requests are planned learners, not verified attendance. No outcomes or credits are inferred.',
-        ...(!isOwner&&!canJoin?{link_note:isLearner?'Meeting links are available only during a valid Scheduled or Live session in South African time.':'Meeting links are not included in read-only oversight.'}:{})};
+        ...(!isOwner&&!canJoin?{link_note:linkNote}:{})};
     });
     return {available:true,rows,total:result[0][0].total,page:options.page,pageSize:options.pageSize,scope:'verified-session-bindings',writingEnabled:false};
   }

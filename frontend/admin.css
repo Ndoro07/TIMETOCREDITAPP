@@ -6424,3 +6424,32 @@ body.library-user-workspace-page dialog button:not(.secondary):not(.text-button)
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+
+/* Library User session joining: visible status instead of empty Actions cells. */
+.library-user-record-actions .session-join-action {
+  background: #e5f5f1;
+  border: 1px solid #a9dbd1;
+  border-radius: 8px;
+  color: #086d64;
+  padding: .55rem .75rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.library-user-record-actions .session-join-action:hover,
+.library-user-record-actions .session-join-action:focus-visible {
+  background: #d0eee7;
+  border-color: #61bda9;
+}
+.library-user-record-actions .session-join-unavailable {
+  display: inline-block;
+  padding: .45rem .65rem;
+  background: #f2f6f9;
+  border: 1px solid #e0e9ef;
+  border-radius: 8px;
+  color: #536b7d;
+  font-size: .75rem;
+  font-weight: 650;
+  line-height: 1.3;
+  white-space: normal;
+}
