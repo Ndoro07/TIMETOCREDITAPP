@@ -629,7 +629,11 @@ function table(rows, columns, onView, rowActions) {
           if(caption==='reject')button.classList.add('volunteer-record-action--reject');
         }
       }
-      if(adminDirectory||librarianServices||librarianDirectory||volunteerDirectory)td.append(actions);
+      // Every directory renders controls inside its role-specific wrapper.
+      // Omitting Library User here left View and Join actions in a detached
+      // element, producing an empty Actions column despite valid API data.
+      if(adminDirectory||librarianServices||librarianDirectory||
+         volunteerDirectory||libraryUserDirectory)td.append(actions);
       if(identity?.role==='Admin' && adminPolishedPages.has(currentPage())) {
         td.classList.add('admin-polished-actions');
         for(const view of td.querySelectorAll('button')) {
