@@ -21,7 +21,15 @@ function appendSessionLinks(container,row) {
     if(isLibraryUser)link.setAttribute('aria-label','Join session: '+String(row.session_title||'scheduled session'));
     container.append(link);
   }else if(isLibraryUser){
-    const labels={upcoming:'Opens 10 min early',ended:'Session ended',invalid:'Schedule unavailable',unavailable:'Join unavailable'};
+    const labels={
+      upcoming:'Opens 10 min early',
+      ended:'Session ended',
+      completed:'Completed — cannot join',
+      cancelled:'Session cancelled',
+      processed:'Credits processed',
+      invalid:'Schedule unavailable',
+      unavailable:'Join unavailable'
+    };
     const label=element('span',labels[row.join_state]||'Join unavailable','session-join-unavailable');
     label.title=row.link_note||'This session cannot be joined now.';
     label.setAttribute('aria-label',label.title);
