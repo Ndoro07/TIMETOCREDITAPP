@@ -36,23 +36,23 @@ const protectedRead = createReadQuery(undefined, {
 const JOINED_SOURCE = `
   SELECT
     attendance.attendance_id AS id,
-    session.id AS session_id,
-    session.session_title,
-    session.service_name,
-    session.volunteer,
-    session.library_name,
-    session.library_id,
-    session.session_date,
-    session.start_time,
-    session.end_time,
-    session.platform,
-    session.status_name,
+    active_session.id AS session_id,
+    active_session.session_title,
+    active_session.service_name,
+    active_session.volunteer,
+    active_session.library_name,
+    active_session.library_id,
+    active_session.session_date,
+    active_session.start_time,
+    active_session.end_time,
+    active_session.platform,
+    active_session.status_name,
     CAST(N'Present' AS nvarchar(20)) AS attendance_status,
     attendance.confirmed_at_utc
-  FROM authorized session
+  FROM authorized active_session
   JOIN valid_links learner
-    ON learner.session_id = session.id
-   AND learner.library_id = session.library_id
+    ON learner.session_id = active_session.id
+   AND learner.library_id = active_session.library_id
    AND learner.user_person_id = @personId
   JOIN dbo.Session_attendance attendance
     ON attendance.participant_id = learner.participant_id
@@ -61,7 +61,7 @@ const JOINED_SOURCE = `
     ON confirming_librarian.operator_id = attendance.confirmed_by_operator_id
    AND confirming_librarian.library_id = learner.library_id
   JOIN dbo.Statuses session_status
-    ON session_status.status_id = session.status_id
+    ON session_status.status_id = active_session.status_id
   WHERE (
     (${statusSql('session_status', 'completed')})
     OR (${statusSql('session_status', 'processed')})
@@ -69,7 +69,7 @@ const JOINED_SOURCE = `
   AND (
     SELECT COUNT(*)
     FROM valid_links another
-    WHERE another.session_id = session.id
+    WHERE another.session_id = active_session.id
       AND another.user_person_id = @personId
   ) = 1
 `;
