@@ -6344,3 +6344,83 @@ body.library-user-workspace-page dialog button:not(.secondary):not(.text-button)
 #record-dialog.admin-user-dialog .form-error:not(:empty) { margin:.85rem 0; padding:.7rem .85rem; background:#fff4f4; border:1px solid #ebc7cb; border-radius:8px; }
 #record-dialog.admin-user-dialog .editor-form { width:100%; }
 @media(max-width:600px){#record-dialog.admin-user-dialog .admin-user-detail-grid{grid-template-columns:1fr;} }
+
+
+/* Admin Users: View + More. Menu renders on <body> to avoid clipping inside
+   the responsive horizontal-scroll table, including its last row. */
+.admin-users-page .admin-users-panel .admin-members-table .row-actions.admin-users-actions-cell {
+  width: 154px;
+  min-width: 154px;
+}
+.admin-users-page .admin-users-panel .row-actions.admin-users-actions-cell { min-width: 154px; }
+.admin-users-page .admin-users-panel .admin-member-actions { gap: .5rem; }
+.admin-users-page .admin-users-panel .admin-member-actions .admin-member-action--view {
+  background: #e9f5ff;
+  border-color: #bfdff6;
+  color: #155483;
+}
+.admin-users-page .admin-users-panel .admin-member-actions .admin-member-action--more {
+  width: 38px;
+  min-width: 38px;
+  padding: .25rem;
+  font-size: 1.45rem;
+  line-height: 1;
+  background: #fff;
+  border-color: #cfdee9;
+  color: #25566f;
+}
+.admin-users-page .admin-users-panel .admin-member-actions .admin-member-action--more[aria-expanded="true"],
+.admin-users-page .admin-users-panel .admin-member-actions .admin-member-action--more:hover {
+  background: #edf7fb;
+  border-color: #91c0d0;
+}
+.admin-member-more-menu {
+  position: fixed;
+  z-index: 100;
+  width: 178px;
+  max-width: calc(100vw - 16px);
+  padding: 6px;
+  background: #fff;
+  color: #193d53;
+  border: 1px solid #d8e5eb;
+  border-radius: 12px;
+  box-shadow: 0 14px 35px rgba(17, 49, 69, .18);
+}
+.admin-member-more-menu .admin-member-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  margin: 0;
+  padding: .7rem .75rem;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #12796c;
+  font: inherit;
+  font-size: .84rem;
+  font-weight: 730;
+  text-align: left;
+  cursor: pointer;
+}
+.admin-member-more-menu .admin-member-menu-item:hover,
+.admin-member-more-menu .admin-member-menu-item:focus-visible {
+  background: #ebf8f4;
+}
+.admin-member-more-menu .admin-member-menu-item--remove { color: #b73542; }
+.admin-member-more-menu .admin-member-menu-item--remove:hover,
+.admin-member-more-menu .admin-member-menu-item--remove:focus-visible { background: #fff0f2; }
+.admin-member-more-menu .admin-member-menu-item:focus-visible {
+  outline: 2px solid #4fc3ac;
+  outline-offset: -2px;
+}
+.admin-member-more-menu .admin-member-action-icon {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
