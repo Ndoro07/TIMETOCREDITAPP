@@ -28,14 +28,32 @@ const {makeSessionAppFixture}=require('../fixtures/session-app');const {createAp
         await page.fill('#search','Group mathematics');await page.fill('#filter-dateFrom','2030-01-02');await page.fill('#filter-dateTo','2030-01-02');await page.getByRole('button',{name:'Search',exact:true}).click();await page.locator('#content[aria-busy=false]').waitFor();assert.equal(await page.locator('tbody tr').count(),1);
         await page.locator('tbody tr').filter({hasText:'Group mathematics'}).locator('button').first().click();await page.locator('#record-dialog[open]').waitFor();assert.match(await page.locator('#record-details').textContent(),/not verified attendance/);
         if(role==='Library User'){
-          const listedJoin=page.locator('tbody tr').filter({hasText:'Group mathematics'})
-            .getByRole('link',{name:/Join session:/});
+          const sessionRow=page.locator('tbody tr').filter({hasText:'Group mathematics'});
+          // Regression: the Library User actions wrapper must actually be
+          // attached to the <td>, not left as a detached DOM element.
+          const actionsCell=sessionRow.locator('td.row-actions');
+          await actionsCell.locator('.library-user-record-actions').waitFor();
+          await actionsCell.getByRole('button',{name:/View details for /}).waitFor();
+          const listedJoin=actionsCell.getByRole('link',{name:/Join session:/});
           await listedJoin.waitFor();
           const link=page.locator('#record-details').getByRole('link',{name:/Join session:/});await link.waitFor();assert.match(await link.getAttribute('href'),/^\/api\/library-user\/sessions\/1\/join/);
           const response=await context.request.get(base+'/api/library-user/sessions/1/join',{maxRedirects:0});assert.equal(response.status(),302);assert.equal(response.headers().location,'https://meet.example.org/session-1');
           assert.equal((await context.request.get(base+'/api/library-user/sessions/3/join',{maxRedirects:0})).status(),404);
         }else if(role!=='Volunteer')assert.equal(await page.locator('#record-details a').count(),0);
         await page.locator('#close-dialog').click();
+        if(role==='Library User'){
+          // Completed sessions still have View and an explicit closed status,
+          // never an exposed meeting URL or active join link.
+          const completed=f.store.state.Online_sessions.find(s=>s.session_id===1);
+          completed.status_id=6;
+          await page.getByRole('button',{name:'Search',exact:true}).click();
+          await page.locator('#content[aria-busy=false]').waitFor();
+          const closedRow=page.locator('tbody tr').filter({hasText:'Group mathematics'});
+          await closedRow.getByText('Completed — cannot join').waitFor();
+          assert.equal(await closedRow.getByRole('link',{name:/Join session:/}).count(),0);
+          await closedRow.getByRole('button',{name:/View details for /}).waitFor();
+          completed.status_id=1;
+        }
         if(role==='Volunteer'){
           await navigate('Sessions','Schedule Session','schedule-session');assert.match(await page.locator('#content').textContent(),/no session will be saved/i);
           await page.selectOption('#edit-library_id','1');await page.selectOption('#edit-service_id','1');await page.locator('#edit-request_ids input[value="21"]').check();await page.locator('#edit-request_ids input[value="22"]').check();
