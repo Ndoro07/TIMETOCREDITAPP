@@ -6,13 +6,14 @@
   "scripts": {
     "start": "node backend/server.js",
     "dev": "node --watch backend/server.js",
-    "test": "node --test",
+    "test": "node --require ./scripts/isolated-test-config.js --test",
     "check": "node scripts/check.js",
     "inspect-db": "node scripts/inspect-db.js",
     "test:browser": "node scripts/browser-check.js",
     "test:browser:writes": "node scripts/browser-admin-writes.js",
     "test:browser:sidebar": "node scripts/browser-sidebar.js",
     "test:browser:librarian": "node scripts/browser-librarian.js",
+    "test:browser:credit-wizard": "node scripts/browser-credit-wizard.js",
     "test:browser:volunteer": "node scripts/browser-volunteer.js",
     "test:browser:library-user": "node scripts/browser-library-user.js",
     "test:browser:sessions": "node scripts/browser-sessions.js",
@@ -20,7 +21,9 @@
     "prepare:session-sql": "node scripts/prepare-session-migration.js",
     "test:sql-copy": "node --test test/integration/session-migration.test.js",
     "verify:participant-contract": "node scripts/verify-participant-contract.js",
-    "preflight:writer-copy": "node scripts/preflight-writer-copy.js"
+    "preflight:writer-copy": "node scripts/preflight-writer-copy.js",
+    "preflight:attendance-copy": "node scripts/preflight-attendance-copy.js",
+    "test:browser:login": "node scripts/browser-login-layout.js"
   },
   "repository": {
     "type": "git",

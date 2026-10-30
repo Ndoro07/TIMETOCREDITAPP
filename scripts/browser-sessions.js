@@ -1,3 +1,12 @@
+// Browser fixtures intentionally test the default-denied session writers.
+// These flags apply only to this test process: do not inherit the developer's
+// local .env feature switches or connect to the real SQL Server for writes.
+for(const name of [
+  'SESSION_CREATION_MODE',
+  'SESSION_COMPLETION_MODE',
+  'SESSION_ACCOUNTING_MODE'
+])process.env[name]='test-disabled';
+
 const {chromium}=require('playwright');const {once}=require('node:events');const {randomBytes}=require('node:crypto');
 const assert=require('node:assert/strict');const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {makeSessionAppFixture}=require('../fixtures/session-app');const {createApp}=require('../backend/app');const {PASSWORD}=require('../fixtures/write-store');
@@ -7,8 +16,8 @@ const {makeSessionAppFixture}=require('../fixtures/session-app');const {createAp
   let checks=0;
   try{
     for(const viewport of [{width:1440,height:900},{width:390,height:640}])for(const [username,role,route,menu,submenu,title]of [
-      ['alex','Admin','admin','Online Sessions','View Sessions','Online sessions'],
-      ['librarian','Librarian','operator','Sessions','Session Reports','Session Reports'],
+      ['alex','Admin','admin','Session','Monitor Sessions','Monitor Sessions'],
+      ['librarian','Librarian','operator','Sessions','Monitor Sessions','Monitor Sessions'],
       ['tutor','Volunteer','volunteer','Sessions','Manage My Sessions','Manage My Sessions'],
       ['shared','Library User','library-user','Sessions','Available Sessions','Available Sessions'],
     ]){
@@ -26,13 +35,34 @@ const {makeSessionAppFixture}=require('../fixtures/session-app');const {createAp
         await navigate(menu,submenu,'sessions');assert.equal(await page.locator('#page-title').textContent(),title);
         const data=page.locator('#content table');await data.waitFor();assert.match(await data.textContent(),/Group mathematics/);assert(!/Private unlinked session/.test(await data.textContent()));
         await page.fill('#search','Group mathematics');await page.fill('#filter-dateFrom','2030-01-02');await page.fill('#filter-dateTo','2030-01-02');await page.getByRole('button',{name:'Search',exact:true}).click();await page.locator('#content[aria-busy=false]').waitFor();assert.equal(await page.locator('tbody tr').count(),1);
-        await page.getByRole('button',{name:'View record 1',exact:true}).click();await page.locator('#record-dialog[open]').waitFor();assert.match(await page.locator('#record-details').textContent(),/not verified attendance/);
+        await page.locator('tbody tr').filter({hasText:'Group mathematics'}).locator('button').first().click();await page.locator('#record-dialog[open]').waitFor();assert.match(await page.locator('#record-details').textContent(),/not verified attendance/);
         if(role==='Library User'){
-          const link=page.locator('#record-details').getByRole('link',{name:'Join Session',exact:true});await link.waitFor();assert.match(await link.getAttribute('href'),/^\/api\/library-user\/sessions\/1\/join/);
+          const sessionRow=page.locator('tbody tr').filter({hasText:'Group mathematics'});
+          // Regression: the Library User actions wrapper must actually be
+          // attached to the <td>, not left as a detached DOM element.
+          const actionsCell=sessionRow.locator('td.row-actions');
+          await actionsCell.locator('.library-user-record-actions').waitFor();
+          await actionsCell.getByRole('button',{name:/View details for /}).waitFor();
+          const listedJoin=actionsCell.getByRole('link',{name:/Join session:/});
+          await listedJoin.waitFor();
+          const link=page.locator('#record-details').getByRole('link',{name:/Join session:/});await link.waitFor();assert.match(await link.getAttribute('href'),/^\/api\/library-user\/sessions\/1\/join/);
           const response=await context.request.get(base+'/api/library-user/sessions/1/join',{maxRedirects:0});assert.equal(response.status(),302);assert.equal(response.headers().location,'https://meet.example.org/session-1');
           assert.equal((await context.request.get(base+'/api/library-user/sessions/3/join',{maxRedirects:0})).status(),404);
         }else if(role!=='Volunteer')assert.equal(await page.locator('#record-details a').count(),0);
         await page.locator('#close-dialog').click();
+        if(role==='Library User'){
+          // Completed sessions still have View and an explicit closed status,
+          // never an exposed meeting URL or active join link.
+          const completed=f.store.state.Online_sessions.find(s=>s.session_id===1);
+          completed.status_id=6;
+          await page.getByRole('button',{name:'Search',exact:true}).click();
+          await page.locator('#content[aria-busy=false]').waitFor();
+          const closedRow=page.locator('tbody tr').filter({hasText:'Group mathematics'});
+          await closedRow.getByText('Completed — cannot join').waitFor();
+          assert.equal(await closedRow.getByRole('link',{name:/Join session:/}).count(),0);
+          await closedRow.getByRole('button',{name:/View details for /}).waitFor();
+          completed.status_id=1;
+        }
         if(role==='Volunteer'){
           await navigate('Sessions','Schedule Session','schedule-session');assert.match(await page.locator('#content').textContent(),/no session will be saved/i);
           await page.selectOption('#edit-library_id','1');await page.selectOption('#edit-service_id','1');await page.locator('#edit-request_ids input[value="21"]').check();await page.locator('#edit-request_ids input[value="22"]').check();
@@ -54,7 +84,7 @@ const {makeSessionAppFixture}=require('../fixtures/session-app');const {createAp
           await page.getByRole('button',{name:'Cancel',exact:true}).click();await page.waitForURL('**#sessions');await page.locator('#content[aria-busy=false]').waitFor();
         }
         await page.locator('#nav-toggle').click();const layout=await page.locator('#sidebar').evaluate(n=>({overflow:getComputedStyle(n).overflowY,scrollbar:getComputedStyle(n).scrollbarWidth,gutter:n.offsetWidth-n.clientWidth,top:n.getBoundingClientRect().top,header:document.querySelector('.topbar').getBoundingClientRect().bottom}));
-        assert.equal(layout.overflow,'auto');assert.equal(layout.scrollbar,'none');assert.equal(layout.gutter,0);assert.equal(layout.top,layout.header);
+        assert.equal(layout.overflow,'auto');assert.equal(layout.scrollbar,role==='Library User'?'none':'thin');assert(layout.gutter<=8);assert.equal(layout.top,layout.header);
         await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:path.join(artifacts,`${route}-${viewport.width}.png`)});await page.keyboard.press('Escape');assert.equal(await page.locator('#sidebar').isVisible(),false);
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.equal(await page.locator('.topbar #logout').isVisible(),true);
         assert.deepEqual(f.store.state,before);assert.deepEqual(errors,[]);checks++;console.log(`Passed ${role} sessions ${viewport.width}x${viewport.height}`);

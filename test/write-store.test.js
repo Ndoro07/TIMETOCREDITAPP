@@ -1,23 +1,53 @@
 const{test}=require('node:test');const assert=require('node:assert/strict');const contract=require('../backend/database/admin-schema.json');
 const{createSqlWriteStore,assertSchema}=require('../backend/admin/write-store');
 const {stageRecordsets}=require('../fixtures/schema-stages');
+const {extended:attendanceContract}=require('../backend/database/contracts/attendance-extension');
+const {detectStage,verifyAttendanceStage}=require('../backend/database/stages');
+const {diagnoseSchema}=require('../backend/database/schema-diagnostics');
+function attendanceRecordsets(){
+ const c=structuredClone(attendanceContract);
+ return [c.columns,c.indexes,c.foreignKeys,c.checks,c.triggers,[{
+   database_name:c.database,
+   database_collation:c.database_collation,
+   can_view_definition:1,
+ }]];
+}
+// Model exactly the user's migration: only the unused backup table disappears.
+function removeUnusedBackup(recordsets){
+ const output=structuredClone(recordsets);
+ const name='Sessions_meetings_backup';
+ output[0]=output[0].filter(row=>row.table_name!==name);
+ output[1]=output[1].filter(row=>row.table_name!==name);
+ output[2]=output[2].filter(row=>row.source_table!==name&&row.target_table!==name);
+ output[3]=output[3].filter(row=>row.table_name!==name);
+ output[4]=output[4].filter(row=>row.table_name!==name);
+ return output;
+}
 function metadata(){return stageRecordsets();}
 test('write guard accepts the reviewed schema and rejects drift, incomplete visibility, triggers and changed FKs',()=>{
  assert.doesNotThrow(()=>assertSchema(metadata()));
  for(const mutate of[(m)=>m[0].pop(),(m)=>m[2][0].delete_action='CASCADE',(m)=>m[4].push({is_disabled:false}),(m)=>m[5][0].can_view_definition=0]){const m=metadata();mutate(m);assert.throws(()=>assertSchema(m),/schema review/);}
 });
-function fakeConnection({failInsert=false,encodingFailure=false,invalidCollation=false,decisionChanged=false,decisionFailure=false,offeringChanged=false,stage='baseline-v1',referenceTable,bridgeHistory=false}={}){
+function fakeConnection({failInsert=false,encodingFailure=false,invalidCollation=false,decisionChanged=false,decisionFailure=false,offeringChanged=false,deleteFailure=null,deleteChanged=false,stage='baseline-v1',referenceTable,bridgeHistory=false}={}){
  const log=[];let transaction;
  const sql={ISOLATION_LEVEL:{SERIALIZABLE:'serializable'},Int:'int',MAX:'max',NVarChar:(length)=>'nvarchar:'+length};
  sql.Transaction=class{constructor(){transaction=this;}on(){}async begin(level){log.push(['begin',level]);}async commit(){log.push(['commit']);}async rollback(){log.push(['rollback']);}};
  sql.Request=class{constructor(tx){assert.equal(tx,transaction);this.parameters={};}input(name,type,value){this.parameters[name]=value;return this;}async query(text){log.push(['query',text,this.parameters]);
   if(text.includes('sp_getapplock'))return{recordsets:[[{result:0}]]};
-  if(text.includes('sys.columns')){const result=stageRecordsets(stage);if(invalidCollation)for(const column of result[0])column.collation_name='invalid;SQL';return{recordsets:result};}
-  if(referenceTable && text.startsWith('SELECT * FROM [dbo].['+referenceTable+']'))return{recordsets:[[{sr_id:77}]]};
+  if(text.includes('sys.columns')){
+   const result=stage==='desktop-attendance-v1'?attendanceRecordsets():
+     stage==='desktop-attendance-no-backup'?removeUnusedBackup(attendanceRecordsets()):
+     stage==='desktop-participants-no-backup'?removeUnusedBackup(stageRecordsets('desktop-participants-v1')):
+     stageRecordsets(stage);
+   if(invalidCollation)for(const column of result[0])column.collation_name='invalid;SQL';
+   return{recordsets:result};
+  }
+  if(referenceTable && text.startsWith('SELECT TOP (1) 1 AS in_use FROM [dbo].['+referenceTable+']'))return{recordsets:[[{in_use:1}]]};
   if(bridgeHistory && text.includes('SELECT TOP(1) sm.sr_id'))return{recordsets:[[{sr_id:77}]]};
   if(text.includes('AS roundtrip'))return{recordsets:[[{roundtrip:encodingFailure?'?':this.parameters.value,bytes:this.parameters.value.length}]]};
   if(text.startsWith('UPDATE s SET status_id') || text.startsWith('UPDATE r SET status_id')){if(decisionFailure)throw Object.assign(new Error('private failure'),{number:1205});return{recordsets:[decisionChanged?[]:[{id:2}]]};}
   if(text.startsWith('INSERT')){if(failInsert)throw Object.assign(new Error('private sql detail'),{number:547});return{recordsets:[offeringChanged?[]:[{id:123}]]};}
+  if(text.startsWith('DELETE FROM')){if(deleteFailure)throw Object.assign(new Error('private SQL Server error'),deleteFailure);return{recordsets:[deleteChanged?[]:[{id:this.parameters.id}]]};}
   return{recordsets:[[]]};
  }};return{log,connect:async(work)=>work({},sql)};
 }
@@ -129,13 +159,13 @@ for(const [capability,action,alias]of [
 });
 test('Admin reference protection includes the new session agreements without hiding revoked history',async()=>{
  const f=fakeConnection({stage:'session-mvp-v1'});await createSqlWriteStore(f.connect).transaction((tx)=>tx.referenced('Volunteers_libraries',1));
- assert(f.log.some((r)=>r[1]?.includes('SELECT * FROM [dbo].[Request_session_agreements]')));
+ assert(f.log.some((r)=>r[1]?.includes('SELECT TOP (1) 1 AS in_use FROM [dbo].[Request_session_agreements]')));
 });
 
 for(const table of ['Online_sessions','Service_requests','Services','Statuses'])test('desktop reference protection reads the existing bridge for '+table,async()=>{
  const f=fakeConnection({stage:'desktop-bridge-v1',referenceTable:'Sessions_meetings'});
  const found=await createSqlWriteStore(f.connect).transaction(tx=>tx.referenced(table,7));assert.equal(found,true);
- const call=f.log.find(r=>r[1]?.startsWith('SELECT * FROM [dbo].[Sessions_meetings]'));assert(call);assert.match(call[1],/WITH \(UPDLOCK,HOLDLOCK\)/);assert.equal(call[2].where0,7);
+ const call=f.log.find(r=>r[1]?.startsWith('SELECT TOP (1) 1 AS in_use FROM [dbo].[Sessions_meetings]'));assert(call);assert.match(call[1],/WITH \(UPDLOCK,HOLDLOCK\)/);assert.equal(call[2].id,7);
 });
 test('desktop ambiguous bridge history blocks Library User membership removal at the potential library',async()=>{
  const f=fakeConnection({stage:'desktop-bridge-v1',bridgeHistory:true});
@@ -160,4 +190,133 @@ test('desktop guard retains existing safe Admin reference CRUD and profile updat
  const f=fakeConnection({stage:'desktop-bridge-v1'});
  await createSqlWriteStore(f.connect).transaction(async tx=>{await tx.insert('Cities',{city_name:'Reviewed city'});await tx.update('Persons',5,{first_name:'Reviewed name'});});
  assert(f.log.some(r=>r[1]?.startsWith('INSERT INTO [dbo].[Cities]')));assert(f.log.some(r=>r[1]?.startsWith('UPDATE [dbo].[Persons]')));assert.deepEqual(f.log.at(-1),['commit']);
+});
+
+
+test('Reviewed Phase 8 references are readable by Admin without adding new write permissions',async()=>{
+ for(const [referencedTable,column] of [
+   ['Libraryusers_libraries','llid'],
+   ['Volunteers_libraries','vlid'],
+   ['Operators','operator_id'],
+ ]){
+   const f=fakeConnection({stage:'desktop-attendance-v1',referenceTable:'Session_credit_settlements'});
+   const store=createSqlWriteStore(f.connect);
+   const found=await store.transaction(tx=>tx.referenced(referencedTable,1));
+   assert.equal(found,true,'Historical settlement must block '+referencedTable+' removal');
+   const query=f.log.find(item=>item[0]==='query'&&
+     item[1].startsWith('SELECT TOP (1) 1 AS in_use FROM [dbo].[Session_credit_settlements]')&&
+     item[1].includes('['+column+']=@id'));
+   assert(query,'Expected guarded historical FK check for '+referencedTable);
+   assert.equal(query[2].id,1);
+   assert(!f.log.some(item=>item[0]==='query' && /^\s*(?:DELETE|UPDATE|INSERT)\b/.test(item[1])));
+ }
+});
+test('Reviewed Phase 8 schema cannot write directly to attendance or settlement tables through Admin store',async()=>{
+ for(const table of ['Session_attendance','Session_credit_settlements']){
+   for(const operation of [
+     tx=>tx.insert(table,{credit_amount:1}),
+     tx=>tx.update(table,1,{credit_amount:1}),
+     tx=>tx.remove(table,1),
+   ]){
+     const f=fakeConnection({stage:'desktop-attendance-v1'});
+     await assert.rejects(createSqlWriteStore(f.connect).transaction(operation));
+     assert.equal(f.log.at(-1)[0],'rollback');
+     assert(!f.log.some(item=>item[0]==='query'&&/^\s*(?:DELETE|UPDATE|INSERT)\b/.test(item[1])));
+   }
+ }
+});
+
+test('Admin membership removal probes locked historical references and deletes one specific key',async()=>{
+ const f=fakeConnection({stage:'desktop-attendance-v1'});
+ const store=createSqlWriteStore(f.connect,{logger:{error(){}}});
+ await store.transaction(async tx=>{
+   assert.equal(await tx.referenced('Libraryusers_libraries',5),false);
+   await tx.remove('Libraryusers_libraries',5);
+ });
+ const probes=f.log.filter(item=>item[0]==='query'&&item[1].startsWith('SELECT TOP (1) 1 AS in_use'));
+ assert(probes.length>0);
+ assert(probes.every(item=>item[1].includes('WITH (UPDLOCK,HOLDLOCK)')));
+ const deletion=f.log.find(item=>item[0]==='query'&&item[1].startsWith('DELETE FROM'));
+ assert.match(deletion[1],/OUTPUT DELETED\.\[llid\] AS id/);
+ assert.equal(deletion[2].id,5);
+ assert.equal(f.log.at(-1)[0],'commit');
+});
+
+test('Permission-denied native SQL errors are diagnosed without exposing the driver detail',async()=>{
+ const events=[];
+ const f=fakeConnection({deleteFailure:{originalError:{info:{number:229}}}});
+ const store=createSqlWriteStore(f.connect,{logger:{error(...args){events.push(args);}}});
+ await assert.rejects(store.transaction(tx=>tx.remove('Volunteers_libraries',3)),e=>
+   e.status===503&&/lacks permission/.test(e.message)&&!/private SQL Server/.test(e.message));
+ assert.equal(f.log.at(-1)[0],'rollback');
+ assert.equal(events[0][1].number,229);
+ assert.equal(events[0][1].capability,'admin');
+});
+
+test('Removal cannot report success when DELETE affected no membership',async()=>{
+ const changed=fakeConnection({deleteChanged:true});
+ await assert.rejects(createSqlWriteStore(changed.connect).transaction(tx=>tx.remove('Operators',12)),e=>e.status===409);
+ assert.equal(changed.log.at(-1)[0],'rollback');
+});
+
+test('Removing only Sessions_meetings_backup retains exact Phase 7 and Phase 8 admission',()=>{
+ const reviewed=stageRecordsets('desktop-participants-v1');
+ const noBackup=removeUnusedBackup(reviewed);
+ assert.equal(detectStage(reviewed),'desktop-participants-v1');
+ assert.equal(detectStage(noBackup),'desktop-participants-v1');
+ const attendance=attendanceRecordsets();
+ const newAttendance=removeUnusedBackup(attendance);
+ assert.equal(verifyAttendanceStage(attendance),'desktop-attendance-v1');
+ assert.equal(detectStage(newAttendance),'desktop-participants-v1');
+ assert.equal(verifyAttendanceStage(newAttendance),'desktop-attendance-v1');
+ for(const mutate of [
+   result=>result[0].pop(),
+   result=>result[0].push({...result[0][0],table_name:'Unreviewed_Extra_Table'}),
+   result=>{result[2][0].delete_action='CASCADE';},
+   result=>{result[5][0].can_view_definition=0;},
+ ]){
+   const changed=removeUnusedBackup(attendance);
+   mutate(changed);
+   assert.throws(()=>detectStage(changed),/schema review/);
+   assert.throws(()=>verifyAttendanceStage(changed),/schema review/);
+ }
+});
+
+test('Backup-free Phase 8 supports existing admin writes and still denies credit settlement edits',async()=>{
+ const f=fakeConnection({stage:'desktop-attendance-no-backup'});
+ const store=createSqlWriteStore(f.connect);
+ await store.transaction(async tx=>{
+   await tx.update('Persons',5,{first_name:'Reviewed admin'});
+   assert.equal(await tx.referenced('Libraryusers_libraries',5),false);
+ });
+ assert.equal(f.log.at(-1)[0],'commit');
+ assert(!f.log.some(e=>e[0]==='query' && e[1].includes('Sessions_meetings_backup')));
+ const deny=fakeConnection({stage:'desktop-attendance-no-backup'});
+ await assert.rejects(createSqlWriteStore(deny.connect).transaction(tx=>
+   tx.remove('Session_credit_settlements',7)));
+ assert.equal(deny.log.at(-1)[0],'rollback');
+});
+
+test('Offline diagnosis recognizes the exact Phase 8 schema with deleted backup',()=>{
+ const data=removeUnusedBackup(attendanceRecordsets());
+ const report={columns:data[0],indexes:data[1],foreignKeys:data[2],
+   checks:data[3],triggers:data[4],context:data[5][0]};
+ const result=diagnoseSchema(report);
+ assert.equal(result.accepted,true);
+ assert.equal(result.recognizedStage,'desktop-participants-v1');
+ assert.equal(result.comparedWith,'desktop-attendance-v1');
+ assert.deepEqual(result.tables.missing,[]);
+ assert(Object.values(result.differences).every(items=>items.length===0));
+});
+
+test('Backup-free Phase 8 offline diagnostics compares against the current contract when an index drifts',()=>{
+ const data=removeUnusedBackup(attendanceRecordsets());
+ const report={columns:data[0],indexes:data[1],foreignKeys:data[2],
+   checks:data[3],triggers:data[4],context:data[5][0]};
+ report.indexes[0].is_unique=!report.indexes[0].is_unique;
+ const result=diagnoseSchema(report);
+ assert.equal(result.accepted,false);
+ assert.equal(result.comparedWith,'desktop-attendance-v1');
+ assert(result.differences.indexes.length>=1);
+ assert.equal(result.tables.missing.length,0);
 });

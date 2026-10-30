@@ -4,9 +4,9 @@ const {once}=require('node:events');
 const {createApp}=require('../backend/app');
 const {makeOperatorAppFixture}=require('../fixtures/operator-app');
 const {PASSWORD}=require('../fixtures/write-store');
-async function setup(t){
+async function setup(t,overrides={}){
   const f=makeOperatorAppFixture();
-  const server=createApp({...f,repository:f.identityRepository,sessionSecret:'operator-test-isolated-secret-at-least-32',logger:{error(){}}}).listen(0,'127.0.0.1');
+  const server=createApp({...f,...overrides,repository:f.identityRepository,sessionSecret:'operator-test-isolated-secret-at-least-32',logger:{error(){}}}).listen(0,'127.0.0.1');
   await once(server,'listening');t.after(()=>new Promise((resolve)=>{server.closeAllConnections();server.close(resolve);}));
   const base=`http://127.0.0.1:${server.address().port}`;
   function client(){let cookie='',token='';return{
@@ -51,6 +51,21 @@ test('individual records are scoped and read-only features have no mutation endp
   for(const resource of ['members','volunteers','requests','sessions','users','libraries','cities','locations','categories','transactions','credits'])for(const method of ['POST','PUT','PATCH','DELETE'])assert.equal((await a.request('/api/operator/'+resource+'/1',method,{})).status,405);
   assert.equal((await a.request('/api/operator/services','POST',{})).status,405);
   assert.deepEqual(f.store.state,before);
+});
+test('credit-processing session mode uses authenticated Librarian scope and rejects malformed use',async(t)=>{
+  const calls=[];
+  const accounting={enabled:true,async listSessions(context,options){calls.push({context,options});return{available:true,rows:[{id:9,credit_processing_status:'Attendance required'}],total:1,page:1,pageSize:10};},
+    async preview(){},async confirmAttendance(){},async processCredits(){}};
+  const f=await setup(t,{sessionAccountingService:accounting}),librarian=f.client(),admin=f.client();
+  await librarian.login();await admin.login('alex');
+  const response=await librarian.request('/api/operator/sessions?creditProcessing=true&pageSize=10&search=Class');
+  assert.equal(response.status,200);assert.equal((await response.json()).rows[0].credit_processing_status,'Attendance required');
+  assert.deepEqual(calls,[{context:{personId:12,libraryId:1,role:'Operator'},options:{search:'Class',page:1,pageSize:10}}]);
+  assert.equal((await librarian.request('/api/operator/members?creditProcessing=true')).status,400);
+  assert.equal((await librarian.request('/api/operator/sessions?creditProcessing=false')).status,400);
+  assert.equal((await librarian.request('/api/operator/sessions?creditProcessing=true&libraryId=2')).status,403);
+  assert.equal((await admin.request('/api/operator/sessions?creditProcessing=true')).status,403);
+  assert.equal(calls.length,1);
 });
 test('pending service decisions refresh counts, preserve notes/credits, and cannot alter decided or remote services',async(t)=>{
   const f=await setup(t),a=f.client();await a.login();const before=structuredClone(f.store.state);

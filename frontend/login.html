@@ -1,25 +1,80 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Login · Library Learning Services and Credits System</title>
-  <link rel="stylesheet" href="auth.css"><script src="login.js" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Sign in to the Library Learning Services and Credits System to access your library learning workspace.">
+  <meta name="theme-color" content="#102c4f">
+  <title>Log in · Library Learning Services and Credits System</title>
+  <link rel="icon" type="image/svg+xml" href="/book.svg">
+  <link rel="stylesheet" href="/auth.css">
+  <script src="/login.js" defer></script>
 </head>
 <body class="login-layout">
-  <main class="login-card">
-    <a class="brand" href="/"><img class="library-logo" src="book.svg" alt="" width="38" height="38">Library Learning Services and Credits System</a>
-    <p class="eyebrow">Learn. Share. Grow.</p><h1>Welcome back</h1>
-    <p>Sign in with your library username to continue.</p>
-    <form id="login-form">
-      <label for="username">Username</label>
-      <input id="username" name="username" autocomplete="username" maxlength="50" required>
-      <label for="password">Password</label>
-      <input id="password" name="password" type="password" autocomplete="current-password" required>
-      <button type="button" id="toggle-password" class="secondary" aria-controls="password" aria-pressed="false">Show password</button>
-      <p id="error" role="alert"></p>
-      <button type="submit" id="submit" disabled>Log in</button>
-    </form>
-    <p class="muted">Need access? Contact your library administrator.</p>
+  <a class="skip-link" href="#login-title">Skip to sign in</a>
+  <header class="login-header">
+    <a class="login-header-brand" href="/" aria-label="Library Learning Services and Credits System home">
+      <img src="/book.svg" width="48" height="48" alt="">
+      <span><strong>Library Learning</strong><small>Services &amp; Credits System</small></span>
+    </a>
+    <p class="login-header-tagline">LEARN <span>·</span> SHARE <span>·</span> GROW</p>
+  </header>
+  <main class="login-main">
+    <section class="login-story" aria-labelledby="story-heading">
+      <div class="story-content">
+        <p class="story-kicker"><span class="story-kicker-dot" aria-hidden="true"></span> YOUR LIBRARY. YOUR COMMUNITY.</p>
+        <h1 id="story-heading">Learn together.<br><span>Grow stronger.</span></h1>
+        <p class="story-description">Connecting library users with volunteers for educational support, online learning sessions and time credits.</p>
+        <div class="story-features" aria-label="What the system offers">
+          <div class="story-feature">
+            <span class="story-feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 5C9 3 6 3 3 5v14c3-2 6-2 9 0 3-2 6-2 9 0V5c-3-2-6-2-9 0Zm0 0v14" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>
+            <strong>Learning services</strong><small>Find educational help</small>
+          </div>
+          <div class="story-feature">
+            <span class="story-feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="9" cy="7" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m2-14a3 3 0 0 1 0 6m1 3a4 4 0 0 1 3 4v1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+            <strong>Community</strong><small>Share skills and support</small>
+          </div>
+          <div class="story-feature">
+            <span class="story-feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+            <strong>Time credits</strong><small>Recognise time given</small>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="login-panel" aria-labelledby="login-title">
+      <div class="login-card">
+        <div class="login-card-header">
+          <div class="login-card-emblem" aria-hidden="true"><img class="library-logo" src="/book.svg" alt="" width="56" height="56"></div>
+          <div><p class="login-card-kicker">SECURE MEMBER ACCESS</p><p class="login-card-system">Library Learning</p></div>
+        </div>
+        <h2 id="login-title">Welcome back</h2>
+        <p class="login-intro">Sign in using your registered library account to access your workspace.</p>
+        <form id="login-form">
+          <div class="login-field">
+            <label for="username">Username</label>
+            <div class="login-input">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><circle cx="12" cy="7" r="3.25"/><path d="M5.5 20v-1a6.5 6.5 0 0 1 13 0v1"/></svg>
+              <input id="username" name="username" type="text" placeholder="Enter your username" autocomplete="username" maxlength="50" required autofocus>
+            </div>
+          </div>
+          <div class="login-field">
+            <label for="password">Password</label>
+            <div class="login-input">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><rect x="5.5" y="10.5" width="13" height="10" rx="2"/><path d="M8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5"/></svg>
+              <input id="password" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" required>
+              <button type="button" id="toggle-password" class="secondary" aria-controls="password" aria-pressed="false">Show password</button>
+            </div>
+          </div>
+          <p id="error" role="alert" aria-live="polite"></p>
+          <button type="submit" id="submit" disabled>Log in <span aria-hidden="true">→</span></button>
+        </form>
+        <div class="login-help">
+          <span class="login-help-icon" aria-hidden="true">?</span>
+          <p><strong>Need access?</strong> Contact your library administrator for account assistance.</p>
+        </div>
+      </div>
+      <p class="login-footer">© 2026 Library Learning Services and Credits System</p>
+    </section>
   </main>
 </body>
 </html>

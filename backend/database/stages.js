@@ -5,6 +5,7 @@ const baseline = require('./contracts/baseline-v1.json');
 const session = require('./contracts/session-mvp-v1.json');
 const desktop = require('./contracts/desktop-bridge-v1.json');
 const reviewedParticipants = require('./contracts/desktop-participants-v1.json');
+const {extended:reviewedAttendanceExtension,backupFreeParticipants,backupFreeExtended}=require('./contracts/attendance-extension');
 const {source:participants}=require('./contracts/participants-source');
 const collections = ['columns','indexes','foreignKeys','checks','triggers'];
 const stages = [baseline, { ...session, ...Object.fromEntries(collections.map((key)=>[key,[...baseline[key],...session[key]]])) }, desktop, reviewedParticipants];
@@ -43,15 +44,35 @@ function detectStage(input) {
     if(report?.context?.database_name!==baseline.database || report.context.can_view_definition!==1)fail();
     // Hash definitions in memory for live/raw metadata; exports contain hashes only.
     const observed=report.columns?.some((c)=>Object.hasOwn(c,'default_definition')) || report.checks?.some((c)=>Object.hasOwn(c,'definition')) || report.indexes?.some((i)=>Object.hasOwn(i,'filter_definition')) ? definitionMetadata(report):report;
-    for(const stage of stages){
+    // The reviewed additive attendance contract is a permitted *exact* extension.
+    // Existing library/service/session paths continue to use participant-stage
+    // column rules, while Phase 8 writers separately require the new tables.
+    for(const stage of [...stages,reviewedAttendanceExtension,backupFreeParticipants,backupFreeExtended]){
       // Only reviewed participant metadata may use the V2 collation-bound stage.
       // Historical contracts retain their existing exact matching behavior.
       if (stage.database_collation && report.context.database_collation!==stage.database_collation) continue;
       const expected=definitionMetadata(stage);
-      if(collections.every((key)=>matches(observed[key],expected[key])))return stage.stage;
+      if(collections.every((key)=>matches(observed[key],expected[key])))return stage.stage==='desktop-attendance-v1'?'desktop-participants-v1':stage.stage;
     }
   } catch(error) { if(error instanceof AccessError)throw error; }
   fail();
+}
+// Separate stricter gate for attendance / credit writes: the original
+// participant schema by itself must never enable Phase 8 payments.
+function verifyAttendanceStage(input){
+  const report=Array.isArray(input)?fromRecordsets(input):input;
+  if(report?.context?.database_name!==reviewedAttendanceExtension.database||
+     report?.context?.database_collation!==reviewedAttendanceExtension.database_collation||
+     report?.context?.can_view_definition!==1)fail();
+  const observed=report.columns?.some(c=>Object.hasOwn(c,'default_definition'))||
+      report.checks?.some(c=>Object.hasOwn(c,'definition'))||
+      report.indexes?.some(i=>Object.hasOwn(i,'filter_definition'))?definitionMetadata(report):report;
+  const accepted=[reviewedAttendanceExtension,backupFreeExtended].some(contract=>{
+    const expected=definitionMetadata(contract);
+    return collections.every(key=>matches(observed[key],expected[key]));
+  });
+  if(!accepted)fail();
+  return 'desktop-attendance-v1';
 }
 function verifyParticipantFixture(input){
  const report=Array.isArray(input)?fromRecordsets(input):input;
@@ -88,4 +109,4 @@ function scopeSql(text,stage) {
   if(/\/\*(?:active|state):/.test(scoped))fail();
   return scoped;
 }
-module.exports={verifyParticipantFixture,detectStage,fromRecordsets,definitionMetadata,opaqueDefinitionHash,stages,stagePolicy,stageContract,activeSql,activeMembership,scopeSql};
+module.exports={verifyParticipantFixture,verifyAttendanceStage,detectStage,fromRecordsets,definitionMetadata,opaqueDefinitionHash,stages,stagePolicy,stageContract,activeSql,activeMembership,scopeSql};

@@ -15,12 +15,34 @@ function appendSessionLinks(container,row) {
     const params=new URLSearchParams();if(memberLibraryId)params.set('libraryId',memberLibraryId);
     href=`/api/library-user/sessions/${row.id}/join?${params}`;caption='Join Session';
   }else if(isVolunteer&&row.meeting_link){href=row.meeting_link;caption='Meeting Link';}
-  if(href){const link=element('a',caption,'button text-button');link.href=href;link.target='_blank';link.rel='noopener noreferrer';container.append(link);}
+  if(href){
+    const link=element('a',caption,'button text-button session-join-action');
+    link.href=href;link.target='_blank';link.rel='noopener noreferrer';
+    if(isLibraryUser)link.setAttribute('aria-label','Join session: '+String(row.session_title||'scheduled session'));
+    container.append(link);
+  }else if(isLibraryUser){
+    const labels={
+      upcoming:'Opens 10 min early',
+      ended:'Session ended',
+      completed:'Completed — cannot join',
+      cancelled:'Session cancelled',
+      processed:'Credits processed',
+      invalid:'Schedule unavailable',
+      unavailable:'Join unavailable'
+    };
+    const label=element('span',labels[row.join_state]||'Join unavailable','session-join-unavailable');
+    label.title=row.link_note||'This session cannot be joined now.';
+    label.setAttribute('aria-label',label.title);
+    container.append(label);
+  }
 }
 async function renderSessionPlanner(run) {
   const options=await api('session-scheduling');if(run!==generation)return;
   if(!options.available){content.replaceChildren(info(options.reason));return;}
-  const box=panel('Create Group Session');box.append(info(options.reason));content.replaceChildren(box);
+  const box=panel('Create Group Session');
+  box.classList.add('volunteer-form-panel','volunteer-session-panel');
+  box.append(element('p','Plan one online learning session for one or more approved requests at the same registered library.','volunteer-form-intro'));
+  box.append(info(options.reason));content.replaceChildren(box);
   if(!options.services.length||options.timeslots.length<2){
     box.append(element('p','No eligible approved requests or usable Timeslots are available in this scope. Existing session assignments are excluded.','empty'));return;
   }
@@ -71,7 +93,7 @@ async function renderSessionPlanner(run) {
     const list=element('ul');
     for(const id of result.plan.request_ids){
       const request=options.requests.find(r=>r.request_id===id&&r.service_id===result.plan.service_id&&r.library_id===result.plan.library_id);
-      if(request)list.append(element('li',`${request.requester} · Request ${request.request_id}`));
+      if(request)list.append(element('li',`${request.requester} · ${request.request_reason||'Approved learning request'}`));
     }
     people.append(list);preview.append(people);
     preview.append(element('p','Preview only. Existing linked-session times were checked, but no booking was saved or reserved. The server must recheck eligibility and conflicts before any future creation.','field-hint'));
@@ -85,7 +107,7 @@ async function renderSessionPlanner(run) {
   function updateRequests(){
     requests.replaceChildren();for(const r of options.requests.filter(r=>r.service_id===Number(service.value)&&r.library_id===Number(library.value))){
       const caption=element('label'),check=element('input');check.type='checkbox';check.name='request_ids';check.value=r.request_id;
-      caption.append(check,document.createTextNode(`${r.requester} · request ${r.request_id} · ${r.request_reason}`));requests.append(caption);
+      caption.append(check,document.createTextNode(`${r.requester} · ${r.request_reason||'Approved learning request'}`));requests.append(caption);
     }
     box.querySelector('.session-plan-result')?.remove();
     updateCount();

@@ -74,10 +74,16 @@ function checkLinkedSessionConflicts(plan,rows) {
       throw new AccessError('The Volunteer or a selected learner has an overlapping linked session. Choose another date or time.',409);
   }
 }
-function joinWindow(record,now=new Date()) {
+// Learners may enter a verified session shortly before it begins, but not
+// earlier than this small preparation window and never after its end.
+const JOIN_EARLY_MINUTES=10;
+function joinTiming(record,now=new Date()){
   const date=civilDate(record.session_date),start=minutes(record.start_time),end=minutes(record.end_time);
-  if(!date||start===null||end===null||start<600||end>1080||end<=start)return false;
-  const midnight=Date.parse(date+'T00:00:00+02:00');
-  return now.valueOf()>=midnight+start*60000&&now.valueOf()<midnight+end*60000;
+  if(!date||start===null||end===null||start<600||end>1080||end<=start)return 'invalid';
+  const midnight=Date.parse(date+'T00:00:00+02:00'),current=now.valueOf();
+  if(current<midnight+(start-JOIN_EARLY_MINUTES)*60000)return 'upcoming';
+  if(current>=midnight+end*60000)return 'ended';
+  return 'open';
 }
-module.exports={civilDate,minutes,timeChoices,meetingLink,localToday,schedulePlan,checkLinkedSessionConflicts,joinWindow};
+function joinWindow(record,now=new Date()){return joinTiming(record,now)==='open';}
+module.exports={civilDate,minutes,timeChoices,meetingLink,localToday,schedulePlan,checkLinkedSessionConflicts,joinWindow,joinTiming,JOIN_EARLY_MINUTES};
